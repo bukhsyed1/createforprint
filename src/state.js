@@ -95,12 +95,12 @@ export function defaultState() {
 // Table lamp for the LED puck kit (Bambu Lab LED Lamp Kit 001: puck Ø59 × 8 mm).
 export function defaultLamp() {
   return {
-    shape: 'cylinder', width: 100, depth: 80, height: 150, corner: 10, petals: 8, wall: 2, taper: 1, twist: 0,
+    shape: 'cylinder', width: 90, depth: 90, height: 130, corner: 10, petals: 8, wall: 2, taper: 1, twist: 0,
     pattern: 'mountains', seed: 3, density: 1, scale: 1, line: 1.6, motif: 'heart', marginTop: 8, marginBottom: 8, flip: false, tipSupports: false,
     text: { on: false, text: 'Jennifer', font: 'pacifico', size: 24, pos: 0.5, around: 0, spacing: 0, bold: 0.6, clear: 2.5 },
     sleeveColor: '#1f2a44', baseColor: '', capColor: '',
     glow: { on: true, color: '#ffffff', thick: 0.8 },
-    base: { height: 20, flare: 2, cable: 'bottom', cableW: 8, cableH: 5, feet: false },
+    base: { style: 'twist', height: 20, flare: 2, cable: 'bottom', cableW: 8, cableH: 5, feet: false },
     cap: { type: 'sleeve', thick: 3, vent: 'circles', cell: 9 },
     kit: { puckD: 59.5, puckH: 8.3 },
     tol: 0.3,

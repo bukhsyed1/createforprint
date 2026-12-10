@@ -236,10 +236,73 @@ export function createLampBuilder(M, textCS) {
     }
 
     // ---------- base ----------
-    const hb = Math.max(L.kit.puckH + 4, L.base.height), lipH = 5;
+    const twistBase = (L.base.style || 'twist') === 'twist';
+    const inR = cs => { let lo = 0, hi = 400; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (cs.offset(-m).area() > 1) lo = m; else hi = m; } return lo; };
+    const lipH = 5;
+    let base, ring = null, hb, plateZ = 0;
+    if (twistBase) ({ base, ring, hb, plateZ } = twistLockBase());
+    else ({ base, hb } = blockBase());
+
+    // Twist-lock base: a thin plate the sleeve stands on, and a separate ring that holds the LED puck.
+    // The ring is also the foot: it goes in under the plate, its three lugs pass up through notches
+    // in the plate's collar and a twist locks them. The puck sits on a ledge inside the ring and its
+    // cable leaves through a slot at table level.
+    function twistLockBase() {
+      const PT = 2.4, CT = 7;                       // plate thickness; collar top (above the plate's underside)
+      const rI = L.kit.puckD / 2 + 0.35 + tol;      // inside of the ring (the puck drops in)
+      const rT = rI + 1.6;                          // ring tube, outside
+      const rH = rT + Math.max(0.25, tol);          // hole through the plate and collar
+      const rL = rT + 1.5;                          // lug tips
+      const rC = rL + 0.35 + 1.2;                   // collar, outside
+      const seatZ = 3, rS = rI - 2.4;               // ledge the puck rests on
+      const hF = Math.max(6, seatZ + L.kit.puckH - PT); // ring height below the plate: the puck top ends level with the plate top
+      const hb = hF + PT;
+      // standing steady: the ring is the foot, so a tall or top-heavy lamp gets a wider ring
+      const comZ = hb + H * (L.taper > 1 ? 0.55 : 0.45), needR = 0.31 * comZ;
+      let rF = rT + 2.9;
+      if (rF < needR) { warnings.push(`The foot ring is ${(2 * (needR - rF)).toFixed(0)} mm wider than usual so this lamp stands steady.`); rF = needR; }
+      const fb = outer.bounds(), maxR = Math.min(fb.max[0], fb.max[1], -fb.min[0], -fb.min[1]) + L.base.flare;
+      if (rF > maxR) rF = Math.max(rT + 2.9, maxR);
+
+      const poly = pts => CS.nonZero([pts]);
+      const revolve = (pts, deg) => MF.revolve(poly(pts), 128, deg);
+      // ring (z = 0 on the table)
+      let rg = revolve([[rI - 0.4, 0], [rF, 0], [rF, hF], [rT, hF], [rT, hF + CT], [rI, hF + CT], [rI, seatZ], [rS, seatZ], [rS, seatZ - 0.6], [rI - 0.4, seatZ - 0.6 - 2]]);
+      const lugDeg = 8 / rL * 180 / Math.PI, turn = 30, cDeg = 0.6 / rL * 180 / Math.PI;
+      const zb = hF + PT + 0.2, zt = zb + 3;        // the lug's underside slopes (45°) so it prints without support
+      const lug = revolve([[rT - 0.3, zb], [rL, zb + 1.8], [rL, zt], [rT - 0.3, zt]], lugDeg);
+      const lugs = [0, 1, 2].map(k => lug.rotate([0, 0, 30 + 120 * k - lugDeg / 2 + turn]));
+      rg = rg.add(MF.union(lugs));
+      const cw = Math.max(3, L.base.cableW), ch = Math.max(seatZ + 1, Math.min(L.base.cableH, hF - 1));
+      rg = rg.subtract(CS.square([cw, rF + 2]).translate([-cw / 2, -rF - 2]).extrude(ch + 1).translate([0, 0, -1]));
+
+      // plate (z = 0 on its underside), with a small chamfer so the first layer does not flare
+      const foot = outer.offset(L.base.flare, 'Round', 2, 64);
+      let pl = MF.union([
+        foot.offset(-0.8, 'Round', 2, 64).extrude(0.4), foot.offset(-0.4, 'Round', 2, 64).extrude(0.4).translate([0, 0, 0.4]),
+        foot.extrude(PT - 0.8).translate([0, 0, 0.8]),
+        lipOuter.subtract(lipInner).extrude(lipH).translate([0, 0, PT]),
+        CS.circle(rC, 128).extrude(CT - PT).translate([0, 0, PT]),
+      ]);
+      pl = pl.subtract(CS.circle(rH, 128).extrude(CT + 2).translate([0, 0, -1]));
+      // per lug: a notch it slides up through, then a groove it turns into (same 45° underside as the lug)
+      const gTop = zt - hF + 0.35, gb = zb - hF;
+      const cut = [];
+      for (let k = 0; k < 3; k++) {
+        const a = 30 + 120 * k - lugDeg / 2 - cDeg;
+        cut.push(revolve([[rH - 0.5, -1], [rL + 0.35, -1], [rL + 0.35, gTop], [rH - 0.5, gTop]], lugDeg + 2 * cDeg).rotate([0, 0, a]));
+        cut.push(revolve([[rH - 0.5, gb - 0.35], [rL + 0.35, gb + 1.8 - 0.35], [rL + 0.35, gTop], [rH - 0.5, gTop]], lugDeg + turn + 2 * cDeg).rotate([0, 0, a]));
+      }
+      pl = pl.subtract(MF.union(cut));
+      if (inR(lipInner) < rC + 0.2) warnings.push('The lamp is narrow for the twist-lock base, so the collar touches the inner rim. Make the lamp wider or pick the solid base.');
+      return { base: pl.translate([0, 0, hF]), ring: rg, hb, plateZ: hF };
+    }
+
+    // Solid block base: the puck sits in a pocket in a block the sleeve stands on.
+    function blockBase() {
+    const hb = Math.max(L.kit.puckH + 4, L.base.height);
     // It has to stand steady: if a tall, narrow or top-heavy lamp could tip over, the base widens into a
     // stand (it may tilt about 17° before it tips, about as steady as a normal table lamp).
-    const inR = cs => { let lo = 0, hi = 400; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (cs.offset(-m).area() > 1) lo = m; else hi = m; } return lo; };
     const comZ = hb + H * (L.taper > 1 ? 0.55 : 0.45), needR = 0.31 * comZ;
     let flare = L.base.flare;
     const r0 = inR(outer.offset(flare, 'Round', 2, 64));
@@ -266,6 +329,8 @@ export function createLampBuilder(M, textCS) {
         const a = -Math.PI / 2 + k * 2 * Math.PI / 3, r = L.kit.puckD / 2 + 9;
         base = base.subtract(CS.circle(5.3, 32).extrude(1.2).translate([Math.cos(a) * r, Math.sin(a) * r, -0.01]));
       }
+    }
+    return { base, hb };
     }
 
     // ---------- top cap ----------
@@ -294,7 +359,8 @@ export function createLampBuilder(M, textCS) {
     const noSup = { enable_support: '0' };
     const lw = glowLine.toFixed(2);
     const pieces = [
-      { id: 'base', label: 'Base', solid: base, color: baseColor, flip: false, explode: [0, 0, -0.25 * H], settings: noSup },
+      { id: 'base', label: twistBase ? 'Base plate' : 'Base', solid: base, color: baseColor, flip: false, explode: [0, 0, -0.25 * H], settings: noSup },
+      ...(ring ? [{ id: 'ring', label: 'Puck ring', solid: ring, color: baseColor, flip: false, explode: [0, 0, -0.5 * H], settings: noSup }] : []),
       { id: 'sleeve', label: topSleeve ? 'Sleeve with top' : 'Sleeve', solid: sleeve.translate([0, 0, hb]), color: sleeveColor, flip: topSleeve, explode: [0, 0, 1.15 * H],
         settings: { ...noSup, wall_loops: '3', wall_generator: 'arachne' } },
     ];
@@ -304,7 +370,7 @@ export function createLampBuilder(M, textCS) {
     if (cap) pieces.push({ id: 'cap', label: L.cap.type === 'open' ? 'Top ring' : 'Top cap', solid: cap, color: capColor, flip: true, explode: [0, 0, 1.75 * H], settings: noSup });
 
     const printH = PRINTER_H[st.fit.printer] || 250;
-    if (hb + lipH > printH || H > printH) warnings.push(`The sleeve is taller than your printer can print (${printH} mm).`);
+    if (hb - plateZ + lipH > printH || H > printH) warnings.push(`The sleeve is taller than your printer can print (${printH} mm).`);
 
     // ---------- plates: one filament per plate ----------
     const bedW = st.fit.bedW, bedD = st.fit.bedD, EM = 6, gap = 8;

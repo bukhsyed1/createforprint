@@ -159,9 +159,14 @@ worker.onmessage = ev => {
     const nParts = result.pieces.reduce((a, p) => a + p.parts.length, 0);
     $('#dims').textContent = s ? `${s[0].toFixed(0)} × ${s[1].toFixed(0)} × ${s[2].toFixed(0)} mm · ${result.pieces.length} piece${result.pieces.length > 1 ? 's' : ''} · ${nParts} parts · ${result.plates} plate${result.plates > 1 ? 's' : ''}` : '';
     renderLegend();
+    if (sizeSet && result.id >= sizeSet.id) sizeSet = null;
+    const orng = $('#overall-rng'), onum = $('#overall-num');
+    if (orng && document.activeElement !== orng && document.activeElement !== onum) { const hv = Math.round(overallNow()); orng.value = hv; onum.value = hv; }
+    if ($('#overall-dims')) $('#overall-dims').textContent = overallDims();
     $('#warnings').innerHTML = [...new Set(result.warnings)].slice(0, 4).map(w => `<div>⚠ ${w}</div>`).join('');
     if (tab === 'joints' || tab === 'printer' || tab === 'lcolors' || (tab === 'decor' && selected >= 0)) renderPanel();
     checkFont();
+    checkAutoFit();
   } else if (m.type === 'error') {
     if (m.id === buildId) { clearTimeout(busyTimer); $('#busy').classList.add('hidden'); $('.stage').classList.remove('stale'); } // export stays locked: the preview is not this design
     $('#status').textContent = 'Could not build this design';
@@ -222,6 +227,97 @@ function slider(label, path, min, max, step = 1, unit = 'mm', opts = {}) {
   return h('div', { class: 'row' }, h('label', {}, label),
     h('div', { class: 'slider' }, rng, h('div', { class: 'num' }, num, h('span', {}, unit))),
     opts.hint ? hint(opts.hint) : null);
+}
+// ---- one slider that makes the whole sign (or lamp) bigger or smaller ----
+// It scales every size setting together. Thickness, walls, fit gaps and the LED puck stay as they are,
+// so the result still prints and fits together.
+function sizeTargets() {
+  const t = [], add = (o, k, min = -Infinity, max = Infinity) => { if (o && typeof o[k] === 'number') t.push({ o, k, min, max, v: o[k] }); };
+  if (state.product === 'lamp') {
+    const L = state.lamp;
+    add(L, 'width', 70, 220); add(L, 'depth', 70, 220); add(L, 'height', 60, 300); add(L, 'corner', 3, 40);
+    add(L, 'marginTop', 0, 40); add(L, 'marginBottom', 0, 40); add(L, 'scale', 0.5, 2.5); add(L.text, 'size', 8, 100);
+  } else {
+    add(state.letter, 'height', 40, 900); add(state.letter, 'backing', 1.5, 15);
+    add(state.mount, 'spacing', 20, 400); add(state.mount, 'fromTop', 5, 200); add(state.styleOpts, 'cell', 4, 40);
+    for (const n of state.names) { add(n, 'size', 8, 900); add(n, 'x'); add(n, 'y'); }
+    for (const it of state.deco.items || []) { add(it, 'x'); add(it, 'y'); add(it, 'size'); }
+  }
+  return t;
+}
+const scaleTargets = (t, k) => { for (const e of t) e.o[e.k] = Math.round(Math.min(e.max, Math.max(e.min, e.v * k)) * 100) / 100; };
+let sizeSet = null; // the height the user just asked for, shown until the new preview arrives
+const resultMatches = () => !!result && (result.product === 'lamp') === (state.product === 'lamp');
+function overallNow() {
+  if (sizeSet && (!result || result.id < sizeSet.id)) return sizeSet.h;
+  if (resultMatches() && result.size) return state.product === 'lamp' ? result.size[2] : result.size[1];
+  return state.product === 'lamp' ? state.lamp.height + 11 : state.letter.height;
+}
+function overallDims() {
+  if (!resultMatches() || !result.size) return '';
+  const [w, d, z] = result.size;
+  return state.product === 'lamp' ? `${w.toFixed(0)} × ${d.toFixed(0)} mm, ${z.toFixed(0)} mm tall` : `${w.toFixed(0)} × ${d.toFixed(0)} mm, ${z.toFixed(0)} mm thick`;
+}
+function overallSize() {
+  const lamp = state.product === 'lamp';
+  const [min, max] = lamp ? [60, 330] : [40, 900];
+  const v0 = Math.round(overallNow());
+  const rng = h('input', { type: 'range', id: 'overall-rng', min, max, step: 1, value: v0 });
+  const num = h('input', { type: 'number', id: 'overall-num', step: 1, value: v0 });
+  let snap = null, h0 = v0;
+  const apply = (x, commit) => {
+    const n = Math.min(max, Math.max(min, Math.round(parseFloat(x)))); if (isNaN(n)) return;
+    if (!snap) { snap = sizeTargets(); h0 = overallNow() || n; }
+    scaleTargets(snap, n / h0);
+    rng.value = n; num.value = n;
+    requestBuild();
+    sizeSet = { h: n, id: buildId };
+    if (commit) { snap = null; pushHistory(); }
+  };
+  rng.addEventListener('input', () => apply(rng.value, false));
+  rng.addEventListener('change', () => apply(rng.value, true));
+  num.addEventListener('change', () => apply(num.value, true));
+  return sec('Overall size',
+    h('div', { class: 'row' }, h('label', {}, lamp ? 'Height of the whole lamp' : 'Height of the whole sign'),
+      h('div', { class: 'slider' }, rng, h('div', { class: 'num' }, num, h('span', {}, 'mm')))),
+    hint(h('span', { id: 'overall-dims' }, overallDims())),
+    hint(lamp ? 'Makes the whole lamp bigger or smaller: shape, pattern and text together. The walls, the fit between the parts and the LED puck stay the same.'
+      : 'Makes the whole sign bigger or smaller: letter, names and decorations together. The thickness and the fit between the pieces stay the same.'),
+    h('div', { class: 'btnrow' }, btn('Fit my printer', fitPrinter)));
+}
+// shrink the design so every piece fits the chosen printer (it never makes it bigger)
+// how much the current design must shrink to fit the printer (1 or more = it fits)
+function fitFactor() {
+  const P = PRINTERS[state.fit.printer] || PRINTERS.custom, bw = state.fit.bedW - 12, bd = state.fit.bedD - 12;
+  const [w, d] = result.size;
+  if (state.product === 'lamp') {
+    const L = state.lamp, tall = L.height + (L.cap.type === 'sleeve' || L.cap.type === 'none' ? 0 : L.cap.thick);
+    return Math.min(Math.min(bw, bd) / Math.max(w, d), (P.h - 5) / tall);
+  }
+  return Math.max(Math.min(bw / w, bd / d), Math.min(bw / d, bd / w));
+}
+function shrinkToFit(k) {
+  const P = PRINTERS[state.fit.printer] || PRINTERS.custom;
+  scaleTargets(sizeTargets(), k * 0.98);
+  sizeSet = null; requestBuild(); pushHistory(); renderPanel();
+  toast(`Made ${Math.round((1 - k * 0.98) * 100)}% smaller so it fits the ${P.label.replace(/ \(.*\)/, '')} without being cut into pieces`);
+}
+function fitPrinter() {
+  if (!resultMatches() || !result.size) { toast('Wait for the preview to finish, then try again'); return; }
+  const k = fitFactor();
+  if (k >= 0.995) { toast(state.product === 'lamp' ? 'It already fits your printer' : 'It already fits on one plate'); return; }
+  shrinkToFit(k);
+}
+// After picking a printer, a template, a new design or the other product, the design is shrunk (never
+// grown) until it fits the printer, so nothing gets cut into joined pieces unless the user makes it
+// bigger on purpose. Checked on the next preview (and again, in case a first shrink was not quite enough).
+let autoFit = 0;
+const fitSoon = () => { autoFit = 3; };
+function checkAutoFit() {
+  if (!autoFit || result.id !== buildId || !resultMatches() || !result.size) return;
+  autoFit--;
+  const k = fitFactor();
+  if (k < 0.995) shrinkToFit(k); else autoFit = 0;
 }
 function toggle(label, path, opts = {}) {
   const inp = h('input', { type: 'checkbox' }); inp.checked = !!get(path);
@@ -411,6 +507,7 @@ function renderTabs() {
 const P = {};
 P.style = () => [
   h('h2', {}, 'Style'), h('p', { class: 'sub' }, 'Pick how the sign is built. Everything else can be changed in the other tabs.'),
+  overallSize(),
   sec('Build style', cards('style', Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.label])), styleIcon, '', pickStyle), hint(STYLES[state.style].hint)),
   sec('How it prints', cards('assembly.mode', { pieces: 'Fit-together pieces', multicolor: 'One multi-colour print' }, id => emojiIcon(id === 'pieces' ? '🧩' : '🌈')),
     state.assembly.mode === 'pieces'
@@ -427,6 +524,7 @@ P.style = () => [
 ];
 // Two-tone: the inner face must contrast with the names on it, or they disappear into it
 function pickStyle(id) {
+  fitSoon();
   update(s => {
     s.style = id;
     if (id !== 'framed') return;
@@ -657,7 +755,7 @@ P.joints = () => {
 P.printer = () => {
   const slots = result ? filamentSlots(result) : [];
   const printerSec = sec('Printer', selectBox('fit.printer', Object.fromEntries(Object.entries(PRINTERS).map(([k, v]) => [k, v.label])), {
-    onSet: v => update(s => { s.fit.printer = v; if (v !== 'custom') { s.fit.bedW = PRINTERS[v].w; s.fit.bedD = PRINTERS[v].d; } }),
+    onSet: v => update(s => { fitSoon(); s.fit.printer = v; if (v !== 'custom') { s.fit.bedW = PRINTERS[v].w; s.fit.bedD = PRINTERS[v].d; } }),
   }),
   state.fit.printer === 'custom' ? [slider('Bed width', 'fit.bedW', 100, 600, 1), slider('Bed depth', 'fit.bedD', 100, 600, 1)] : hint(`Bed: ${state.fit.bedW} × ${state.fit.bedD} mm`));
   if (state.product === 'lamp') return [
@@ -717,6 +815,7 @@ P.lshape = () => {
   const L = state.lamp, s = L.shape;
   return [
     h('h2', {}, 'Lamp shape'), h('p', { class: 'sub' }, 'A table lamp for an LED puck light. Pick a shape and size, then a pattern.'),
+    overallSize(),
     sec('Shape', cards('lamp.shape', LAMP_SHAPES, lampShapeIcon, 'four')),
     sec('Size',
       slider(s === 'rect' || s === 'oval' ? 'Width' : 'Width (across)', 'lamp.width', 70, 220, 1, 'mm', { hint: 'The inside must fit the round LED puck (59 mm for the Bambu Lab kit).' }),
@@ -799,11 +898,19 @@ P.lkit = () => {
     h('h2', {}, 'LED & base'), h('p', { class: 'sub' }, 'The base holds the LED puck and leads its cable out.'),
     sec('LED puck', hint('Made for the Bambu Lab LED Lamp Kit 001 (round puck, about 59 mm × 8 mm). Measure your own light to use something else.'),
       slider('Puck diameter', 'lamp.kit.puckD', 30, 110, 0.1), slider('Puck height', 'lamp.kit.puckH', 3, 25, 0.1)),
-    sec('Base', slider('Base height', 'lamp.base.height', Math.ceil(L.kit.puckH + 4), 60, 0.5), slider('Base wider than sleeve', 'lamp.base.flare', 0, 15, 0.5),
-      toggle('Pockets for felt pads underneath', 'lamp.base.feet')),
-    sec('Cable', segmented('lamp.base.cable', { bottom: 'Under the base', side: 'Out the side', none: 'No cable' }),
-      L.base.cable !== 'none' ? slider('Cable slot width', 'lamp.base.cableW', 4, 16, 0.5, 'mm', { hint: 'Wide enough for the plug if it has to pass through.' }) : null,
-      L.base.cable === 'bottom' ? slider('Cable slot height', 'lamp.base.cableH', 3, 10, 0.5) : null),
+    sec('Base', segmented('lamp.base.style', { twist: 'Twist-lock ring', block: 'Solid block' }),
+      L.base.style === 'block'
+        ? [hint('One solid block: the puck sits in a pocket on top and the sleeve stands on it.'),
+          slider('Base height', 'lamp.base.height', Math.ceil(L.kit.puckH + 4), 60, 0.5), slider('Base wider than sleeve', 'lamp.base.flare', 0, 15, 0.5),
+          toggle('Pockets for felt pads underneath', 'lamp.base.feet')]
+        : [hint('A thin plate the sleeve stands on, and a ring that holds the puck. Drop the puck into the ring, push the ring up into the plate from below and turn it to lock. The ring is the foot, and the cable leaves through a slot at the bottom.'),
+          slider('Plate wider than sleeve', 'lamp.base.flare', 0, 15, 0.5)]),
+    L.base.style === 'block'
+      ? sec('Cable', segmented('lamp.base.cable', { bottom: 'Under the base', side: 'Out the side', none: 'No cable' }),
+        L.base.cable !== 'none' ? slider('Cable slot width', 'lamp.base.cableW', 4, 16, 0.5, 'mm', { hint: 'Wide enough for the plug if it has to pass through.' }) : null,
+        L.base.cable === 'bottom' ? slider('Cable slot height', 'lamp.base.cableH', 3, 10, 0.5) : null)
+      : sec('Cable', slider('Cable slot width', 'lamp.base.cableW', 3, 16, 0.5, 'mm', { hint: 'The slot at the bottom of the ring. Make it wide enough for the plug if it has to pass through.' }),
+        slider('Cable slot height', 'lamp.base.cableH', 4, 10, 0.5)),
     sec('Fit', slider('Clearance between parts', 'lamp.tol', 0.1, 0.8, 0.05, 'mm', { hint: 'Parts slide together without glue. Raise it if they are too tight, lower it if they wobble.' })),
   ];
 };
@@ -925,7 +1032,7 @@ $('#btn-png').addEventListener('click', () => {
 $('#btn-new').addEventListener('click', async () => {
   const what = state.product === 'lamp' ? 'lamp' : 'sign';
   if (!(await ask('Start a new design?', `Your current ${what} design will be lost. (Undo can still bring it back.)`, 'Start new', 'Cancel'))) return;
-  replaceDesign(withPart({ ...defaultState(), product: state.product }, state.product));
+  replaceDesign(withPart({ ...defaultState(), product: state.product }, state.product)); fitSoon();
   toast(`Started a new ${what}`);
 });
 // Welcome / About: what this is, that it is free, what it makes and how to use it.
@@ -957,7 +1064,7 @@ $('#btn-about').addEventListener('click', openAbout);
 $('#btn-templates').addEventListener('click', openTemplates);
 function openTemplates() {
   const grid = (list, product) => h('div', { class: 'tpl-grid' }, list.map(t => h('button', {
-    class: 'tpl', onclick: async () => { closeModal(); if (await loadPart(t.make(), product, `The "${t.label}" template`)) toast(`Loaded the ${t.label} template`); },
+    class: 'tpl', onclick: async () => { closeModal(); if (await loadPart(t.make(), product, `The "${t.label}" template`)) fitSoon(), toast(`Loaded the ${t.label} template`); },
   }, h('div', { class: 'emo' }, t.emo), h('b', {}, t.label), h('small', {}, t.desc))));
   const lampFirst = state.product === 'lamp';
   const groups = [h('div', { class: 'tpl-group' }, `🔤 Name signs (${TEMPLATES.length})`), grid(TEMPLATES, 'sign')];
@@ -971,7 +1078,7 @@ $('#product').addEventListener('click', e => {
   pushHistory(); // keep any unsaved typing as its own undo step
   state.product = b.dataset.product; selected = -1; viewer.firstFit = true;
   tab = tabsFor()[0][0];
-  pushHistory(); requestBuild(true); syncProduct(); renderPanel();
+  fitSoon(); pushHistory(); requestBuild(true); syncProduct(); renderPanel();
 });
 $('#scene').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
