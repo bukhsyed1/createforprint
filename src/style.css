@@ -175,11 +175,29 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 input[type=color] { cursor: pointer; }
 
 /* ---------- the stage: the model floats over the glow ---------- */
-.stage { position: relative; overflow: hidden; border-radius: var(--r-lg); }
+.stage { position: relative; overflow: hidden; border-radius: var(--r-lg); border: 1px solid var(--edge-2);
+  /* the model sits on a soft light-grey backdrop so its real colours read true */
+  background: radial-gradient(ellipse at 50% 38%, #fbfbfc 0%, #eceef1 55%, #dcdfe4 100%); }
+/* panels floating over the light model area: white frosted glass with dark text */
+.stage .chip, .stage .status, .stage .legend, .stage .warnings div, .stage .vp-top-left .seg, .stage .vp-bottom-left .seg {
+  background: rgba(255, 255, 255, .72); border-color: rgba(17, 24, 39, .1); color: #111827;
+  box-shadow: inset 0 1px 0 #fff, 0 6px 20px rgba(17, 24, 39, .12); }
+.stage .status, .stage .legend .uses, .stage .hint { color: #5b6170; }
+.stage .legend h4 { color: #111827; }
+.stage .legend .over { color: #b91c1c; }
+.stage .seg button { color: #4b5563; }
+.stage .seg button:hover { color: #111827; background: rgba(17, 24, 39, .06); }
+.stage .seg button.on { background: #111827; color: #fff; }
+.stage input[type=range]::-webkit-slider-runnable-track { background: rgba(17, 24, 39, .16); }
+.stage input[type=range]::-moz-range-track { background: rgba(17, 24, 39, .16); }
+.stage input[type=range]::-webkit-slider-thumb { background: #111827; box-shadow: 0 0 0 4px rgba(17, 24, 39, .12); }
+.stage input[type=range]::-moz-range-thumb { background: #111827; box-shadow: 0 0 0 4px rgba(17, 24, 39, .12); }
+.stage .warnings div { background: rgba(255, 247, 222, .9); border-color: rgba(217, 119, 6, .35); }
+.stage .spinner { border-color: rgba(17, 24, 39, .15); border-top-color: #0ea5e9; }
 .viewport { position: absolute; inset: 0; }
 .viewport canvas { display: block; }
 .vp-top-left { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-#scene button[data-scene="power"].on { background: var(--warm); color: #2a1a00; box-shadow: 0 0 16px rgba(251,191,36,.55); }
+.stage #scene button[data-scene="power"].on { background: var(--warm); color: #2a1a00; box-shadow: 0 0 16px rgba(251,191,36,.55); }
 .lpat svg { width: 100%; height: 46px; border-radius: 10px; }
 .platecard { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--edge); font-size: 14px; }
 .platecard .dot { width: 16px; height: 16px; flex: none; }

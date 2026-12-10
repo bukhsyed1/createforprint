@@ -228,8 +228,8 @@ export class Viewer {
         }
       }
     } else {
-      const grid = new THREE.GridHelper(1200, 60, '#ffffff', '#ffffff');
-      grid.material.transparent = true; grid.material.opacity = 0.09; grid.material.depthWrite = false;
+      const grid = new THREE.GridHelper(1200, 60, '#8b919c', '#a9aeb7');
+      grid.material.transparent = true; grid.material.opacity = 0.45; grid.material.depthWrite = false;
       const box = new THREE.Box3();
       for (const m of this.meshes) box.expandByObject(m);
       grid.position.y = box.isEmpty() ? 0 : box.min.y - 0.5;
@@ -239,7 +239,7 @@ export class Viewer {
 
   _label(text, x, z) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-    const ctx = c.getContext('2d'); ctx.fillStyle = '#c9d2ee'; ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillText(text, 4, 46);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#4b5563'; ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillText(text, 4, 46);
     const tex = new THREE.CanvasTexture(c);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(80, 20), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.1, z);
