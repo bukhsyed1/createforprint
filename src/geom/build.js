@@ -198,7 +198,8 @@ export function createBuilder(M, getFont) {
         let ok = false;
         for (let a = 0; a < 80 && !ok; a++) {
           const x = b.min[0] + R() * (b.max[0] - b.min[0]), y = b.min[1] + R() * (b.max[1] - b.min[1]);
-          const s = baseMm * (0.75 + R() * 0.4) * (type === 'dot' ? 0.45 : 1);
+          // when space is tight (e.g. after a font change) try a slightly smaller size before giving up
+          const s = baseMm * (0.75 + R() * 0.4) * (type === 'dot' ? 0.45 : 1) * (a < 40 ? 1 : a < 60 ? 0.85 : 0.7);
           const rot = (R() - 0.5) * 50;
           if (!inside(region, [[x, y]])[0]) continue;
           const shape = CS.union(motifLayers(type, s, rot, x, y).map(l => l.cs));

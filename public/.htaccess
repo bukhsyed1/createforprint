@@ -17,3 +17,10 @@ AddType font/woff .woff
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
+
+# Send the bare domain to www, so everyone lands on one address.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_HOST} ^vectorvault\.shop$ [NC]
+  RewriteRule ^(.*)$ https://www.vectorvault.shop/$1 [R=301,L]
+</IfModule>

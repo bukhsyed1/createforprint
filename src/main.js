@@ -43,7 +43,46 @@ function restore(j) { state = migrate(JSON.parse(j)); selected = -1; requestBuil
 function undo() { if (hIdx > 0) restore(history[--hIdx]); }
 function redo() { if (hIdx < history.length - 1) restore(history[++hIdx]); }
 function updateUndo() { $('#btn-undo').disabled = hIdx <= 0; $('#btn-redo').disabled = hIdx >= history.length - 1; }
-function replaceDesign(s) { state = migrate(s); selected = -1; viewer.firstFit = true; pushHistory(); requestBuild(); syncProduct(); renderPanel(); }
+function replaceDesign(s) { pushHistory(); state = migrate(s); selected = -1; viewer.firstFit = true; markLoaded(); pushHistory(); requestBuild(true); syncProduct(); renderPanel(); }
+// The sign and the lamp are two separate designs kept side by side in one state:
+// state.lamp is the lamp; everything else (except product and printer) is the sign.
+const SHARED = ['v', 'product', 'fit', 'lamp'];
+const signPart = s => JSON.stringify(Object.fromEntries(Object.entries(s).filter(([k]) => !SHARED.includes(k))));
+const partOf = (s, product) => (product === 'lamp' ? JSON.stringify(s.lamp) : signPart(s));
+const clone = o => JSON.parse(JSON.stringify(o));
+let loaded = { sign: partOf(defaultState(), 'sign'), lamp: partOf(defaultState(), 'lamp') };
+function markLoaded() { loaded = { sign: partOf(state, 'sign'), lamp: partOf(state, 'lamp') }; }
+// true when the sign (or lamp) has edits made since it was started, loaded or opened
+const edited = product => { const p = partOf(state, product); return p !== loaded[product] && p !== partOf(defaultState(), product); };
+// Put a template (or a blank design) in place of ONE product only; the other design is kept.
+function withPart(src, product) {
+  const n = migrate(src);
+  if (product === 'lamp') return { ...clone(state), product: 'lamp', lamp: n.lamp };
+  return { ...n, product: 'sign', lamp: clone(state.lamp), fit: clone(state.fit) };
+}
+async function loadPart(src, product, what) {
+  if (edited(product) && !(await ask(`Replace your ${product === 'lamp' ? 'lamp' : 'sign'}?`,
+    `${what} replaces your current ${product === 'lamp' ? 'lamp' : 'sign'} design. Your ${product === 'lamp' ? 'sign' : 'lamp'} design is kept. You can bring it back with Undo.`, 'Replace it', 'Cancel'))) return false;
+  replaceDesign(withPart(src, product));
+  return true;
+}
+
+// ------------------------------------------------------------------ in-app dialogs and messages
+function ask(title, text, okLabel = 'OK', cancelLabel = 'Cancel') {
+  return new Promise(res => {
+    let done = false;
+    const finish = v => { if (done) return; done = true; closeModal(); res(v); };
+    openModal(h('div', { class: 'ask' }, h('h3', {}, title), h('p', {}, text),
+      h('div', { class: 'btnrow' }, btn(okLabel, () => finish(true), 'primary'), btn(cancelLabel, () => finish(false)))), () => finish(false));
+  });
+}
+let toastTimer = null;
+function toast(msg) {
+  let t = $('#toast');
+  if (!t) { t = h('div', { id: 'toast', class: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(t); }
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
 // sign <-> lamp
 function syncProduct() {
   const lamp = state.product === 'lamp';
@@ -68,11 +107,38 @@ const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'modu
 const fontUrls = Object.fromEntries(FONTS.map(f => [f.id, f.url]));
 worker.postMessage({ type: 'init', fontUrls });
 let busyTimer = null;
-function requestBuild() {
+// While a new build runs the preview shows the previous design, so it is marked as updating
+// and export is locked until the preview matches the current settings.
+function setStale(on, now = false) {
+  clearTimeout(busyTimer);
+  $('#btn-export').disabled = on;
+  $('#btn-export').title = on ? 'Wait for the preview to finish updating' : '';
+  if (!on) { $('#busy').classList.add('hidden'); $('.stage').classList.remove('stale'); return; }
+  const show = () => { $('#busy').classList.remove('hidden'); $('.stage').classList.add('stale'); };
+  if (now) show(); else busyTimer = setTimeout(show, 150);
+}
+function requestBuild(big = false) {
   buildId++;
   worker.postMessage({ type: 'build', id: buildId, state: JSON.parse(JSON.stringify(state)) });
-  clearTimeout(busyTimer);
-  busyTimer = setTimeout(() => $('#busy').classList.remove('hidden'), 150);
+  setStale(true, big);
+}
+// After a font change, check whether fewer decorations fit; if so, ask instead of quietly dropping them.
+let fontCheck = null;
+function pickFont(path, id) {
+  const before = state.product === 'sign' && !state.deco.manual ? result?.placements?.length || 0 : 0;
+  set(path, id);
+  fontCheck = before ? { before, id: buildId } : null;
+}
+async function checkFont() {
+  if (!fontCheck) return;
+  if (fontCheck.id !== buildId) { if (fontCheck.id < buildId) fontCheck = null; return; }
+  const { before } = fontCheck; fontCheck = null;
+  const after = result.placements?.length || 0;
+  if (after >= before) return;
+  const keep = await ask('Some decorations no longer fit',
+    `With this font only ${after} of the ${before} decorations fit on the sign. Go back to the previous font to keep them all, or keep the new font with fewer decorations (you can also make the decorations smaller in the Decor tab).`,
+    'Go back to previous font', 'Keep new font');
+  if (keep) undo();
 }
 worker.onmessage = ev => {
   const m = ev.data;
@@ -82,8 +148,8 @@ worker.onmessage = ev => {
     renderPanel();
     requestBuild();
   } else if (m.type === 'result') {
-    result = m.result;
-    if (m.id === buildId) { clearTimeout(busyTimer); $('#busy').classList.add('hidden'); }
+    result = m.result; result.id = m.id;
+    if (m.id === buildId) setStale(false);
     const bed = bedSize();
     viewer.lampScene = { ...state.lamp.scene };
     viewer.setResult(result, bed);
@@ -95,8 +161,9 @@ worker.onmessage = ev => {
     renderLegend();
     $('#warnings').innerHTML = [...new Set(result.warnings)].slice(0, 4).map(w => `<div>⚠ ${w}</div>`).join('');
     if (tab === 'joints' || tab === 'printer' || tab === 'lcolors' || (tab === 'decor' && selected >= 0)) renderPanel();
+    checkFont();
   } else if (m.type === 'error') {
-    clearTimeout(busyTimer); $('#busy').classList.add('hidden');
+    if (m.id === buildId) { clearTimeout(busyTimer); $('#busy').classList.add('hidden'); $('.stage').classList.remove('stale'); } // export stays locked: the preview is not this design
     $('#status').textContent = 'Could not build this design';
     $('#warnings').innerHTML = `<div>⚠ ${m.message}. Try undo (Ctrl+Z).</div>`;
   } else if (m.type === 'fontok') {
@@ -140,10 +207,11 @@ const row = (label, ctrl, right) => h('div', { class: 'row' }, h('label', {}, h(
 
 function slider(label, path, min, max, step = 1, unit = 'mm', opts = {}) {
   const v = get(path);
-  const rng = h('input', { type: 'range', min, max, step, value: v });
+  const rng = h('input', { type: 'range', min, max, step, value: +(+v).toFixed(2) });
   const num = h('input', { type: 'number', step, value: +(+v).toFixed(2) });
   const apply = (x, commit) => {
     let n = parseFloat(x); if (isNaN(n)) return;
+    n = Math.round(n * 100) / 100; // no long float tails like 0.6000000238
     if (opts.clamp !== false) n = Math.min(opts.hardMax ?? Infinity, Math.max(opts.hardMin ?? -Infinity, n));
     rng.value = n; num.value = +n.toFixed(2);
     if (opts.onSet) opts.onSet(n, commit); else set(path, n, commit);
@@ -176,8 +244,10 @@ function selectBox(path, options, opts = {}) {
 }
 function textInput(path, opts = {}) {
   const i = h('input', { class: 'txt', value: get(path), maxlength: opts.max || 40, placeholder: opts.placeholder || '' });
-  i.addEventListener('input', () => set(path, i.value, false));
-  i.addEventListener('change', () => set(path, i.value, true));
+  let t = null;
+  // save the typed text as an undo step (and to storage) once typing pauses, not only when the box loses focus
+  i.addEventListener('input', () => { set(path, i.value, false); clearTimeout(t); t = setTimeout(pushHistory, 700); });
+  i.addEventListener('change', () => { clearTimeout(t); set(path, i.value, true); });
   return i;
 }
 function colorPicker(path, opts = {}) {
@@ -191,10 +261,11 @@ function colorPicker(path, opts = {}) {
     (opts.swatches || SWATCHES).map(c => h('button', { class: 'sw' + (cur === c ? ' on' : ''), style: { background: c }, title: c, onclick: () => put(path, c) })),
     custom);
 }
-function fontButton(path, sample) {
+// The font button shows the font's own name, written in that font.
+function fontButton(path, sample, textPath) {
   const f = allFonts().find(x => x.id === get(path)) || FONTS[0];
-  return h('button', { class: 'fontbtn', onclick: () => openFontPicker(path, sample) },
-    h('span', { style: { fontFamily: `pv-${f.id}` } }, sample || f.label), h('small', {}, f.label + ' ▾'));
+  return h('button', { class: 'fontbtn', title: 'Change font', onclick: () => openFontPicker(path, textPath ? get(textPath) || sample : sample) },
+    h('span', { style: { fontFamily: `pv-${f.id}` } }, f.label), h('small', {}, 'Change font ▾'));
 }
 function cards(path, options, iconFn, cls = '', onPick = null) {
   const cur = get(path);
@@ -274,7 +345,7 @@ function openFontPicker(path, sample) {
   const cur = get(path);
   const list = h('div', { class: 'fontlist' }, allFonts().map(f => h('button', {
     class: f.id === cur ? 'on' : '', style: { fontFamily: `pv-${f.id}` },
-    onclick: () => { closeModal(); set(path, f.id); },
+    onclick: () => { closeModal(); pickFont(path, f.id); },
   }, sample || 'Abc', h('small', {}, f.label + (f.kind === 'script' ? ' · script' : f.kind === 'custom' ? ' · your font' : '')))));
   openModal(h('div', {},
     h('h3', {}, 'Choose a font'),
@@ -316,8 +387,9 @@ function loadCustomFonts() {
 }
 
 // ------------------------------------------------------------------ modal
-function openModal(content) { const b = $('#modal-body'); b.innerHTML = ''; b.append(content); $('#modal').classList.remove('hidden'); }
-function closeModal() { $('#modal').classList.add('hidden'); }
+let modalClose = null; // called when a dialog is dismissed without choosing (backdrop click or Escape)
+function openModal(content, onDismiss = null) { const b = $('#modal-body'); b.innerHTML = ''; b.append(content); modalClose = onDismiss; $('#modal').classList.remove('hidden'); }
+function closeModal() { if ($('#modal').classList.contains('hidden')) return; $('#modal').classList.add('hidden'); const f = modalClose; modalClose = null; if (f) f(); }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 
 // ------------------------------------------------------------------ panels
@@ -375,7 +447,7 @@ P.letter = () => {
   const out = [h('h2', {}, L.shape === 'letter' ? 'Letter' : 'Shape'), h('p', { class: 'sub' }, 'Size, thickness, font and look of the big letter or background shape.')];
   if (L.shape === 'letter') {
     out.push(sec('Character', textInput('letter.char', { max: 4, placeholder: 'A' }), hint('Usually one letter. Up to 4 characters work too (e.g. "AB", "&", "21").'),
-      row('Font', fontButton('letter.font', L.char || 'A'))));
+      row('Font', fontButton('letter.font', 'A', 'letter.char'))));
   } else if (L.shape === 'none') {
     out.push(sec('Name-only sign', hint('There is no letter: the names get an outline backing plate instead.'), slider('Backing border', 'letter.backing', 1.5, 15, 0.5)));
   } else {
@@ -421,7 +493,7 @@ P.names = () => {
       h('div', { class: 'head' }, h('span', {}, h('span', { class: 'dot', style: { background: n.color } }), ` Name ${i + 1}`),
         h('span', { class: 'btnrow', style: { margin: 0 } }, btn('Center', () => update(s => { s.names[i].x = 0; s.names[i].y = 0; })))),
       h('div', { class: 'row' }, textInput(`${p}.text`, { placeholder: 'Type a name' })),
-      row('Font', fontButton(`${p}.font`, n.text || 'Name')),
+      row('Font', fontButton(`${p}.font`, 'Name', `${p}.text`)),
       row('Color', colorPicker(`${p}.color`)),
       slider('Size (height)', `${p}.size`, 8, Math.max(300, H), 1),
       slider('Move left / right', `${p}.x`, -H, H, 0.5),
@@ -562,7 +634,7 @@ P.stand = () => {
       slider('Depth (front to back)', 'base.depth', 20, 150, 1), slider('Height', 'base.height', 6, 40, 0.5), slider('Slot depth', 'base.slotDepth', 3, 30, 0.5),
       slider('Slot clearance', 'base.tol', 0, 1.5, 0.05), slider('Extra width each side', 'base.margin', 0, 40, 1), row('Color', colorPicker('base.color'))) : null,
     b.on ? sec('Text on the stand (optional)',
-      textInput('base.text', { placeholder: 'e.g. a date or a quote', max: 60 }), row('Font', fontButton('base.textFont', b.text || 'Text')),
+      textInput('base.text', { placeholder: 'e.g. a date or a quote', max: 60 }), row('Font', fontButton('base.textFont', 'Text', 'base.text')),
       slider('Text size', 'base.textSize', 4, 30, 0.5), row('Text color', colorPicker('base.textColor'))) : null,
   ];
 };
@@ -687,7 +759,7 @@ P.ltext = () => {
   return [
     h('h2', {}, 'Text'), h('p', { class: 'sub' }, 'A name or word cut into the sleeve. It glows like the pattern.'),
     sec('Text', toggle('Add text', 'lamp.text.on'),
-      T.on ? [h('div', { class: 'row' }, textInput('lamp.text.text', { placeholder: 'Type a name', max: 30 })), row('Font', fontButton('lamp.text.font', T.text || 'Name'))] : null),
+      T.on ? [h('div', { class: 'row' }, textInput('lamp.text.text', { placeholder: 'Type a name', max: 30 })), row('Font', fontButton('lamp.text.font', 'Name', 'lamp.text.text'))] : null),
     T.on ? sec('Size & place',
       slider('Letter height', 'lamp.text.size', 8, 100, 0.5),
       slider('Height on the lamp', 'lamp.text.pos', 0, 1, 0.01, '', { hint: '0 = bottom, 1 = top' }),
@@ -810,7 +882,7 @@ function fitToBed() {
 // ------------------------------------------------------------------ export / save / open
 async function doExport(kind) {
   $('#export-menu').classList.add('hidden');
-  if (!result) return;
+  if (!result || result.id !== buildId) { toast('The preview is still updating. Export again in a moment.'); return; }
   const base = state.product === 'lamp'
     ? 'lamp_' + state.lamp.pattern + (state.lamp.text.on && state.lamp.text.text ? '_' + state.lamp.text.text.replace(/\W+/g, '_') : '')
     : (state.names[0]?.text || 'sign').replace(/\W+/g, '_') + '_' + (state.letter.shape === 'letter' ? state.letter.char : state.letter.shape);
@@ -833,26 +905,73 @@ $('#btn-open').addEventListener('click', () => $('#file-open').click());
 $('#file-open').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  try { replaceDesign(JSON.parse(await f.text())); } catch { alert('That file is not a Sign Studio design.'); }
+  let d; try { d = JSON.parse(await f.text()); } catch { alert('That file is not a Sign Studio design.'); return; }
+  const product = d.product === 'lamp' ? 'lamp' : 'sign';
+  if (await loadPart(d, product, `Opening "${f.name}"`)) toast(`Opened ${f.name}`);
 });
-$('#btn-png').addEventListener('click', () => { const a = document.createElement('a'); a.href = viewer.snapshot(); a.download = 'sign.png'; a.click(); });
-$('#btn-new').addEventListener('click', () => { if (confirm('Start a new design? (You can undo this.)')) replaceDesign({ ...defaultState(), product: state.product }); });
+// Picture: save the current preview as a PNG on a light background.
+$('#btn-png').addEventListener('click', () => {
+  if (!result) { toast('Wait for the preview to load first.'); return; }
+  viewer.renderer.render(viewer.scene, viewer.camera);
+  const src = viewer.renderer.domElement, c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d');
+  if (!viewer.lit) { const gr = g.createRadialGradient(c.width / 2, c.height * 0.45, 0, c.width / 2, c.height * 0.45, Math.max(c.width, c.height) * 0.7); gr.addColorStop(0, '#fbfbfc'); gr.addColorStop(0.6, '#eceef1'); gr.addColorStop(1, '#dcdfe4'); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height); }
+  g.drawImage(src, 0, 0);
+  const name = (state.product === 'lamp' ? 'lamp_' + state.lamp.pattern : (state.names[0]?.text || 'sign')).replace(/\W+/g, '_') + '.png';
+  c.toBlob(b => { if (!b) { toast('Could not make a picture.'); return; } download(b, name); toast(`Picture saved: ${name}`); }, 'image/png');
+});
+// New: start this product (sign or lamp) again from scratch, after asking. The other design is kept.
+$('#btn-new').addEventListener('click', async () => {
+  const what = state.product === 'lamp' ? 'lamp' : 'sign';
+  if (!(await ask('Start a new design?', `Your current ${what} design will be lost. (Undo can still bring it back.)`, 'Start new', 'Cancel'))) return;
+  replaceDesign(withPart({ ...defaultState(), product: state.product }, state.product));
+  toast(`Started a new ${what}`);
+});
+// Welcome / About: what this is, that it is free, what it makes and how to use it.
+const CONTACT = 'https://github.com/bukhsyed1/sign-studio/issues';
+function openAbout() {
+  try { localStorage.setItem('signstudio.welcomed', '1'); } catch { /* ignore */ }
+  const step = (n, t, d) => h('li', {}, h('span', { class: 'n' }, n), h('div', {}, h('b', {}, t), h('small', {}, d)));
+  openModal(h('div', { class: 'about' },
+    h('div', { class: 'kicker' }, 'VectorVault · Sign Studio'),
+    h('h3', {}, 'Design 3D-printed name signs and LED lamps'),
+    h('p', { class: 'lead' }, 'Sign Studio is a free design tool that runs in your browser. Make a personalised name sign or a light-up LED table lamp, then download print-ready STL or 3MF files for Bambu Studio and other slicers.'),
+    h('div', { class: 'facts' },
+      h('span', {}, '✓ Free, no account, no sign-up'), h('span', {}, '✓ Your designs stay on your computer'),
+      h('span', {}, '✓ No AMS needed: one colour per plate'), h('span', {}, `✓ ${TEMPLATES.length} sign and ${LAMP_TEMPLATES.length} lamp templates`)),
+    h('div', { class: 'makes' },
+      h('div', {}, h('div', { class: 'emo' }, '🔤'), h('b', {}, 'Name signs'), h('small', {}, 'A big letter or shape with names, decorations, wall mounts, desk stands or LED light.')),
+      h('div', {}, h('div', { class: 'emo' }, '🏮'), h('b', {}, 'LED lamps'), h('small', {}, 'Patterned table lamps that fit the Bambu Lab LED lamp kit, with your own text.'))),
+    h('h4', {}, 'How to use it'),
+    h('ol', { class: 'how' },
+      step('1', 'Start', 'Pick a template, or switch between Name sign and LED lamp at the top and type a name.'),
+      step('2', 'Make it yours', 'Use the tabs on the right to change the style, fonts, decorations and colours. The 3D preview updates as you go.'),
+      step('3', 'Print it', 'Choose Export for printing, open the file in Bambu Studio, and print each plate in its own colour.')),
+    h('h4', {}, 'About and contact'),
+    h('p', {}, 'Sign Studio is made for people who print at home. It is free to use, and there is nothing to buy. Questions, problems or ideas? ',
+      h('a', { href: CONTACT, target: '_blank', rel: 'noopener' }, 'Contact us on GitHub'), '.'),
+    h('div', { class: 'btnrow' }, btn('Start designing', closeModal, 'primary'), btn('Browse templates', () => { closeModal(); openTemplates(); }))));
+}
+$('#btn-about').addEventListener('click', openAbout);
 $('#btn-templates').addEventListener('click', openTemplates);
 function openTemplates() {
-  const grid = list => h('div', { class: 'tpl-grid' }, list.map(t => h('button', { class: 'tpl', onclick: () => { closeModal(); replaceDesign(t.make()); } },
-    h('div', { class: 'emo' }, t.emo), h('b', {}, t.label), h('small', {}, t.desc))));
+  const grid = (list, product) => h('div', { class: 'tpl-grid' }, list.map(t => h('button', {
+    class: 'tpl', onclick: async () => { closeModal(); if (await loadPart(t.make(), product, `The "${t.label}" template`)) toast(`Loaded the ${t.label} template`); },
+  }, h('div', { class: 'emo' }, t.emo), h('b', {}, t.label), h('small', {}, t.desc))));
   const lampFirst = state.product === 'lamp';
-  const groups = [h('div', { class: 'tpl-group' }, '🔤 Name signs'), grid(TEMPLATES)];
-  const lamps = [h('div', { class: 'tpl-group' }, '🏮 LED lamps'), grid(LAMP_TEMPLATES)];
+  const groups = [h('div', { class: 'tpl-group' }, `🔤 Name signs (${TEMPLATES.length})`), grid(TEMPLATES, 'sign')];
+  const lamps = [h('div', { class: 'tpl-group' }, `🏮 LED lamps (${LAMP_TEMPLATES.length})`), grid(LAMP_TEMPLATES, 'lamp')];
   openModal(h('div', {},
-    h('h3', {}, 'Start from a template'), h('div', { class: 'hint' }, 'Every template is fully editable afterwards. Your current design can be restored with Undo.'),
+    h('h3', {}, 'Start from a template'), h('div', { class: 'hint' }, `${TEMPLATES.length} sign templates and ${LAMP_TEMPLATES.length} lamp templates, all fully editable. A sign template only replaces your sign, and a lamp template only replaces your lamp. Undo brings back the one you replaced.`),
     ...(lampFirst ? [...lamps, ...groups] : [...groups, ...lamps])));
 }
 $('#product').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.product === state.product) return;
+  pushHistory(); // keep any unsaved typing as its own undo step
   state.product = b.dataset.product; selected = -1; viewer.firstFit = true;
   tab = tabsFor()[0][0];
-  pushHistory(); requestBuild(); syncProduct(); renderPanel();
+  pushHistory(); requestBuild(true); syncProduct(); renderPanel();
 });
 $('#scene').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -866,7 +985,7 @@ document.addEventListener('keydown', e => {
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && selected >= 0) {
     ensureManual(); state.deco.items.splice(selected, 1); selected = -1; requestBuild(); pushHistory(); renderPanel();
-  } else if (e.key === 'Escape') { closeModal(); selected = -1; viewer.setSelected(-1); renderPanel(); }
+  } else if (e.key === 'Escape') { closeModal(); $('#export-menu').classList.add('hidden'); selected = -1; viewer.setSelected(-1); renderPanel(); }
 });
 
 // view controls
@@ -885,3 +1004,4 @@ syncProduct();
 renderPanel();
 updateUndo();
 document.fonts.ready.then(() => renderPanel());
+try { if (!localStorage.getItem('signstudio.welcomed')) openAbout(); } catch { /* ignore */ }

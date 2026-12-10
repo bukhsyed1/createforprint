@@ -62,11 +62,14 @@ export class Viewer {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    // the plate grid is shaped to the window, so lay it out and frame it again
+    if (this.mode === 'plates' && this.result) { clearTimeout(this._rt); this._rt = setTimeout(() => { this.firstFit = true; this.rebuild(); }, 120); }
   }
 
   setResult(result, bed) {
     const standing = result.pieces.some(p => p.asm && p.asm.base);
     if (standing !== this.standing) { this.standing = standing; this.firstFit = true; }
+    if (this.mode === 'plates' && (result?.plates !== this.result?.plates || bed.w !== this.bed?.w)) this.firstFit = true; // plate grid changed
     this.result = result;
     this.bed = bed;
     this.rebuild();
@@ -122,13 +125,12 @@ export class Viewer {
     if (!res) return;
     this.meshes = [];
     const plates = this.mode === 'plates';
-    const stride = this.bed.w + 40;
     const depth = res.depth || 10;
     for (const pc of res.pieces) {
       const g = new THREE.Group();
       g.matrixAutoUpdate = false;
       const M = plates
-        ? new THREE.Matrix4().makeTranslation(pc.plate * stride - this.bed.w / 2, -this.bed.d / 2, 0).multiply(new THREE.Matrix4().fromArray(pc.print))
+        ? new THREE.Matrix4().makeTranslation(this._platePos(pc.plate)[0] - this.bed.w / 2, -this._platePos(pc.plate)[1] - this.bed.d / 2, 0).multiply(new THREE.Matrix4().fromArray(pc.print))
         : this._asmMatrix(pc);
       g.matrix.copy(P2T).multiply(M);
       g.userData.piece = pc;
@@ -203,27 +205,28 @@ export class Viewer {
   _env(res) {
     this._resetLights();
     if (this.lit) { this._lampEnv(res); return; }
-    const mkBed = (x0, label) => {
+    const mkBed = (x0, z0, label) => {
       const geo = new THREE.PlaneGeometry(this.bed.w, this.bed.d);
       const mat = new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: 0.9 });
       const plane = new THREE.Mesh(geo, mat);
       plane.rotation.x = -Math.PI / 2;
-      plane.position.set(x0 + this.bed.w / 2 - this.bed.w / 2, -0.3, 0);
+      plane.position.set(x0, -0.3, z0);
       this.envGroup.add(plane);
       const grid = new THREE.GridHelper(Math.max(this.bed.w, this.bed.d), Math.round(Math.max(this.bed.w, this.bed.d) / 20), '#4a515c', '#3a4049');
       grid.scale.set(this.bed.w / Math.max(this.bed.w, this.bed.d), 1, this.bed.d / Math.max(this.bed.w, this.bed.d));
-      grid.position.set(x0, -0.2, 0);
+      grid.position.set(x0, -0.2, z0);
       this.envGroup.add(grid);
-      if (label) this.envGroup.add(this._label(label, x0 - this.bed.w / 2 + 30, this.bed.d / 2 + 14));
+      if (label) this.envGroup.add(this._label(label, x0 - this.bed.w / 2, z0 - this.bed.d / 2 - 8));
     };
     if (this.mode === 'plates') {
-      const stride = this.bed.w + 40;
       for (let i = 0; i < res.plates; i++) {
-        mkBed(i * stride, `Plate ${i + 1}`);
+        const [px, pz] = this._platePos(i);
+        const what = [...new Set(res.pieces.filter(p => p.plate === i).map(p => p.label).filter(Boolean))].join(', ');
+        mkBed(px, pz, `Plate ${i + 1}${what ? ' · ' + (what.length > 34 ? what.slice(0, 32) + '…' : what) : ''}`);
         const t = res.towers && res.towers[i];
         if (t) { // purge tower placeholder
           const m = new THREE.Mesh(new THREE.BoxGeometry(35, 30, 50), new THREE.MeshStandardMaterial({ color: '#9aa3b2', transparent: true, opacity: 0.45 }));
-          m.position.set(i * stride - this.bed.w / 2 + t[0] + 21, 15, this.bed.d / 2 - (t[1] + 29));
+          m.position.set(px - this.bed.w / 2 + t[0] + 21, 15, pz + this.bed.d / 2 - (t[1] + 29));
           this.envGroup.add(m);
         }
       }
@@ -237,12 +240,31 @@ export class Viewer {
     }
   }
 
+  // Plates are laid out in a grid shaped to the window, so each one stays large and readable.
+  _plateCols() {
+    const n = this.result?.plates || 1, w = this.bed.w + 40, d = this.bed.d + 70;
+    const a = this.camera.aspect || 1.5;
+    let best = 1, score = Infinity;
+    for (let c = 1; c <= n; c++) {
+      const r = Math.ceil(n / c), s = Math.max((c * w) / a, r * d * 0.8); // the camera looks down at an angle, so depth shows shorter
+      if (s < score - 1e-6) { score = s; best = c; }
+    }
+    return best;
+  }
+  _platePos(i) {
+    const cols = this._plateCols();
+    return [(i % cols) * (this.bed.w + 40), Math.floor(i / cols) * (this.bed.d + 70)];
+  }
+  // label sits just behind the plate's back-left corner (x, z = its left edge, back edge)
   _label(text, x, z) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-    const ctx = c.getContext('2d'); ctx.fillStyle = '#4b5563'; ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillText(text, 4, 46);
-    const tex = new THREE.CanvasTexture(c);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(80, 20), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
-    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.1, z);
+    const font = 'bold 84px system-ui, sans-serif', c = document.createElement('canvas');
+    let ctx = c.getContext('2d'); ctx.font = font;
+    const H = Math.max(22, Math.min(36, this.bed.d * 0.1)), W = Math.min(this.bed.w, H * (ctx.measureText(text).width + 12) / 128);
+    c.width = Math.ceil(128 * W / H); c.height = 128;
+    ctx = c.getContext('2d'); ctx.fillStyle = '#374151'; ctx.font = font; ctx.textBaseline = 'middle'; ctx.fillText(text, 6, 66);
+    const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x + W / 2, 0.1, z - H / 2);
     return m;
   }
 
@@ -259,7 +281,9 @@ export class Viewer {
   fit() {
     const box = new THREE.Box3();
     for (const m of this.meshes || []) box.expandByObject(m);
+    if (this.mode === 'plates') box.expandByObject(this.envGroup);
     if (box.isEmpty()) return;
+    if (this.mode === 'plates') { this._fitPlates(box); return; }
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
     const r = s.length() * 0.5;
     const vf = this.camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
@@ -270,6 +294,35 @@ export class Viewer {
     this.controls.target.copy(c);
     this.camera.position.copy(c).add(dir.normalize().multiplyScalar(dist));
     this.camera.near = dist / 100; this.camera.far = dist * 20; this.camera.updateProjectionMatrix();
+  }
+
+  // Frame every plate: find the closest camera distance at which all plate corners are on screen,
+  // leaving room at the bottom for the controls that float over the view.
+  _fitPlates(box) {
+    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+    const dir = new THREE.Vector3(0, 1.7, 0.75).normalize();
+    const corners = [];
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
+    const cam = this.camera, v = new THREE.Vector3();
+    const fits = d => {
+      cam.position.copy(c).addScaledVector(dir, d); cam.lookAt(c);
+      cam.near = d / 100; cam.far = d * 20; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+      let lo = Infinity, hi = -Infinity, ok = true;
+      for (const p of corners) { v.copy(p).project(cam); if (Math.abs(v.x) > 0.94) ok = false; lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); }
+      return ok && hi - lo < 1.5; // vertical span that leaves room for the controls above and below
+    };
+    let a = 1, b = Math.max(s.x, s.z) * 6;
+    for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (fits(m)) b = m; else a = m; }
+    // shift the view so the plates sit in the upper part, above the floating controls
+    cam.position.copy(c).addScaledVector(dir, b); cam.lookAt(c); cam.updateMatrixWorld(true);
+    let lo = Infinity, hi = -Infinity;
+    for (const p of corners) { v.copy(p).project(cam); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); }
+    const shift = ((lo + hi) / 2 - 0.03) * Math.tan(cam.fov * Math.PI / 360) * b; // world units along the screen's up direction
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+    c.addScaledVector(up, shift);
+    this.controls.target.copy(c);
+    cam.position.copy(c).addScaledVector(dir, b);
+    cam.near = b / 100; cam.far = b * 20; cam.updateProjectionMatrix();
   }
 
   view(kind) {
