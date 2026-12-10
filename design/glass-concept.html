@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sign Studio — Glass concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pacifico&display=swap" />
+<style>
+  :root {
+    --glass: rgba(255, 255, 255, 0.08);
+    --glass-2: rgba(255, 255, 255, 0.14);
+    --edge: rgba(255, 255, 255, 0.18);
+    --edge-hi: rgba(255, 255, 255, 0.45);
+    --ink: #f5f7ff;
+    --muted: rgba(235, 240, 255, 0.62);
+    --tint: #7dd3fc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07080f; color: var(--ink); font: 14px/1.45 Inter, system-ui, sans-serif; }
+
+  /* light behind the glass */
+  .aurora { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+  .aurora i { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; animation: drift 22s ease-in-out infinite alternate; }
+  .aurora i:nth-child(1) { width: 46vw; height: 46vw; left: -8vw; top: -12vw; background: #4f46e5; }
+  .aurora i:nth-child(2) { width: 38vw; height: 38vw; right: -6vw; top: 8vh; background: #06b6d4; animation-delay: -6s; }
+  .aurora i:nth-child(3) { width: 34vw; height: 34vw; left: 30vw; bottom: -14vw; background: #db2777; animation-delay: -12s; opacity: .4; }
+  @keyframes drift { to { transform: translate(6vw, 4vh) scale(1.12); } }
+
+  #scene { position: fixed; inset: 0; z-index: 1; }
+
+  /* frosted glass surfaces */
+  .glass {
+    background: linear-gradient(135deg, rgba(255,255,255,.14), rgba(255,255,255,.04));
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border: 1px solid var(--edge);
+    box-shadow: inset 0 1px 0 var(--edge-hi), 0 20px 50px rgba(0,0,0,.35);
+    border-radius: 22px;
+  }
+  .ui { position: fixed; z-index: 2; }
+
+  .top { top: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 0 14px 0 8px; font-weight: 600; letter-spacing: .2px; }
+  .orb { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff, var(--tint) 45%, #4f46e5); box-shadow: 0 0 18px var(--tint); }
+  .pill { border: 0; background: transparent; color: var(--muted); font: inherit; padding: 8px 16px; border-radius: 999px; cursor: pointer; transition: .2s; }
+  .pill:hover { color: var(--ink); background: var(--glass); }
+  .pill.on { color: #0b1020; background: rgba(255,255,255,.88); box-shadow: 0 4px 18px rgba(255,255,255,.25); }
+
+  .export { top: 18px; right: 22px; border: 1px solid rgba(255,255,255,.5); color: #0b1020; font: 600 14px Inter, sans-serif; padding: 12px 20px; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(120deg, #a5f3fc, #c4b5fd 55%, #fbcfe8); box-shadow: 0 10px 30px rgba(125, 211, 252, .35), inset 0 1px 0 #fff; }
+  .export:hover { filter: brightness(1.05); transform: translateY(-1px); }
+
+  .steps { left: 22px; top: 50%; transform: translateY(-50%); padding: 10px; display: flex; flex-direction: column; gap: 4px; width: 172px; }
+  .step { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 14px; color: var(--muted); cursor: pointer; transition: .2s; }
+  .step b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; border: 1px solid var(--edge); background: var(--glass); }
+  .step:hover { background: var(--glass); color: var(--ink); }
+  .step.on { background: var(--glass-2); color: var(--ink); box-shadow: inset 0 1px 0 var(--edge-hi); }
+  .step.on b { background: #fff; color: #0b1020; border-color: #fff; }
+  .step.done b { background: rgba(125,211,252,.25); border-color: rgba(125,211,252,.6); color: #bae6fd; }
+
+  .panel { right: 22px; top: 86px; bottom: 22px; width: 340px; padding: 22px; display: flex; flex-direction: column; gap: 20px; overflow: auto; }
+  .panel h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.3px; }
+  .panel p.sub { margin: -14px 0 0; color: var(--muted); }
+  .label { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .field { width: 100%; font: 500 18px Pacifico, cursive; color: var(--ink); padding: 12px 16px; border-radius: 14px; border: 1px solid var(--edge); background: rgba(255,255,255,.06); outline: none; }
+  .field:focus { border-color: var(--edge-hi); background: rgba(255,255,255,.1); box-shadow: 0 0 0 4px rgba(125,211,252,.15); }
+  .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .style { padding: 12px 6px 10px; border-radius: 14px; border: 1px solid var(--edge); background: rgba(255,255,255,.04); color: var(--muted); text-align: center; font-size: 12px; cursor: pointer; transition: .2s; }
+  .style span { display: block; font: 600 22px Inter; color: var(--ink); margin-bottom: 4px; }
+  .style:hover { background: var(--glass-2); }
+  .style.on { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.16); color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 6px 20px rgba(125,211,252,.18); }
+  .swatches { display: flex; gap: 10px; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); cursor: pointer; transition: .2s; box-shadow: inset 0 2px 6px rgba(255,255,255,.5), inset 0 -4px 8px rgba(0,0,0,.25); }
+  .sw.on { border-color: #fff; transform: scale(1.12); }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 6px; background: rgba(255,255,255,.14); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px rgba(125,211,252,.25), 0 4px 12px rgba(0,0,0,.4); cursor: pointer; }
+  .next { margin-top: auto; padding: 14px; border-radius: 16px; border: 1px solid var(--edge-hi); background: rgba(255,255,255,.12); color: var(--ink); font: 600 15px Inter; cursor: pointer; display: flex; justify-content: space-between; }
+  .next:hover { background: rgba(255,255,255,.2); }
+
+  .dock { left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; }
+  .chip { padding: 8px 14px; border-radius: 999px; color: var(--muted); font-size: 13px; }
+  .sep { width: 1px; height: 20px; background: var(--edge); margin: 0 6px; }
+  .tag { left: 22px; bottom: 22px; padding: 10px 16px; border-radius: 16px; font-size: 12px; color: var(--muted); }
+  .tag strong { color: var(--ink); font-weight: 500; }
+  .hint { position: fixed; z-index: 2; left: 50%; top: 86px; transform: translateX(-50%); font-size: 12px; color: var(--muted); letter-spacing: .3px; }
+  @media (max-width: 1000px) { .steps { display: none; } .panel { width: 300px; } }
+</style>
+</head>
+<body>
+  <div class="aurora"><i></i><i></i><i></i></div>
+  <canvas id="scene"></canvas>
+
+  <div class="ui top glass">
+    <div class="brand"><span class="orb"></span>Sign Studio</div>
+    <button class="pill on">Name sign</button>
+    <button class="pill">LED lamp</button>
+    <button class="pill">Templates</button>
+  </div>
+  <button class="ui export">Export for printing</button>
+  <div class="hint">Drag to turn · scroll to zoom</div>
+
+  <nav class="ui steps glass">
+    <div class="step done"><b>1</b>Style</div>
+    <div class="step on"><b>2</b>Name</div>
+    <div class="step"><b>3</b>Decor</div>
+    <div class="step"><b>4</b>Light</div>
+    <div class="step"><b>5</b>Print</div>
+  </nav>
+
+  <aside class="ui panel glass">
+    <h2>Make it yours</h2>
+    <p class="sub">Type a name and pick a finish. The preview updates as you go.</p>
+    <div>
+      <div class="label">Name</div>
+      <input class="field" id="name" value="Jennifer" maxlength="14" />
+    </div>
+    <div>
+      <div class="label">Finish</div>
+      <div class="styles" id="finish">
+        <div class="style on" data-f="glass"><span>A</span>Glass</div>
+        <div class="style" data-f="frost"><span>A</span>Frosted</div>
+        <div class="style" data-f="solid"><span>A</span>Solid</div>
+      </div>
+    </div>
+    <div>
+      <div class="label">Colour</div>
+      <div class="swatches" id="sw">
+        <div class="sw on" data-c="#7dd3fc" style="background:#7dd3fc"></div>
+        <div class="sw" data-c="#c4b5fd" style="background:#c4b5fd"></div>
+        <div class="sw" data-c="#f9a8d4" style="background:#f9a8d4"></div>
+        <div class="sw" data-c="#86efac" style="background:#86efac"></div>
+        <div class="sw" data-c="#fde68a" style="background:#fde68a"></div>
+      </div>
+    </div>
+    <div>
+      <div class="label"><span>Height</span><span id="hv">180 mm</span></div>
+      <input type="range" id="h" min="100" max="300" value="180" />
+    </div>
+    <button class="next">Next: decor <span>→</span></button>
+  </aside>
+
+  <div class="ui dock glass">
+    <span class="chip">3D</span><span class="chip">Front</span><span class="chip">Top</span>
+    <span class="sep"></span><span class="chip">Pull apart</span>
+  </div>
+  <div class="ui tag glass"><strong id="dims">158 × 180 × 20 mm</strong> · 4 pieces · no AMS needed</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+camera.position.set(0.8, 0.5, 13);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 0.8;
+controls.minDistance = 7; controls.maxDistance = 20; controls.enablePan = false;
+
+// coloured lights so the glass catches colour
+const l1 = new THREE.PointLight('#7c3aed', 60, 30); l1.position.set(-5, 3, 4); scene.add(l1);
+const l2 = new THREE.PointLight('#06b6d4', 60, 30); l2.position.set(5, -2, 3); scene.add(l2);
+scene.add(new THREE.DirectionalLight('#ffffff', 1.4).translateX(2).translateY(5).translateZ(5));
+
+// the letter J as an extruded shape
+const J = new THREE.Shape();
+J.moveTo(0.35, 2.2); J.lineTo(1.5, 2.2); J.lineTo(1.5, -0.6);
+J.absarc(0, -0.6, 1.5, 0, -Math.PI, true);
+J.lineTo(-1.5, -0.4); J.lineTo(-0.35, -0.4); J.lineTo(-0.35, -0.6);
+J.absarc(0, -0.6, 0.35, Math.PI, 0, false);
+J.lineTo(0.35, 2.2);
+const jGeo = new THREE.ExtrudeGeometry(J, { depth: 0.55, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 8, curveSegments: 48 });
+jGeo.center();
+
+const glass = new THREE.MeshPhysicalMaterial({ color: '#7dd3fc', metalness: 0, roughness: 0.04, transmission: 1, thickness: 1.2, ior: 1.45, iridescence: 0.6, iridescenceIOR: 1.3, clearcoat: 1, clearcoatRoughness: 0.05, attenuationColor: '#7dd3fc', attenuationDistance: 2.5, specularIntensity: 1 });
+const sign = new THREE.Group(); scene.add(sign);
+const letter = new THREE.Mesh(jGeo, glass); letter.scale.setScalar(1.25); sign.add(letter);
+
+// name in polished pearl
+const pearl = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.18, metalness: 0.1, clearcoat: 1, sheen: 1, sheenColor: '#c4b5fd' });
+let nameMesh, font;
+new FontLoader().load('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_bold.typeface.json', f => { font = f; setName(document.getElementById('name').value); });
+function setName(t) {
+  if (!font) return;
+  if (nameMesh) { sign.remove(nameMesh); nameMesh.geometry.dispose(); }
+  const g = new TextGeometry(t || ' ', { font, size: 0.62, depth: 0.22, curveSegments: 10, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.025, bevelSegments: 4 });
+  g.center();
+  nameMesh = new THREE.Mesh(g, pearl);
+  const w = (g.boundingBox.max.x - g.boundingBox.min.x);
+  nameMesh.scale.setScalar(Math.min(1, 4.6 / w));
+  nameMesh.position.set(0, 0.1, 0.62); nameMesh.rotation.z = 0.18;
+  sign.add(nameMesh);
+}
+
+// floating glass beads as decor
+const beads = [];
+for (let i = 0; i < 9; i++) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.12 + Math.random() * 0.16, 32, 32), glass);
+  const a = (i / 9) * Math.PI * 2;
+  m.position.set(Math.cos(a) * (2.7 + Math.random()), Math.sin(a) * 2.6, (Math.random() - 0.5) * 1.6);
+  m.userData.p = Math.random() * 6; beads.push(m); scene.add(m);
+}
+
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.setViewOffset(w, h, innerWidth > 1000 ? 150 : 120, 0, w, h); camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime();
+  sign.position.y = Math.sin(t * 0.9) * 0.08;
+  beads.forEach(b => { b.position.y += Math.sin(t + b.userData.p) * 0.002; });
+  controls.update(); renderer.render(scene, camera);
+});
+
+// UI wiring
+document.getElementById('name').addEventListener('input', e => setName(e.target.value));
+document.querySelectorAll('#sw .sw').forEach(s => s.onclick = () => {
+  document.querySelectorAll('#sw .sw').forEach(x => x.classList.toggle('on', x === s));
+  const c = s.dataset.c; glass.color.set(c); glass.attenuationColor.set(c);
+  document.documentElement.style.setProperty('--tint', c);
+});
+document.querySelectorAll('#finish .style').forEach(s => s.onclick = () => {
+  document.querySelectorAll('#finish .style').forEach(x => x.classList.toggle('on', x === s));
+  const f = s.dataset.f;
+  glass.transmission = f === 'solid' ? 0 : 1; glass.roughness = f === 'frost' ? 0.45 : f === 'solid' ? 0.3 : 0.04;
+  glass.iridescence = f === 'glass' ? 0.6 : 0.1;
+});
+const h = document.getElementById('h');
+h.oninput = () => { const v = +h.value; document.getElementById('hv').textContent = v + ' mm';
+  document.getElementById('dims').textContent = `${Math.round(v * 0.88)} × ${v} × 20 mm`; sign.scale.setScalar(0.7 + v / 600); };
+</script>
+</body>
+</html>

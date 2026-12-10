@@ -1,3 +1,5 @@
+// Slower devices get solid panels instead of live glass blur.
+if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) document.documentElement.classList.add('lite');
 import { FONTS, fontById, registerPreviewFonts } from './fonts.js';
 import { defaultState, migrate, getPath, setPath, STYLES, SHAPES, PRINTERS, SWATCHES, themeDeco } from './state.js';
 import { MOTIFS, THEMES } from './geom/motifs.js';

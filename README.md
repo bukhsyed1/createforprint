@@ -1,6 +1,6 @@
 # Sign Studio
 
-A point-and-click designer for multi-color 3D-printed letter & name signs, made for Bambu Lab printers (default: A2L, 330 × 320 mm, AMS Lite).
+A point-and-click designer, with a dark frosted-glass look, for multi-color 3D-printed letter & name signs, made for Bambu Lab printers (default: A2L, 330 × 320 mm, AMS Lite).
 
 Source: https://github.com/bukhsyed1/sign-studio · Licence: AGPL-3.0 (see LICENSE)
 

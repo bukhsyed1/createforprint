@@ -10,7 +10,8 @@ export class Viewer {
     this.el = el;
     this.onSelectMotif = onSelectMotif;
     this.onMoveMotif = onMoveMotif;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.renderer.setClearColor(0x000000, 0); // see-through: the page's coloured glow shows behind the model
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -19,7 +20,7 @@ export class Viewer {
     el.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#dfe1e4');
+    this.scene.background = null;
     this.camera = new THREE.PerspectiveCamera(35, 1, 1, 20000);
     this.camera.position.set(0, 380, 380);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -194,7 +195,7 @@ export class Viewer {
     }
   }
   _resetLights() {
-    this.scene.background = new THREE.Color('#dfe1e4');
+    this.scene.background = null;
     this.hemi.intensity = 1.6;
     for (const [l, i] of this.dirLights) l.intensity = i;
   }
@@ -227,7 +228,8 @@ export class Viewer {
         }
       }
     } else {
-      const grid = new THREE.GridHelper(1200, 60, '#b9bdc3', '#cdd0d4');
+      const grid = new THREE.GridHelper(1200, 60, '#ffffff', '#ffffff');
+      grid.material.transparent = true; grid.material.opacity = 0.09; grid.material.depthWrite = false;
       const box = new THREE.Box3();
       for (const m of this.meshes) box.expandByObject(m);
       grid.position.y = box.isEmpty() ? 0 : box.min.y - 0.5;
@@ -237,7 +239,7 @@ export class Viewer {
 
   _label(text, x, z) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-    const ctx = c.getContext('2d'); ctx.fillStyle = '#5b6575'; ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillText(text, 4, 46);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#c9d2ee'; ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillText(text, 4, 46);
     const tex = new THREE.CanvasTexture(c);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(80, 20), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.1, z);
