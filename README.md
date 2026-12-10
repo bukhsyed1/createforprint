@@ -83,6 +83,8 @@ Sign Studio is a static website: everything (3D engine, fonts, export) runs in t
    * Your own web space: copy the files into any folder.
 3. Later changes: build again and upload again.
 
+**Hostinger (automatic):** every push to `main` makes GitHub build the site and put the finished files on the `hostinger` branch (`.github/workflows/build-website.yml`). In hPanel → Websites → Manage → **Advanced → Git**, add repository `https://github.com/bukhsyed1/sign-studio.git`, branch `hostinger`, an empty folder (e.g. `sign-studio`), then turn on **Auto deployment** and paste its webhook URL into GitHub (repo Settings → Webhooks). The included `.htaccess` sets the right file types and caching.
+
 The site needs https (all hosts above provide it). Designs are saved in each visitor's own browser. The only outside request is the Geist font from Google Fonts; without it the page uses the system font.
 
 To check the built site locally: `npm run preview` and open http://localhost:4178.
