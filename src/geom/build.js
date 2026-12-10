@@ -267,6 +267,18 @@ export function createBuilder(M, getFont) {
     const hollow = style === 'led' || style === 'giftbox';
 
     // names (2D)
+    // The outline around a name follows only its outside edge. The holes inside letters (e, a, o…)
+    // and closed gaps between letters keep the colour underneath, and any strip of outline too thin to
+    // print (or any tiny loose bit) is given to the name instead, so the outline is one clean band.
+    const solidOf = cs => CS.union(cs.toPolygons().filter(p => p.reduce((a, q, k) => { const r = p[(k + 1) % p.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0) > 0).map(p => CS.nonZero([p])));
+    const nameOutline = (cs, w) => {
+      const outer = solidOf(cs.offset(w, 'Round'));
+      const ring = outer.subtract(solidOf(cs));
+      const tol = Math.min(0.45, w * 0.35);
+      let band = ring.offset(-tol, 'Round').offset(tol, 'Round').intersect(ring);
+      band = CS.union(band.decompose().filter(c => c.area() >= 4));
+      return { border: outer, ring: band, extra: ring.subtract(band) };
+    };
     const names = [];
     for (let i = 0; i < Math.min(st.nameCount, 3); i++) {
       const n = st.names[i];
@@ -276,7 +288,7 @@ export function createBuilder(M, getFont) {
       cs = centerCS(sizeTo(cs, n.size));
       if (n.bold) cs = cs.offset(n.bold, 'Round');
       cs = bend(cs, n.curve).rotate(n.rot).translate([n.x, n.y]);
-      names.push({ i, n, cs, border: n.outline.on ? cs.offset(n.outline.width, 'Round') : null });
+      names.push({ i, n, cs, ...(n.outline.on ? nameOutline(cs, n.outline.width) : { border: null }) });
     }
     const namesAll = CS.union(names.map(x => x.border || x.cs));
 
@@ -395,8 +407,8 @@ export function createBuilder(M, getFont) {
 
     // ---- names ----
     const insideBox = style === 'shadowbox' ? faceShape : null;
-    for (const { i, n, cs, border } of names) {
-      let ncs = cs, bcs = border;
+    for (const { i, n, cs, ring, extra } of names) {
+      let ncs = extra && !isEmpty(extra) ? cs.add(extra) : cs, bcs = ring && !isEmpty(ring) ? ring : null;
       if (insideBox) { ncs = ncs.intersect(insideBox); bcs = bcs && bcs.intersect(insideBox); }
       const top = n.mount === 'top' || insideBox ? faceTop : faceTop;
       let z0 = n.mount === 'top' ? faceTop - 0.6 : 0;
@@ -405,7 +417,7 @@ export function createBuilder(M, getFont) {
       if (h < 0.4) { warnings.push(`Name ${i + 1} is sunk below the surface — increase its height.`); continue; }
       addPart(face, `name${i}`, `Name ${i + 1}: ${n.text}`, ext(ncs, h, z0), n.color, LAYER.name, 10);
       if (bcs) addPart(face, `nameoutline${i}`, `Name ${i + 1} outline`, ext(bcs, Math.max(0.4, top + n.outline.raise - z0), z0), n.outline.color, LAYER.outline, 5);
-      face.foot = face.foot.add(n.mount === 'top' ? EMPTY() : (bcs || ncs));
+      face.foot = face.foot.add(n.mount === 'top' ? EMPTY() : (bcs ? bcs.add(ncs) : ncs));
     }
 
     // ---- texture ----

@@ -134,5 +134,9 @@ export function migrate(s) {
   const m = merge(d, s);
   if (s?.deco?.counts) m.deco.counts = { ...s.deco.counts }; // a design's own decoration counts replace the defaults
   while (m.names.length < 3) m.names.push(defaultName(m.names.length));
+  // drop decorations that no longer exist (e.g. the one-colour rainbow)
+  m.deco.features = (m.deco.features || []).filter(f => MOTIFS[f.type]);
+  m.deco.items = (m.deco.items || []).filter(f => MOTIFS[f.type]);
+  for (const k of Object.keys(m.deco.counts || {})) if (!MOTIFS[k]) delete m.deco.counts[k];
   return m;
 }

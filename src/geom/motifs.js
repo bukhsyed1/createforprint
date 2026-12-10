@@ -38,7 +38,6 @@ export const MOTIFS = {
   gift1:      { label: 'Gift (1 color)',      roles: ['main'], colors: { main: '#e8505b' } },
   flower1:    { label: 'Flower (1 color)',    roles: ['main'], colors: { main: '#f49ac1' } },
   butterfly1: { label: 'Butterfly (1 color)', roles: ['main'], colors: { main: '#9b6dd6' } },
-  rainbow1:   { label: 'Rainbow (1 color)',   roles: ['main'], colors: { main: '#e8505b' } },
   sun:        { label: 'Sun',                 roles: ['main'], colors: { main: '#f2c230' } },
   cat:        { label: 'Cat',                 roles: ['main'], colors: { main: '#f28c38' } },
   fish:       { label: 'Fish',                roles: ['main'], colors: { main: '#4fa3e0' } },
@@ -60,7 +59,7 @@ export const THEMES = {
   garden:    { label: 'Garden',    counts: { flower1: 6, leaf: 4 }, features: [{ type: 'butterfly1', anchor: 'top-right', size: 1.6 }] },
   pets:      { label: 'Pets',      counts: { paw: 7, bone: 2 }, features: [{ type: 'heart', anchor: 'top', size: 1.2 }] },
   birthday:  { label: 'Birthday',  counts: { dot: 12, star: 4 }, features: [{ type: 'balloon', anchor: 'top-left', size: 1.7 }, { type: 'balloon', anchor: 'top-right', size: 1.5 }, { type: 'gift1', anchor: 'bottom-right', size: 1.4 }] },
-  rainbow:   { label: 'Rainbow',   counts: { cloud: 2, sparkle: 5, heart: 3 }, features: [{ type: 'rainbow1', anchor: 'top', size: 1.8 }] },
+  rainbow:   { label: 'Rainbow',   counts: { cloud: 3, sparkle: 5, heart: 3 }, features: [] },
   sports:    { label: 'Sports',    counts: { star: 6 }, features: [{ type: 'ball1', anchor: 'bottom-right', size: 1.6 }, { type: 'ball1', anchor: 'top-left', size: 1.1 }] },
   music:     { label: 'Music',     counts: { note: 6, sparkle: 3 }, features: [] },
   nautical:  { label: 'Nautical',  counts: { star: 5 }, features: [{ type: 'anchor', anchor: 'bottom-right', size: 1.7 }] },
@@ -253,11 +252,6 @@ export function makeMotif(CS, type) {
     case 'butterfly1':
       layers = [{ role: 'main', cs: U([ellipse(-0.24, 0.14, 0.22, 0.27, 25), ellipse(0.24, 0.14, 0.22, 0.27, -25), ellipse(-0.2, -0.2, 0.16, 0.18, -20), ellipse(0.2, -0.2, 0.16, 0.18, 20), ellipse(0, 0, 0.08, 0.38)]) }];
       break;
-    case 'rainbow1': {
-      const arch = circle(0, -0.25, 0.5).subtract(circle(0, -0.25, 0.24)).intersect(rect(0, 0.25, 1.2, 1));
-      layers = [{ role: 'main', cs: U([arch, circle(-0.37, -0.22, 0.13), circle(-0.22, -0.24, 0.1), circle(0.37, -0.22, 0.13), circle(0.22, -0.24, 0.1)]) }];
-      break;
-    }
     case 'sun': {
       const rays = []; for (let i = 0; i < 8; i++) rays.push(poly([[-0.08, 0.2], [0.08, 0.2], [0, 0.5]]).offset(0.02, 'Round').rotate(i * 45));
       layers = [{ role: 'main', cs: U([circle(0, 0, 0.29), ...rays]) }];

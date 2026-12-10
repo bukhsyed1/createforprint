@@ -59,7 +59,7 @@ export const TEMPLATES = [
   T('🖼️', 'Shadow box', 'Open letter box with the name inside', s => {
     s.style = 'shadowbox'; s.letter.depth = 22; s.letter.font = 'titan-one'; s.letter.color = '#ffffff';
     s.styleOpts.secondColor = '#6fa8dc'; s.names[0].color = '#e8505b'; s.names[0].raise = -4; s.deco = themeDeco('rainbow');
-    s.deco.counts = { cloud: 3, sparkle: 4 }; s.deco.colors.rainbow1 = { main: '#e8505b' };
+    s.deco.counts = { cloud: 3, sparkle: 4 };
   }),
   T('🏠', 'Big wall initial', '45 cm letter split into puzzle pieces + keyholes', s => {
     s.letter.height = 450; s.letter.depth = 20; s.names[0].size = 140; s.joints.type = 'puzzle'; s.mount.type = 'keyhole';
