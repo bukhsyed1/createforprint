@@ -27,7 +27,28 @@ export const MOTIFS = {
   note:      { label: 'Music note', roles: ['main'],                       colors: { main: '#333333' } },
   football:  { label: 'Ball',       roles: ['main', 'accent'],             colors: { main: '#ffffff', accent: '#333333' } },
   anchor:    { label: 'Anchor',     roles: ['main'],                       colors: { main: '#1f4e79' } },
+  // one-colour versions and chunky shapes: one solid piece each, no small separate parts
+  ball1:      { label: 'Ball (1 color)',      roles: ['main'], colors: { main: '#ffffff' } },
+  crown1:     { label: 'Crown (1 color)',     roles: ['main'], colors: { main: '#f2c230' } },
+  bear1:      { label: 'Teddy (1 color)',     roles: ['main'], colors: { main: '#8a5a3c' } },
+  rocket1:    { label: 'Rocket (1 color)',    roles: ['main'], colors: { main: '#ffffff' } },
+  planet1:    { label: 'Planet (1 color)',    roles: ['main'], colors: { main: '#f28c38' } },
+  tree1:      { label: 'Xmas tree (1 color)', roles: ['main'], colors: { main: '#2e8b57' } },
+  ornament1:  { label: 'Bauble (1 color)',    roles: ['main'], colors: { main: '#e8505b' } },
+  gift1:      { label: 'Gift (1 color)',      roles: ['main'], colors: { main: '#e8505b' } },
+  flower1:    { label: 'Flower (1 color)',    roles: ['main'], colors: { main: '#f49ac1' } },
+  butterfly1: { label: 'Butterfly (1 color)', roles: ['main'], colors: { main: '#9b6dd6' } },
+  rainbow1:   { label: 'Rainbow (1 color)',   roles: ['main'], colors: { main: '#e8505b' } },
+  sun:        { label: 'Sun',                 roles: ['main'], colors: { main: '#f2c230' } },
+  cat:        { label: 'Cat',                 roles: ['main'], colors: { main: '#f28c38' } },
+  fish:       { label: 'Fish',                roles: ['main'], colors: { main: '#4fa3e0' } },
+  house:      { label: 'House',               roles: ['main'], colors: { main: '#e8505b' } },
+  car:        { label: 'Car',                 roles: ['main'], colors: { main: '#e8505b' } },
+  trophy:     { label: 'Trophy',              roles: ['main'], colors: { main: '#f2c230' } },
+  bolt:       { label: 'Lightning',           roles: ['main'], colors: { main: '#f2c230' } },
+  tulip:      { label: 'Tulip',               roles: ['main'], colors: { main: '#e8505b' } },
 };
+export const oneColor = type => (MOTIFS[type]?.roles.length || 1) === 1;
 
 // Themes = one-click decoration presets (all editable afterwards).
 export const THEMES = {
@@ -40,7 +61,7 @@ export const THEMES = {
   pets:      { label: 'Pets',      counts: { paw: 7, bone: 2 }, features: [{ type: 'heart', anchor: 'top', size: 1.2 }] },
   birthday:  { label: 'Birthday',  counts: { dot: 12, star: 4 }, features: [{ type: 'balloon', anchor: 'top-left', size: 1.7 }, { type: 'balloon', anchor: 'top-right', size: 1.5 }, { type: 'gift', anchor: 'bottom-right', size: 1.4 }] },
   rainbow:   { label: 'Rainbow',   counts: { cloud: 2, sparkle: 5, heart: 3 }, features: [{ type: 'rainbow', anchor: 'top', size: 1.8 }] },
-  sports:    { label: 'Sports',    counts: { star: 6 }, features: [{ type: 'football', anchor: 'bottom-right', size: 1.6 }, { type: 'football', anchor: 'top-left', size: 1.1 }] },
+  sports:    { label: 'Sports',    counts: { star: 6 }, features: [{ type: 'ball1', anchor: 'bottom-right', size: 1.6 }, { type: 'ball1', anchor: 'top-left', size: 1.1 }] },
   music:     { label: 'Music',     counts: { note: 6, sparkle: 3 }, features: [] },
   nautical:  { label: 'Nautical',  counts: { star: 5 }, features: [{ type: 'anchor', anchor: 'bottom-right', size: 1.7 }] },
 };
@@ -105,9 +126,9 @@ export function makeMotif(CS, type) {
       const arms = [];
       for (let i = 0; i < 6; i++) {
         const a = i * 60;
-        arms.push(rect(0, 0.25, 0.07, 0.5).rotate(a));
-        arms.push(rect(0, 0, 0.06, 0.2).rotate(40).translate([0.06, 0.3]).rotate(a));
-        arms.push(rect(0, 0, 0.06, 0.2).rotate(-40).translate([-0.06, 0.3]).rotate(a));
+        arms.push(rect(0, 0.25, 0.1, 0.5).rotate(a));
+        arms.push(rect(0, 0, 0.09, 0.2).rotate(40).translate([0.07, 0.3]).rotate(a));
+        arms.push(rect(0, 0, 0.09, 0.2).rotate(-40).translate([-0.07, 0.3]).rotate(a));
       }
       layers = [{ role: 'main', cs: U([...arms, circle(0, 0, 0.1)]) }];
       break;
@@ -144,13 +165,13 @@ export function makeMotif(CS, type) {
       ];
       break;
     case 'paw':
-      layers = [{ role: 'main', cs: U([ellipse(0, -0.17, 0.27, 0.22), ellipse(-0.3, 0.12, 0.1, 0.13, 20), ellipse(-0.11, 0.3, 0.1, 0.13, 5), ellipse(0.11, 0.3, 0.1, 0.13, -5), ellipse(0.3, 0.12, 0.1, 0.13, -20)]) }];
+      layers = [{ role: 'main', cs: U([ellipse(0, -0.17, 0.27, 0.22), ellipse(-0.31, 0.12, 0.115, 0.145, 20), ellipse(-0.115, 0.32, 0.115, 0.145, 5), ellipse(0.115, 0.32, 0.115, 0.145, -5), ellipse(0.31, 0.12, 0.115, 0.145, -20)]) }];
       break;
     case 'bone':
       layers = [{ role: 'main', cs: U([rect(0, 0, 0.7, 0.16), circle(-0.36, 0.08, 0.1), circle(-0.36, -0.08, 0.1), circle(0.36, 0.08, 0.1), circle(0.36, -0.08, 0.1)]).rotate(30) }];
       break;
     case 'balloon':
-      layers = [{ role: 'main', cs: U([ellipse(0, 0.08, 0.3, 0.38), poly([[-0.06, -0.34], [0.06, -0.34], [0, -0.27]]).offset(0.02, 'Round'), rect(0.01, -0.42, 0.04, 0.16, 8)]) }];
+      layers = [{ role: 'main', cs: U([ellipse(0, 0.08, 0.3, 0.38), poly([[-0.06, -0.34], [0.06, -0.34], [0, -0.27]]).offset(0.02, 'Round'), rect(0.01, -0.42, 0.07, 0.16, 8)]) }];
       break;
     case 'dot': layers = [{ role: 'main', cs: circle(0, 0, 0.5) }]; break;
     case 'planet':
@@ -167,7 +188,7 @@ export function makeMotif(CS, type) {
       layers[0].cs = layers[0].cs.subtract(circle(0, 0.12, 0.07));
       break;
     case 'note':
-      layers = [{ role: 'main', cs: U([ellipse(-0.12, -0.3, 0.16, 0.12, 20), rect(0.02, 0.05, 0.06, 0.7), poly([[-0.01, 0.4], [0.3, 0.22], [0.3, 0.1], [-0.01, 0.28]])]) }];
+      layers = [{ role: 'main', cs: U([ellipse(-0.12, -0.3, 0.16, 0.12, 20), rect(0.02, 0.05, 0.09, 0.7), poly([[-0.02, 0.4], [0.3, 0.2], [0.3, 0.06], [-0.02, 0.25]])]) }];
       break;
     case 'football': {
       const pent = poly(starPts(5, 0.14, 0.14 * 0.809, 90));
@@ -178,10 +199,99 @@ export function makeMotif(CS, type) {
     }
     case 'anchor':
       layers = [{ role: 'main', cs: U([
-        rect(0, 0, 0.08, 0.75), rect(0, 0.2, 0.42, 0.07),
-        circle(0, 0.42, 0.09).subtract(circle(0, 0.42, 0.045)),
-        circle(0, -0.08, 0.38).subtract(circle(0, -0.08, 0.3)).intersect(rect(0, -0.35, 1, 0.55)),
-        poly([[-0.4, -0.12], [-0.28, -0.1], [-0.38, 0.0]]), poly([[0.4, -0.12], [0.28, -0.1], [0.38, 0.0]]),
+        rect(0, -0.02, 0.12, 0.8), rect(0, 0.2, 0.46, 0.1).offset(0.02, 'Round'),
+        circle(0, 0.44, 0.13).subtract(circle(0, 0.44, 0.05)),
+        circle(0, -0.08, 0.4).subtract(circle(0, -0.08, 0.29)).intersect(rect(0, -0.35, 1, 0.55)),
+        poly([[-0.48, -0.02], [-0.26, -0.12], [-0.3, 0.06]]).offset(0.02, 'Round'), poly([[0.48, -0.02], [0.26, -0.12], [0.3, 0.06]]).offset(0.02, 'Round'),
+      ]) }];
+      break;
+    // ---- one-colour shapes: each one solid piece; holes and gaps stay at least ~1/8 of the motif ----
+    case 'ball1': {
+      const pent = (r, rot = 90) => poly(starPts(5, r, r * 0.809, rot));
+      const bites = []; for (let i = 0; i < 5; i++) bites.push(pent(0.13, 270).translate([0, 0.47]).rotate(i * 72));
+      layers = [{ role: 'main', cs: circle(0, 0, 0.5).subtract(pent(0.15)).subtract(U(bites)) }];
+      break;
+    }
+    case 'crown1':
+      layers = [{ role: 'main', cs: U([
+        poly([[-0.5, -0.32], [0.5, -0.32], [0.5, 0.25], [0.25, 0.02], [0, 0.32], [-0.25, 0.02], [-0.5, 0.25]]),
+        circle(-0.5, 0.29, 0.08), circle(0, 0.37, 0.08), circle(0.5, 0.29, 0.08),
+      ]).subtract(rect(0, -0.12, 0.76, 0.05)) }];
+      break;
+    case 'bear1':
+      layers = [{ role: 'main', cs: U([
+        circle(0, 0.2, 0.27), circle(-0.21, 0.42, 0.11), circle(0.21, 0.42, 0.11),
+        circle(0, -0.2, 0.28), circle(-0.27, -0.05, 0.11), circle(0.27, -0.05, 0.11),
+        circle(-0.17, -0.44, 0.12), circle(0.17, -0.44, 0.12),
+      ]).subtract(poly(heartPts(0.3, 0, -0.22))) }];
+      break;
+    case 'rocket1':
+      layers = [{ role: 'main', cs: U([ellipse(0, 0.05, 0.16, 0.42), rect(0, -0.2, 0.32, 0.2),
+        poly([[-0.14, 0.02], [-0.34, -0.4], [-0.1, -0.3]]).offset(0.02, 'Round'), poly([[0.14, 0.02], [0.1, -0.3], [0.34, -0.4]]).offset(0.02, 'Round')]).subtract(circle(0, 0.12, 0.07)) }];
+      break;
+    case 'planet1':
+      layers = [{ role: 'main', cs: U([circle(0, 0, 0.32), ellipse(0, 0, 0.58, 0.12)]).rotate(-20) }];
+      break;
+    case 'tree1': {
+      const t = (y, w, h) => poly([[-w / 2, y], [w / 2, y], [0, y + h]]);
+      layers = [{ role: 'main', cs: U([t(-0.3, 0.8, 0.35), t(-0.1, 0.62, 0.32), t(0.1, 0.44, 0.28), rect(0, -0.38, 0.16, 0.18),
+        poly(starPts(5, 0.13, 0.065)).translate([0, 0.4])]).offset(0.02, 'Round') }];
+      break;
+    }
+    case 'ornament1':
+      layers = [{ role: 'main', cs: U([circle(0, -0.08, 0.4), rect(0, 0.36, 0.22, 0.12), circle(0, 0.44, 0.08)]) }];
+      break;
+    case 'gift1':
+      layers = [{ role: 'main', cs: U([rect(0, -0.12, 0.8, 0.62), ellipse(-0.14, 0.27, 0.17, 0.11, 20), ellipse(0.14, 0.27, 0.17, 0.11, -20)])
+        .subtract(rect(-0.1, -0.14, 0.05, 0.46)).subtract(rect(0.1, -0.14, 0.05, 0.46)) }];
+      break;
+    case 'flower1': {
+      const petals = []; for (let i = 0; i < 6; i++) petals.push(circle(0, 0.28, 0.2).rotate(i * 60));
+      layers = [{ role: 'main', cs: U([...petals, circle(0, 0, 0.22)]).subtract(circle(0, 0, 0.09)) }];
+      break;
+    }
+    case 'butterfly1':
+      layers = [{ role: 'main', cs: U([ellipse(-0.24, 0.14, 0.22, 0.27, 25), ellipse(0.24, 0.14, 0.22, 0.27, -25), ellipse(-0.2, -0.2, 0.16, 0.18, -20), ellipse(0.2, -0.2, 0.16, 0.18, 20), ellipse(0, 0, 0.08, 0.38)]) }];
+      break;
+    case 'rainbow1': {
+      const arch = circle(0, -0.25, 0.5).subtract(circle(0, -0.25, 0.24)).intersect(rect(0, 0.25, 1.2, 1));
+      layers = [{ role: 'main', cs: U([arch, circle(-0.37, -0.22, 0.13), circle(-0.22, -0.24, 0.1), circle(0.37, -0.22, 0.13), circle(0.22, -0.24, 0.1)]) }];
+      break;
+    }
+    case 'sun': {
+      const rays = []; for (let i = 0; i < 8; i++) rays.push(poly([[-0.08, 0.2], [0.08, 0.2], [0, 0.5]]).offset(0.02, 'Round').rotate(i * 45));
+      layers = [{ role: 'main', cs: U([circle(0, 0, 0.29), ...rays]) }];
+      break;
+    }
+    case 'cat': {
+      const ear = s => poly([[0.06 * s, 0.25], [0.36 * s, 0.46], [0.38 * s, 0.05]]).offset(0.03, 'Round');
+      layers = [{ role: 'main', cs: U([ellipse(0, -0.05, 0.42, 0.36), ear(1), ear(-1)]).subtract(U([ellipse(-0.15, 0.0, 0.06, 0.09), ellipse(0.15, 0.0, 0.06, 0.09)])) }];
+      break;
+    }
+    case 'fish':
+      layers = [{ role: 'main', cs: U([ellipse(-0.08, 0, 0.36, 0.24), poly([[0.18, 0], [0.5, 0.24], [0.5, -0.24]]).offset(0.02, 'Round')]).subtract(circle(-0.26, 0.05, 0.055)) }];
+      break;
+    case 'house':
+      layers = [{ role: 'main', cs: U([rect(0, -0.18, 0.7, 0.5), poly([[-0.5, 0.04], [0.5, 0.04], [0, 0.45]]), rect(0.24, 0.28, 0.11, 0.2)])
+        .subtract(rect(0.12, -0.31, 0.16, 0.26)).subtract(rect(-0.17, -0.1, 0.15, 0.15)) }];
+      break;
+    case 'car':
+      layers = [{ role: 'main', cs: U([rect(0, -0.05, 0.92, 0.22).offset(0.05, 'Round'), poly([[-0.28, 0.1], [0.22, 0.1], [0.12, 0.32], [-0.16, 0.32]]).offset(0.03, 'Round'),
+        circle(-0.27, -0.2, 0.14), circle(0.27, -0.2, 0.14)]) }];
+      break;
+    case 'trophy':
+      layers = [{ role: 'main', cs: U([poly([[-0.28, 0.42], [0.28, 0.42], [0.18, 0.04], [-0.18, 0.04]]).offset(0.04, 'Round'),
+        circle(-0.3, 0.26, 0.15).subtract(circle(-0.3, 0.26, 0.06)), circle(0.3, 0.26, 0.15).subtract(circle(0.3, 0.26, 0.06)),
+        rect(0, -0.12, 0.12, 0.3), rect(0, -0.34, 0.44, 0.12).offset(0.02, 'Round')]) }];
+      break;
+    case 'bolt':
+      layers = [{ role: 'main', cs: poly([[0.12, 0.5], [-0.3, -0.04], [-0.02, -0.04], [-0.16, -0.5], [0.32, 0.08], [0.03, 0.08]]).offset(0.02, 'Round') }];
+      break;
+    case 'tulip':
+      layers = [{ role: 'main', cs: U([
+        poly([[-0.24, 0.12], [0.24, 0.12], [0.24, 0.48], [0.1, 0.32], [0, 0.48], [-0.1, 0.32], [-0.24, 0.48]]).offset(0.02, 'Round'),
+        ellipse(0, 0.16, 0.24, 0.22), rect(0, -0.2, 0.08, 0.6),
+        ellipse(-0.15, -0.24, 0.16, 0.07, 35), ellipse(0.15, -0.3, 0.16, 0.07, -35),
       ]) }];
       break;
     default: layers = [{ role: 'main', cs: circle(0, 0, 0.5) }];

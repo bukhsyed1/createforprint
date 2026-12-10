@@ -2,7 +2,10 @@
 if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) document.documentElement.classList.add('lite');
 import { FONTS, fontById, registerPreviewFonts } from './fonts.js';
 import { defaultState, migrate, getPath, setPath, STYLES, SHAPES, PRINTERS, SWATCHES, themeDeco } from './state.js';
-import { MOTIFS, THEMES } from './geom/motifs.js';
+import { MOTIFS, THEMES, oneColor } from './geom/motifs.js';
+// one-colour decorations first: they print as one solid piece with no small separate parts
+const MOTIF_ORDER = [...Object.keys(MOTIFS).filter(oneColor), ...Object.keys(MOTIFS).filter(t => !oneColor(t))];
+const motifLabels = () => Object.fromEntries(MOTIF_ORDER.map(k => [k, MOTIFS[k].label]));
 import { PATTERNS } from './geom/patterns.js';
 import { TEMPLATES } from './presets.js';
 import { Viewer } from './viewer.js';
@@ -128,7 +131,7 @@ function h(tag, attrs = {}, ...kids) {
     else if (k === 'html') el.innerHTML = v;
     else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
   }
-  for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
   return el;
 }
 const sec = (title, ...kids) => h('div', { class: 'sec' }, title ? h('div', { class: 'sec-title' }, ...[].concat(title)) : null, ...kids);
@@ -465,7 +468,7 @@ P.decor = () => {
       mk('Move left / right', 'x', -state.letter.height, state.letter.height, 0.5, 'mm'),
       mk('Move up / down', 'y', -state.letter.height, state.letter.height, 0.5, 'mm'),
       h('div', { class: 'lbl' }, 'Change motif'),
-      h('div', { class: 'motifgrid' }, Object.keys(MOTIFS).map(t => h('button', { title: MOTIFS[t].label, onclick: () => edit(x => { x.type = t; }) }, motifIcon(t)))),
+      h('div', { class: 'motifgrid' }, MOTIF_ORDER.map(t => h('button', { title: MOTIFS[t].label, onclick: () => edit(x => { x.type = t; }) }, motifIcon(t)))),
       h('div', { class: 'btnrow' },
         btn('Duplicate', () => edit(() => { const c = { ...state.deco.items[selected] }; c.x += c.size * 0.8; state.deco.items.push(c); selected = state.deco.items.length - 1; })),
         btn('Delete', () => { ensureManual(); state.deco.items.splice(selected, 1); selected = -1; requestBuild(); pushHistory(); renderPanel(); }, 'danger'))));
@@ -480,22 +483,25 @@ P.decor = () => {
     hint('Bigger motifs placed near a spot you choose (e.g. a crown on top).'),
     d.features.map((f, i) => h('div', { class: 'feat' },
       motifIcon(f.type),
-      selectBox(`deco.features.${i}.type`, Object.fromEntries(Object.entries(MOTIFS).map(([k, v]) => [k, v.label])), { onSet: v => update(s => { s.deco.features[i].type = v; s.deco.manual = false; }) }),
+      selectBox(`deco.features.${i}.type`, motifLabels(), { onSet: v => update(s => { s.deco.features[i].type = v; s.deco.manual = false; }) }),
       selectBox(`deco.features.${i}.anchor`, { top: 'Top', 'top-left': 'Top left', 'top-right': 'Top right', left: 'Left', center: 'Middle', right: 'Right', bottom: 'Bottom', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right' }, { onSet: v => update(s => { s.deco.features[i].anchor = v; s.deco.manual = false; }) }),
       h('button', { class: 'mini danger', onclick: () => update(s => { s.deco.features.splice(i, 1); s.deco.manual = false; }) }, '✕'))),
     d.features.map((f, i) => slider(`${MOTIFS[f.type].label} ${i + 1} size`, `deco.features.${i}.size`, 0.5, 5, 0.1, '×', { onSet: (v, c) => { state.deco.features[i].size = v; state.deco.manual = false; requestBuild(); if (c) { pushHistory(); renderPanel(); } } }))));
   // scatter counts + colors
-  const types = Object.keys(MOTIFS);
-  out.push(sec('Scattered motifs & colors', hint('How many of each motif to sprinkle around, and their colors.'),
+  const types = MOTIF_ORDER;
+  const firstMulti = types.find(t => !oneColor(t));
+  out.push(sec('Scattered motifs & colors', hint('How many of each motif to sprinkle around, and their colors. One-color motifs print as one solid piece, with no tiny parts.'),
+    h('div', { class: 'lbl' }, h('b', {}, 'One color')),
     types.map(t => {
+      const head = t === firstMulti ? h('div', { class: 'lbl', style: 'margin-top:12px' }, h('b', {}, 'Two or more colors'), h('small', {}, 'have small detail pieces')) : null;
       const cnt = d.counts[t] || 0, col = d.colors[t] || MOTIFS[t].colors;
-      return h('div', { class: 'mrow' }, motifIcon(t), h('span', {}, MOTIFS[t].label),
+      return [head, h('div', { class: 'mrow' }, motifIcon(t), h('span', {}, MOTIFS[t].label),
         h('span', { class: 'colordots' }, MOTIFS[t].roles.map(r => {
           const inp = h('input', { type: 'color', value: col[r] || '#ffffff', title: r === 'main' ? 'Main color' : 'Detail color' });
           inp.addEventListener('change', () => update(s => { s.deco.colors[t] = { ...(s.deco.colors[t] || MOTIFS[t].colors), [r]: inp.value }; }));
           return inp;
         })),
-        stepper(cnt, v => update(s => { s.deco.counts[t] = v; s.deco.manual = false; s.deco.items = []; })));
+        stepper(cnt, v => update(s => { s.deco.counts[t] = v; s.deco.manual = false; s.deco.items = []; })))];
     })));
   out.push(sec('Add a motif by hand', hint('Adds the motif in the middle — then drag it where you want.'),
     h('div', { class: 'motifgrid' }, types.map(t => h('button', { title: MOTIFS[t].label, onclick: () => {
