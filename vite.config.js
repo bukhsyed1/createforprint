@@ -1,0 +1,11 @@
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  // relative paths, so the built site works from any folder (e.g. GitHub Pages /sign-studio/)
+  base: './',
+  worker: { format: 'es' },
+  optimizeDeps: { exclude: ['manifold-3d'] },
+  server: { port: 5178, open: false, watch: { usePolling: true, interval: 300 } },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1200 }, // three.js makes one big chunk; that is fine
+  preview: { port: 4178 },
+});

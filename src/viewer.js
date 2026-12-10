@@ -1,0 +1,327 @@
+// three.js viewport: assembled 3D preview, print-plate view, explode, and drag-to-move decorations.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// print frame (X right, Y back, Z up) -> three frame (Y up)
+const P2T = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+
+export class Viewer {
+  constructor(el, { onSelectMotif, onMoveMotif }) {
+    this.el = el;
+    this.onSelectMotif = onSelectMotif;
+    this.onMoveMotif = onMoveMotif;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    el.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#dfe1e4');
+    this.camera = new THREE.PerspectiveCamera(35, 1, 1, 20000);
+    this.camera.position.set(0, 380, 380);
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.12;
+
+    this.hemi = new THREE.HemisphereLight('#ffffff', '#9aa4b5', 1.6); this.scene.add(this.hemi);
+    const key = new THREE.DirectionalLight('#ffffff', 1.9); key.position.set(-200, 400, 300); this.scene.add(key);
+    const rim = new THREE.DirectionalLight('#ffffff', 0.7); rim.position.set(300, 150, -250); this.scene.add(rim);
+    this.dirLights = [[key, 1.9], [rim, 0.7]];
+    this.lampScene = { mode: 'desk', light: '#ffd9a0', power: 1, on: true };
+
+    this.root = new THREE.Group(); this.scene.add(this.root);
+    this.envGroup = new THREE.Group(); this.scene.add(this.envGroup);
+    this.mode = 'assembled';
+    this.explode = 0;
+    this.result = null;
+    this.bed = { w: 330, d: 320 };
+    this.selected = -1;
+    this.firstFit = true;
+
+    this.ray = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this.drag = null;
+    const dom = this.renderer.domElement;
+    dom.addEventListener('pointerdown', e => this._down(e));
+    dom.addEventListener('pointermove', e => this._move(e));
+    window.addEventListener('pointerup', e => this._up(e));
+
+    new ResizeObserver(() => this.resize()).observe(el);
+    this.resize();
+    const loop = () => { requestAnimationFrame(loop); this.controls.update(); this.renderer.render(this.scene, this.camera); };
+    loop();
+  }
+
+  resize() {
+    const w = this.el.clientWidth, h = this.el.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  setResult(result, bed) {
+    const standing = result.pieces.some(p => p.asm && p.asm.base);
+    if (standing !== this.standing) { this.standing = standing; this.firstFit = true; }
+    this.result = result;
+    this.bed = bed;
+    this.rebuild();
+  }
+  setMode(mode) { this.mode = mode; this.firstFit = true; this.rebuild(); }
+  setLampScene(sc) {
+    const same = JSON.stringify(sc) === JSON.stringify(this.lampScene);
+    this.lampScene = { ...sc };
+    if (!same && this.result?.lamp) this.rebuild(false);
+  }
+  get lit() { return !!(this.result?.lamp && this.mode !== 'plates' && this.lampScene.mode !== 'studio'); }
+  setExplode(v) { this.explode = v; this.rebuild(false); }
+  setSelected(i) { this.selected = i; this._highlight(); }
+
+  _material(color) {
+    return new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.55, metalness: 0.02, flatShading: true });
+  }
+
+  // assembly matrix of a piece in print frame
+  _asmMatrix(pc) {
+    const m = new THREE.Matrix4();
+    const res = this.result;
+    const base = res.pieces.find(p => p.asm && p.asm.base);
+    const ex = this.explode;
+    if (pc.asm && pc.asm.lamp) { // lamp pieces lift apart
+      const v = pc.asm.lamp;
+      return m.makeTranslation(v[0] * ex / 30, v[1] * ex / 30, v[2] * ex / 30);
+    }
+    if (pc.asm && pc.asm.base) { // stand
+      m.makeTranslation(0, 0, -ex * 0.6);
+      return m;
+    }
+    const local = new THREE.Matrix4();
+    if (pc.asm && pc.asm.lift !== undefined) local.makeTranslation(0, 0, pc.asm.lift + ex * 1.6 * (pc.asm.up || 1));
+    if (pc.splitDir) local.premultiply(new THREE.Matrix4().makeTranslation(pc.splitDir[0] * ex * 0.5, pc.splitDir[1] * ex * 0.5, 0));
+    if (base) {
+      const a = base.asm;
+      const up = new THREE.Matrix4().set( // (x,y,z) -> (x, -z, y)
+        1, 0, 0, 0,
+        0, 0, -1, 0,
+        0, 1, 0, 0,
+        0, 0, 0, 1);
+      const t = new THREE.Matrix4().makeTranslation(-a.signCx, a.slotY + a.T / 2, -a.signMinY + a.h - a.slotDepth);
+      return t.multiply(up).multiply(local);
+    }
+    return local;
+  }
+
+  rebuild(refit = true) {
+    for (const c of [...this.root.children]) { this.root.remove(c); c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+    for (const c of [...this.envGroup.children]) { this.envGroup.remove(c); c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+    const res = this.result;
+    if (!res) return;
+    this.meshes = [];
+    const plates = this.mode === 'plates';
+    const stride = this.bed.w + 40;
+    const depth = res.depth || 10;
+    for (const pc of res.pieces) {
+      const g = new THREE.Group();
+      g.matrixAutoUpdate = false;
+      const M = plates
+        ? new THREE.Matrix4().makeTranslation(pc.plate * stride - this.bed.w / 2, -this.bed.d / 2, 0).multiply(new THREE.Matrix4().fromArray(pc.print))
+        : this._asmMatrix(pc);
+      g.matrix.copy(P2T).multiply(M);
+      g.userData.piece = pc;
+      for (const part of pc.parts) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(part.positions, 3));
+        geo.setIndex(new THREE.BufferAttribute(part.indices, 1));
+        geo.computeBoundingSphere();
+        const mesh = new THREE.Mesh(geo, part.glow && !plates ? this._glowMaterial(part.color) : this._material(part.color));
+        if (this.lit) { mesh.castShadow = !part.glow; mesh.receiveShadow = true; }
+        if (!plates && this.explode) mesh.position.z = part.layer * this.explode * Math.max(0.4, depth / 25);
+        mesh.userData = { part, piece: pc };
+        g.add(mesh);
+        this.meshes.push(mesh);
+      }
+      this.root.add(g);
+    }
+    this.root.updateMatrixWorld(true);
+    this._env(res);
+    this._highlight();
+    if (refit && this.firstFit) { this.fit(); this.firstFit = false; }
+  }
+
+  _glowMaterial(color) {
+    const sc = this.lampScene, on = sc.on && !!this.result?.lamp;
+    const light = new THREE.Color(sc.light).multiply(new THREE.Color(color));
+    return new THREE.MeshStandardMaterial({
+      color: new THREE.Color(color), roughness: 0.9, metalness: 0, flatShading: false,
+      emissive: on ? light : new THREE.Color('#000'), emissiveIntensity: on ? 1.6 * sc.power : 0,
+    });
+  }
+
+  // Lamp scenes: a table and a wall in a dark room, lit by the lamp itself.
+  _lampEnv(res) {
+    const sc = this.lampScene, L = res.lamp;
+    const night = sc.mode !== 'day';
+    const P = {
+      desk: { bg: '#0b0d12', table: '#7a5538', wall: '#3a404c', amb: 0.45 },
+      bedside: { bg: '#0f0c0b', table: '#cdbfae', wall: '#6a5348', amb: 0.4 },
+      shelf: { bg: '#07080b', table: '#4a3426', wall: '#2c303a', amb: 0.35 },
+      day: { bg: '#dfe4ea', table: '#b08a64', wall: '#ece7df', amb: 1.2 },
+    }[sc.mode] || {};
+    this.scene.background = new THREE.Color(P.bg);
+    this.hemi.intensity = P.amb;
+    for (const [l, i] of this.dirLights) l.intensity = night ? i * 0.12 : i * 0.8;
+    const span = Math.max(L.width, L.depth);
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(span * 9, span * 6), new THREE.MeshStandardMaterial({ color: P.table, roughness: 0.75 }));
+    table.rotation.x = -Math.PI / 2; table.position.set(0, -0.2, span * 1.2); table.receiveShadow = true;
+    this.envGroup.add(table);
+    const wallH = (L.baseTop + L.height) * 3;
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(span * 9, wallH), new THREE.MeshStandardMaterial({ color: P.wall, roughness: 0.95 }));
+    wall.position.set(0, wallH / 2 - 0.2, -(L.depth / 2 + Math.max(45, span * 0.55))); wall.receiveShadow = true;
+    this.envGroup.add(wall);
+    if (sc.on) {
+      const col = new THREE.Color(sc.light);
+      if (L.glow) col.multiply(new THREE.Color(L.glow));
+      const pl = new THREE.PointLight(col, (night ? 110000 : 30000) * sc.power, 0, 2);
+      pl.position.set(0, L.baseTop + L.height * 0.42, 0);
+      pl.castShadow = true;
+      pl.shadow.mapSize.set(1024, 1024);
+      pl.shadow.camera.near = 2; pl.shadow.camera.far = span * 12;
+      pl.shadow.bias = -0.002; pl.shadow.radius = 2;
+      this.envGroup.add(pl);
+    }
+  }
+  _resetLights() {
+    this.scene.background = new THREE.Color('#dfe1e4');
+    this.hemi.intensity = 1.6;
+    for (const [l, i] of this.dirLights) l.intensity = i;
+  }
+
+  _env(res) {
+    this._resetLights();
+    if (this.lit) { this._lampEnv(res); return; }
+    const mkBed = (x0, label) => {
+      const geo = new THREE.PlaneGeometry(this.bed.w, this.bed.d);
+      const mat = new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: 0.9 });
+      const plane = new THREE.Mesh(geo, mat);
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.set(x0 + this.bed.w / 2 - this.bed.w / 2, -0.3, 0);
+      this.envGroup.add(plane);
+      const grid = new THREE.GridHelper(Math.max(this.bed.w, this.bed.d), Math.round(Math.max(this.bed.w, this.bed.d) / 20), '#4a515c', '#3a4049');
+      grid.scale.set(this.bed.w / Math.max(this.bed.w, this.bed.d), 1, this.bed.d / Math.max(this.bed.w, this.bed.d));
+      grid.position.set(x0, -0.2, 0);
+      this.envGroup.add(grid);
+      if (label) this.envGroup.add(this._label(label, x0 - this.bed.w / 2 + 30, this.bed.d / 2 + 14));
+    };
+    if (this.mode === 'plates') {
+      const stride = this.bed.w + 40;
+      for (let i = 0; i < res.plates; i++) {
+        mkBed(i * stride, `Plate ${i + 1}`);
+        const t = res.towers && res.towers[i];
+        if (t) { // purge tower placeholder
+          const m = new THREE.Mesh(new THREE.BoxGeometry(35, 30, 50), new THREE.MeshStandardMaterial({ color: '#9aa3b2', transparent: true, opacity: 0.45 }));
+          m.position.set(i * stride - this.bed.w / 2 + t[0] + 21, 15, this.bed.d / 2 - (t[1] + 29));
+          this.envGroup.add(m);
+        }
+      }
+    } else {
+      const grid = new THREE.GridHelper(1200, 60, '#b9bdc3', '#cdd0d4');
+      const box = new THREE.Box3();
+      for (const m of this.meshes) box.expandByObject(m);
+      grid.position.y = box.isEmpty() ? 0 : box.min.y - 0.5;
+      this.envGroup.add(grid);
+    }
+  }
+
+  _label(text, x, z) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#5b6575'; ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillText(text, 4, 46);
+    const tex = new THREE.CanvasTexture(c);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(80, 20), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.1, z);
+    return m;
+  }
+
+  _highlight() {
+    if (!this.meshes) return;
+    for (const m of this.meshes) {
+      if (m.userData.part.glow) continue;
+      const on = m.userData.part.motif !== undefined && m.userData.part.motif === this.selected && this.mode !== 'plates';
+      m.material.emissive = new THREE.Color(on ? '#3a6df0' : '#000000');
+      m.material.emissiveIntensity = on ? 0.45 : 0;
+    }
+  }
+
+  fit() {
+    const box = new THREE.Box3();
+    for (const m of this.meshes || []) box.expandByObject(m);
+    if (box.isEmpty()) return;
+    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+    const r = s.length() * 0.5;
+    const vf = this.camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
+    const dist = r / Math.sin(Math.min(vf, hf)) * (this.result?.lamp && this.mode !== 'plates' ? 1.4 : 1.05);
+    const standing = this.result?.pieces.some(p => p.asm && p.asm.base);
+    const lamp = !!this.result?.lamp;
+    const dir = this.mode === 'plates' ? new THREE.Vector3(0, 1.2, 0.8) : lamp ? new THREE.Vector3(0.25, 0.32, 1) : standing ? new THREE.Vector3(0.35, 0.35, 1) : new THREE.Vector3(0.15, 1.1, 0.75);
+    this.controls.target.copy(c);
+    this.camera.position.copy(c).add(dir.normalize().multiplyScalar(dist));
+    this.camera.near = dist / 100; this.camera.far = dist * 20; this.camera.updateProjectionMatrix();
+  }
+
+  view(kind) {
+    const box = new THREE.Box3();
+    for (const m of this.meshes || []) box.expandByObject(m);
+    if (box.isEmpty()) return;
+    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+    const dist = Math.max(s.x, s.y, s.z) / Math.tan(this.camera.fov * Math.PI / 360) * 0.7;
+    const dirs = { top: [0, 1, 0.0001], front: [0, 0.0001, 1], iso: [0.6, 0.8, 0.9], back: [0, -1, 0.0001] };
+    const d = new THREE.Vector3(...dirs[kind]).normalize();
+    this.controls.target.copy(c);
+    this.camera.position.copy(c).add(d.multiplyScalar(dist));
+  }
+
+  snapshot() { return this.renderer.domElement.toDataURL('image/png'); }
+
+  // ---- drag decorations ----
+  _hit(e) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(this.pointer, this.camera);
+  }
+  _down(e) {
+    if (this.mode === 'plates' || !this.meshes || e.button !== 0) return;
+    this._hit(e);
+    const hits = this.ray.intersectObjects(this.meshes, false);
+    const h = hits.find(x => x.object.userData.part.motif !== undefined);
+    if (!h) { if (hits.length === 0) this.onSelectMotif(-1); return; }
+    const idx = h.object.userData.part.motif;
+    const group = h.object.parent;
+    const inv = group.matrixWorld.clone().invert();
+    const local = h.point.clone().applyMatrix4(inv);
+    // drag plane = plane parallel to the sign face, through the hit point
+    const n = new THREE.Vector3(0, 0, 1).transformDirection(group.matrixWorld);
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, h.point);
+    this.drag = { idx, group, inv, plane, start: local, meshes: this.meshes.filter(m => m.userData.part.motif === idx && m.parent === group), moved: false };
+    this.controls.enabled = false;
+    this.onSelectMotif(idx);
+  }
+  _move(e) {
+    if (!this.drag) return;
+    this._hit(e);
+    const p = new THREE.Vector3();
+    if (!this.ray.ray.intersectPlane(this.drag.plane, p)) return;
+    const local = p.applyMatrix4(this.drag.inv);
+    const dx = local.x - this.drag.start.x, dy = local.y - this.drag.start.y;
+    this.drag.d = [dx, dy];
+    if (Math.hypot(dx, dy) > 0.5) this.drag.moved = true;
+    for (const m of this.drag.meshes) { m.position.x = dx; m.position.y = dy; }
+  }
+  _up() {
+    if (!this.drag) return;
+    const d = this.drag; this.drag = null;
+    this.controls.enabled = true;
+    if (d.moved && d.d) this.onMoveMotif(d.idx, d.d[0], d.d[1]);
+  }
+}

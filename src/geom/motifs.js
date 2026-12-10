@@ -1,0 +1,196 @@
+// Decoration motifs, drawn procedurally as 2D cross-sections.
+// Each motif returns layers [{ role: 'main'|'accent'|'accent2', cs }], normalized to ~1 unit tall/wide.
+// role colors are chosen in the GUI per motif type.
+
+export const MOTIFS = {
+  star:      { label: 'Star',       roles: ['main'],                       colors: { main: '#ffffff' } },
+  sparkle:   { label: 'Sparkle',    roles: ['main'],                       colors: { main: '#f2c230' } },
+  heart:     { label: 'Heart',      roles: ['main'],                       colors: { main: '#e8505b' } },
+  cloud:     { label: 'Cloud',      roles: ['main'],                       colors: { main: '#ffffff' } },
+  moon:      { label: 'Moon',       roles: ['main'],                       colors: { main: '#ffffff' } },
+  crown:     { label: 'Crown',      roles: ['main', 'accent'],             colors: { main: '#f2c230', accent: '#ffffff' } },
+  bear:      { label: 'Teddy bear', roles: ['main', 'accent'],             colors: { main: '#8a5a3c', accent: '#ffffff' } },
+  rainbow:   { label: 'Rainbow',    roles: ['main', 'accent', 'accent2'],  colors: { main: '#e8505b', accent: '#f2c230', accent2: '#4fa3e0' } },
+  snowflake: { label: 'Snowflake',  roles: ['main'],                       colors: { main: '#ffffff' } },
+  tree:      { label: 'Xmas tree',  roles: ['main', 'accent', 'accent2'],  colors: { main: '#2e8b57', accent: '#8a5a3c', accent2: '#f2c230' } },
+  ornament:  { label: 'Bauble',     roles: ['main', 'accent'],             colors: { main: '#e8505b', accent: '#f2c230' } },
+  gift:      { label: 'Gift',       roles: ['main', 'accent'],             colors: { main: '#e8505b', accent: '#f2c230' } },
+  flower:    { label: 'Flower',     roles: ['main', 'accent'],             colors: { main: '#f49ac1', accent: '#f2c230' } },
+  leaf:      { label: 'Leaf',       roles: ['main'],                       colors: { main: '#2e8b57' } },
+  butterfly: { label: 'Butterfly',  roles: ['main', 'accent'],             colors: { main: '#9b6dd6', accent: '#333333' } },
+  paw:       { label: 'Paw',        roles: ['main'],                       colors: { main: '#333333' } },
+  bone:      { label: 'Bone',       roles: ['main'],                       colors: { main: '#ffffff' } },
+  balloon:   { label: 'Balloon',    roles: ['main'],                       colors: { main: '#e8505b' } },
+  dot:       { label: 'Confetti',   roles: ['main'],                       colors: { main: '#f2c230' } },
+  planet:    { label: 'Planet',     roles: ['main', 'accent'],             colors: { main: '#f28c38', accent: '#ffffff' } },
+  rocket:    { label: 'Rocket',     roles: ['main', 'accent'],             colors: { main: '#ffffff', accent: '#e8505b' } },
+  note:      { label: 'Music note', roles: ['main'],                       colors: { main: '#333333' } },
+  football:  { label: 'Ball',       roles: ['main', 'accent'],             colors: { main: '#ffffff', accent: '#333333' } },
+  anchor:    { label: 'Anchor',     roles: ['main'],                       colors: { main: '#1f4e79' } },
+};
+
+// Themes = one-click decoration presets (all editable afterwards).
+export const THEMES = {
+  none:      { label: 'None',      counts: {}, features: [] },
+  baby:      { label: 'Baby',      counts: { star: 9, cloud: 3 }, features: [{ type: 'crown', anchor: 'top', size: 1.6 }, { type: 'bear', anchor: 'bottom-right', size: 1.7 }, { type: 'moon', anchor: 'top-right', size: 1.1 }] },
+  christmas: { label: 'Christmas', counts: { snowflake: 6, star: 3, ornament: 3 }, features: [{ type: 'tree', anchor: 'bottom-left', size: 1.8 }, { type: 'gift', anchor: 'bottom-right', size: 1.3 }] },
+  love:      { label: 'Love',      counts: { heart: 8, sparkle: 4 }, features: [{ type: 'heart', anchor: 'top-right', size: 1.6 }] },
+  space:     { label: 'Space',     counts: { star: 10, dot: 4 }, features: [{ type: 'rocket', anchor: 'bottom-right', size: 1.8 }, { type: 'planet', anchor: 'top-left', size: 1.5 }, { type: 'moon', anchor: 'top-right', size: 1.1 }] },
+  garden:    { label: 'Garden',    counts: { flower: 6, leaf: 4 }, features: [{ type: 'butterfly', anchor: 'top-right', size: 1.6 }] },
+  pets:      { label: 'Pets',      counts: { paw: 7, bone: 2 }, features: [{ type: 'heart', anchor: 'top', size: 1.2 }] },
+  birthday:  { label: 'Birthday',  counts: { dot: 12, star: 4 }, features: [{ type: 'balloon', anchor: 'top-left', size: 1.7 }, { type: 'balloon', anchor: 'top-right', size: 1.5 }, { type: 'gift', anchor: 'bottom-right', size: 1.4 }] },
+  rainbow:   { label: 'Rainbow',   counts: { cloud: 2, sparkle: 5, heart: 3 }, features: [{ type: 'rainbow', anchor: 'top', size: 1.8 }] },
+  sports:    { label: 'Sports',    counts: { star: 6 }, features: [{ type: 'football', anchor: 'bottom-right', size: 1.6 }, { type: 'football', anchor: 'top-left', size: 1.1 }] },
+  music:     { label: 'Music',     counts: { note: 6, sparkle: 3 }, features: [] },
+  nautical:  { label: 'Nautical',  counts: { star: 5 }, features: [{ type: 'anchor', anchor: 'bottom-right', size: 1.7 }] },
+};
+
+export function makeMotif(CS, type) {
+  const circle = (x, y, r) => CS.circle(r, 48).translate([x, y]);
+  const poly = pts => CS.nonZero([pts]);
+  const ellipse = (x, y, rx, ry, rot = 0) => CS.circle(1, 48).scale([rx, ry]).rotate(rot).translate([x, y]);
+  const rect = (x, y, w, h, rot = 0) => CS.square([w, h], true).rotate(rot).translate([x, y]);
+  const U = arr => CS.union(arr);
+  const starPts = (n, ro, ri, rot = 90) => {
+    const p = [];
+    for (let i = 0; i < n * 2; i++) {
+      const r = i % 2 ? ri : ro, a = (rot + i * 180 / n) * Math.PI / 180;
+      p.push([Math.cos(a) * r, Math.sin(a) * r]);
+    }
+    return p;
+  };
+  const heartPts = (s = 1, ox = 0, oy = 0) => {
+    const p = [];
+    for (let i = 0; i < 64; i++) {
+      const t = i / 64 * Math.PI * 2;
+      const x = 16 * Math.sin(t) ** 3;
+      const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      p.push([ox + x / 34 * s, oy + (y + 2) / 34 * s]);
+    }
+    return p;
+  };
+
+  let layers;
+  switch (type) {
+    case 'star': layers = [{ role: 'main', cs: poly(starPts(5, 0.5, 0.21)).offset(0.03, 'Round') }]; break;
+    case 'sparkle': layers = [{ role: 'main', cs: poly(starPts(4, 0.5, 0.12)) }]; break;
+    case 'heart': layers = [{ role: 'main', cs: poly(heartPts()) }]; break;
+    case 'cloud':
+      layers = [{ role: 'main', cs: U([circle(-0.27, -0.02, 0.2), circle(0.02, 0.08, 0.28), circle(0.3, -0.03, 0.18), rect(0.01, -0.12, 0.62, 0.2).offset(0.04, 'Round')]) }];
+      break;
+    case 'moon': layers = [{ role: 'main', cs: circle(0, 0, 0.5).subtract(circle(0.22, 0.14, 0.42)) }]; break;
+    case 'crown': {
+      const band = poly([[-0.5, -0.32], [0.5, -0.32], [0.5, -0.12], [-0.5, -0.12]]);
+      const body = poly([[-0.5, -0.15], [-0.5, 0.25], [-0.25, 0.02], [0, 0.32], [0.25, 0.02], [0.5, 0.25], [0.5, -0.15]]);
+      const tips = U([circle(-0.5, 0.29, 0.07), circle(0, 0.37, 0.07), circle(0.5, 0.29, 0.07)]);
+      const gems = U([circle(-0.27, -0.22, 0.05), circle(0, -0.22, 0.05), circle(0.27, -0.22, 0.05)]);
+      layers = [{ role: 'main', cs: U([band, body, tips]) }, { role: 'accent', cs: gems }];
+      break;
+    }
+    case 'bear': {
+      const body = U([
+        circle(0, 0.2, 0.27), circle(-0.21, 0.42, 0.1), circle(0.21, 0.42, 0.1),
+        circle(0, -0.2, 0.28), circle(-0.27, -0.05, 0.1), circle(0.27, -0.05, 0.1),
+        circle(-0.17, -0.44, 0.11), circle(0.17, -0.44, 0.11),
+      ]);
+      layers = [{ role: 'main', cs: body }, { role: 'accent', cs: poly(heartPts(0.32, 0, -0.22)) }];
+      break;
+    }
+    case 'rainbow': {
+      const band = (ro, ri) => circle(0, -0.25, ro).subtract(circle(0, -0.25, ri)).intersect(rect(0, 0.25, 1.2, 1));
+      layers = [{ role: 'main', cs: band(0.5, 0.4) }, { role: 'accent', cs: band(0.4, 0.3) }, { role: 'accent2', cs: band(0.3, 0.2) }];
+      break;
+    }
+    case 'snowflake': {
+      const arms = [];
+      for (let i = 0; i < 6; i++) {
+        const a = i * 60;
+        arms.push(rect(0, 0.25, 0.07, 0.5).rotate(a));
+        arms.push(rect(0, 0, 0.06, 0.2).rotate(40).translate([0.06, 0.3]).rotate(a));
+        arms.push(rect(0, 0, 0.06, 0.2).rotate(-40).translate([-0.06, 0.3]).rotate(a));
+      }
+      layers = [{ role: 'main', cs: U([...arms, circle(0, 0, 0.1)]) }];
+      break;
+    }
+    case 'tree': {
+      const t = (y, w, h) => poly([[-w / 2, y], [w / 2, y], [0, y + h]]);
+      layers = [
+        { role: 'main', cs: U([t(-0.3, 0.8, 0.35), t(-0.1, 0.62, 0.32), t(0.1, 0.44, 0.28)]).offset(0.02, 'Round') },
+        { role: 'accent', cs: rect(0, -0.38, 0.14, 0.16) },
+        { role: 'accent2', cs: poly(starPts(5, 0.11, 0.05)).translate([0, 0.4]) },
+      ];
+      break;
+    }
+    case 'ornament':
+      layers = [{ role: 'main', cs: circle(0, -0.08, 0.4) }, { role: 'accent', cs: U([rect(0, 0.36, 0.2, 0.1), circle(0, 0.45, 0.06).subtract(circle(0, 0.45, 0.03))]) }];
+      break;
+    case 'gift': {
+      const box = rect(0, -0.12, 0.8, 0.62);
+      const ribbon = U([rect(0, -0.12, 0.14, 0.62), rect(0, -0.12, 0.8, 0.12), ellipse(-0.13, 0.27, 0.15, 0.09, 20), ellipse(0.13, 0.27, 0.15, 0.09, -20)]);
+      layers = [{ role: 'main', cs: box }, { role: 'accent', cs: ribbon }];
+      break;
+    }
+    case 'flower': {
+      const petals = [];
+      for (let i = 0; i < 6; i++) petals.push(circle(0, 0.28, 0.2).rotate(i * 60));
+      layers = [{ role: 'main', cs: U(petals) }, { role: 'accent', cs: circle(0, 0, 0.15) }];
+      break;
+    }
+    case 'leaf': layers = [{ role: 'main', cs: circle(-0.22, 0, 0.5).intersect(circle(0.22, 0, 0.5)).rotate(35) }]; break;
+    case 'butterfly':
+      layers = [
+        { role: 'main', cs: U([ellipse(-0.24, 0.14, 0.22, 0.27, 25), ellipse(0.24, 0.14, 0.22, 0.27, -25), ellipse(-0.2, -0.2, 0.16, 0.18, -20), ellipse(0.2, -0.2, 0.16, 0.18, 20)]) },
+        { role: 'accent', cs: ellipse(0, 0, 0.06, 0.38) },
+      ];
+      break;
+    case 'paw':
+      layers = [{ role: 'main', cs: U([ellipse(0, -0.17, 0.27, 0.22), ellipse(-0.3, 0.12, 0.1, 0.13, 20), ellipse(-0.11, 0.3, 0.1, 0.13, 5), ellipse(0.11, 0.3, 0.1, 0.13, -5), ellipse(0.3, 0.12, 0.1, 0.13, -20)]) }];
+      break;
+    case 'bone':
+      layers = [{ role: 'main', cs: U([rect(0, 0, 0.7, 0.16), circle(-0.36, 0.08, 0.1), circle(-0.36, -0.08, 0.1), circle(0.36, 0.08, 0.1), circle(0.36, -0.08, 0.1)]).rotate(30) }];
+      break;
+    case 'balloon':
+      layers = [{ role: 'main', cs: U([ellipse(0, 0.08, 0.3, 0.38), poly([[-0.06, -0.34], [0.06, -0.34], [0, -0.27]]).offset(0.02, 'Round'), rect(0.01, -0.42, 0.04, 0.16, 8)]) }];
+      break;
+    case 'dot': layers = [{ role: 'main', cs: circle(0, 0, 0.5) }]; break;
+    case 'planet':
+      layers = [
+        { role: 'main', cs: circle(0, 0, 0.3) },
+        { role: 'accent', cs: ellipse(0, 0, 0.55, 0.14).subtract(ellipse(0, 0, 0.42, 0.08)).subtract(circle(0, 0.02, 0.31).intersect(rect(0, 0.2, 1.2, 0.4))).rotate(-20) },
+      ];
+      break;
+    case 'rocket':
+      layers = [
+        { role: 'main', cs: U([ellipse(0, 0.05, 0.15, 0.4), rect(0, -0.2, 0.3, 0.2)]) },
+        { role: 'accent', cs: U([poly([[-0.15, -0.05], [-0.32, -0.38], [-0.12, -0.3]]), poly([[0.15, -0.05], [0.12, -0.3], [0.32, -0.38]]), circle(0, 0.12, 0.07)]) },
+      ];
+      layers[0].cs = layers[0].cs.subtract(circle(0, 0.12, 0.07));
+      break;
+    case 'note':
+      layers = [{ role: 'main', cs: U([ellipse(-0.12, -0.3, 0.16, 0.12, 20), rect(0.02, 0.05, 0.06, 0.7), poly([[-0.01, 0.4], [0.3, 0.22], [0.3, 0.1], [-0.01, 0.28]])]) }];
+      break;
+    case 'football': {
+      const pent = poly(starPts(5, 0.14, 0.14 * 0.809, 90));
+      const outer = [];
+      for (let i = 0; i < 5; i++) outer.push(poly(starPts(5, 0.1, 0.081, 90)).rotate(36).translate([0, 0.38]).rotate(i * 72));
+      layers = [{ role: 'main', cs: circle(0, 0, 0.5) }, { role: 'accent', cs: U([pent, ...outer]).intersect(circle(0, 0, 0.47)) }];
+      break;
+    }
+    case 'anchor':
+      layers = [{ role: 'main', cs: U([
+        rect(0, 0, 0.08, 0.75), rect(0, 0.2, 0.42, 0.07),
+        circle(0, 0.42, 0.09).subtract(circle(0, 0.42, 0.045)),
+        circle(0, -0.08, 0.38).subtract(circle(0, -0.08, 0.3)).intersect(rect(0, -0.35, 1, 0.55)),
+        poly([[-0.4, -0.12], [-0.28, -0.1], [-0.38, 0.0]]), poly([[0.4, -0.12], [0.28, -0.1], [0.38, 0.0]]),
+      ]) }];
+      break;
+    default: layers = [{ role: 'main', cs: circle(0, 0, 0.5) }];
+  }
+  // normalize to unit size, centered
+  const all = CS.union(layers.map(l => l.cs));
+  const b = all.bounds();
+  const w = b.max[0] - b.min[0], h = b.max[1] - b.min[1];
+  const s = 1 / Math.max(w, h);
+  const cx = (b.max[0] + b.min[0]) / 2, cy = (b.max[1] + b.min[1]) / 2;
+  return layers.map(l => ({ role: l.role, cs: l.cs.translate([-cx, -cy]).scale(s) }));
+}

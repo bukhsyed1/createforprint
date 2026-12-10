@@ -1,0 +1,777 @@
+// Geometry engine: turns the design state into printable, non-overlapping colored parts.
+// Runs inside a Web Worker. Coordinates: millimetres, X right, Y up/back, Z = print height (bed at 0).
+import { MOTIFS, makeMotif } from './motifs.js';
+import { patternCells } from './patterns.js';
+
+const LAYER = { body: 0, second: 0, texture: 1, outline: 2, name: 3, deco: 4 };
+
+export function createBuilder(M, getFont) {
+  const { CrossSection: CS, Manifold: MF } = M;
+  const EMPTY = () => new CS([]);
+  const isEmpty = cs => !cs || cs.area() < 1e-4;
+  const ext = (cs, h, z0 = 0) => (isEmpty(cs) || h <= 0.01 ? null : cs.extrude(h).translate([0, 0, z0]));
+
+  // ---------- text ----------
+  function flatten(cmds) {
+    const contours = []; let cur = null, px = 0, py = 0;
+    const push = (x, y) => cur.push([x, -y]);
+    for (const c of cmds) {
+      if (c.type === 'M') { cur = []; contours.push(cur); px = c.x; py = c.y; push(px, py); }
+      else if (c.type === 'L') {
+        const len = Math.hypot(c.x - px, c.y - py), n = Math.max(1, Math.ceil(len / 3));
+        for (let i = 1; i <= n; i++) push(px + (c.x - px) * i / n, py + (c.y - py) * i / n);
+        px = c.x; py = c.y;
+      } else if (c.type === 'Q') {
+        for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t; push(u * u * px + 2 * u * t * c.x1 + t * t * c.x, u * u * py + 2 * u * t * c.y1 + t * t * c.y); }
+        px = c.x; py = c.y;
+      } else if (c.type === 'C') {
+        for (let i = 1; i <= 10; i++) {
+          const t = i / 10, u = 1 - t;
+          push(u * u * u * px + 3 * u * u * t * c.x1 + 3 * u * t * t * c.x2 + t * t * t * c.x,
+               u * u * u * py + 3 * u * u * t * c.y1 + 3 * u * t * t * c.y2 + t * t * t * c.y);
+        }
+        px = c.x; py = c.y;
+      }
+    }
+    return contours.filter(c => c.length >= 3);
+  }
+
+  // Text outline at nominal size 100 units, as a CrossSection (y up). Each glyph is unioned separately
+  // so overlapping script letters merge into one solid name.
+  function textCS(fontId, text, spacing = 0) {
+    const font = getFont(fontId);
+    if (!font || !text) return EMPTY();
+    const size = 100, scale = size / font.unitsPerEm;
+    let glyphs;
+    try { glyphs = font.stringToGlyphs(text); } // full shaping (ligatures, contextual script forms)
+    catch { glyphs = [...text].map(ch => font.charToGlyph(ch)); } // some fonts use features opentype.js can't apply
+    let x = 0; const parts = [];
+    for (let i = 0; i < glyphs.length; i++) {
+      const g = glyphs[i];
+      const contours = flatten(g.getPath(x, 0, size).commands);
+      if (contours.length) parts.push(CS.nonZero(contours));
+      x += (g.advanceWidth || 0) * scale + spacing * size * 0.05;
+      if (i < glyphs.length - 1 && font.getKerningValue) x += font.getKerningValue(g, glyphs[i + 1]) * scale;
+    }
+    return parts.length ? CS.union(parts) : EMPTY();
+  }
+  const centerCS = cs => {
+    const b = cs.bounds();
+    return cs.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]);
+  };
+  const sizeTo = (cs, h) => {
+    const b = cs.bounds(), hh = b.max[1] - b.min[1];
+    return hh > 0 ? cs.scale(h / hh) : cs;
+  };
+  const bend = (cs, deg) => {
+    if (!deg) return cs;
+    const b = cs.bounds(), w = b.max[0] - b.min[0];
+    const R = w / (deg * Math.PI / 180);
+    return cs.warp(v => { const t = v[0] / R, r = R + v[1]; v[0] = r * Math.sin(t); v[1] = r * Math.cos(t) - R; });
+  };
+
+  // ---------- primitive shapes ----------
+  function primitive(shape, H, aspect) {
+    const W = H * aspect;
+    let cs;
+    switch (shape) {
+      case 'heart': case 'cloud': case 'star': {
+        const t = shape === 'star' ? 'star' : shape;
+        cs = CS.union(makeMotif(CS, t).map(l => l.cs));
+        break;
+      }
+      case 'circle': cs = CS.circle(0.5, 128); break;
+      case 'rect': cs = CS.square([0.9, 0.9], true).offset(0.05, 'Round', 2, 64); break;
+      case 'hexagon': { const p = []; for (let i = 0; i < 6; i++) { const a = (i * 60 + 30) * Math.PI / 180; p.push([Math.cos(a) * 0.5, Math.sin(a) * 0.5]); } cs = CS.nonZero([p]); break; }
+      case 'shield': {
+        const p = [[-0.42, 0.5], [0.42, 0.5], [0.42, 0.05]];
+        for (let i = 0; i <= 20; i++) { const t = i / 20; p.push([0.42 * (1 - t) * Math.cos(t * Math.PI / 2) ** 0.4, 0.05 - 0.55 * Math.sin(t * Math.PI / 2)]); }
+        for (let i = 20; i >= 0; i--) { const t = i / 20; p.push([-0.42 * (1 - t) * Math.cos(t * Math.PI / 2) ** 0.4, 0.05 - 0.55 * Math.sin(t * Math.PI / 2)]); }
+        p.push([-0.42, 0.05]);
+        cs = CS.nonZero([p]).offset(0.02, 'Round');
+        break;
+      }
+      default: cs = CS.square(1, true);
+    }
+    cs = centerCS(cs);
+    const b = cs.bounds();
+    return cs.scale([W / (b.max[0] - b.min[0]), H / (b.max[1] - b.min[1])]);
+  }
+
+  // ---------- helpers ----------
+  const inside = (cs, pts) => cs.windingNumber ? cs.windingNumber(pts).map(w => w !== 0) : pts.map(() => true);
+  function gridPoints(cs, step) {
+    const b = cs.bounds(), pts = [];
+    for (let x = b.min[0] + step / 2; x < b.max[0]; x += step)
+      for (let y = b.min[1] + step / 2; y < b.max[1]; y += step) pts.push([x, y]);
+    const ok = inside(cs, pts);
+    return pts.filter((_, i) => ok[i]);
+  }
+  function farthestPoints(region, n, step = 3) {
+    const cand = gridPoints(region, step);
+    if (!cand.length) return [];
+    const out = [cand.reduce((a, p) => (p[1] > a[1] ? p : a), cand[0])];
+    while (out.length < n) {
+      let best = null, bd = -1;
+      for (const p of cand) {
+        const d = Math.min(...out.map(q => Math.hypot(p[0] - q[0], p[1] - q[1])));
+        if (d > bd) { bd = d; best = p; }
+      }
+      if (!best || bd < step) break;
+      out.push(best);
+    }
+    return out;
+  }
+  function nearestInside(region, target, step = 2) {
+    const pts = gridPoints(region, step);
+    let best = null, bd = Infinity;
+    for (const p of pts) { const d = Math.hypot(p[0] - target[0], p[1] - target[1]); if (d < bd) { bd = d; best = p; } }
+    return best;
+  }
+  function lowestPoint(cs) { // a point on the lowest part of a region
+    const b = cs.bounds();
+    const strip = cs.intersect(CS.square([b.max[0] - b.min[0] + 20, 3]).translate([b.min[0] - 10, b.min[1]]));
+    const sb = strip.bounds();
+    return isEmpty(strip) ? [(b.min[0] + b.max[0]) / 2, b.min[1]] : [(sb.min[0] + sb.max[0]) / 2, b.min[1]];
+  }
+  function deepestPoint(cs) {
+    let lo = 0, hi = 200;
+    for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (isEmpty(cs.offset(-m))) hi = m; else lo = m; }
+    const core = cs.offset(-lo * 0.9).decompose().sort((a, b) => b.area() - a.area())[0] || cs;
+    const b = core.bounds();
+    const c = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
+    return { p: inside(core, [c])[0] ? c : (nearestInside(core, c, 1) || c), r: lo };
+  }
+  function rng(seed) {
+    let a = (seed * 2654435761) >>> 0;
+    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  // ---------- decorations ----------
+  function motifLayers(type, sizeMm, rot, x, y) {
+    return makeMotif(CS, type).map(l => ({ role: l.role, cs: l.cs.scale(sizeMm).rotate(rot).translate([x, y]) }));
+  }
+  function placeDeco(deco, region, baseMm, warnings) {
+    const placed = [];
+    if (isEmpty(region)) return placed;
+    let occupied = EMPTY();
+    const gap = Math.max(1.2, baseMm * 0.12);
+    const fits = (shape, min = 0.985) => {
+      const a = shape.area(); if (a <= 0) return false;
+      const free = region.subtract(occupied);
+      return shape.intersect(free).area() / a >= min;
+    };
+    const commit = (it) => {
+      placed.push(it);
+      const u = CS.union(motifLayers(it.type, it.size, it.rot, it.x, it.y).map(l => l.cs));
+      occupied = occupied.add(u.offset(gap));
+    };
+    const b = region.bounds();
+    const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2;
+    const anchors = {
+      top: [cx, b.max[1]], bottom: [cx, b.min[1]], left: [b.min[0], cy], right: [b.max[0], cy], center: [cx, cy],
+      'top-left': [b.min[0], b.max[1]], 'top-right': [b.max[0], b.max[1]], 'bottom-left': [b.min[0], b.min[1]], 'bottom-right': [b.max[0], b.min[1]],
+    };
+    // 1) featured motifs, pulled toward an anchor
+    for (const f of deco.features || []) {
+      if (!MOTIFS[f.type]) continue;
+      const T = anchors[f.anchor] || anchors.center;
+      let done = false;
+      for (const shrink of [1, 0.85, 0.7, 0.55]) {
+        const s = baseMm * (f.size || 1.5) * shrink;
+        const cands = gridPoints(region, Math.max(1.5, s / 6)).sort((p, q) => Math.hypot(p[0] - T[0], p[1] - T[1]) - Math.hypot(q[0] - T[0], q[1] - T[1]));
+        for (let i = 0; i < Math.min(cands.length, 400); i++) {
+          const [x, y] = cands[i];
+          const shape = CS.union(motifLayers(f.type, s, f.rot || 0, x, y).map(l => l.cs));
+          if (fits(shape)) { commit({ type: f.type, x, y, rot: f.rot || 0, size: s, feature: true }); done = true; break; }
+        }
+        if (done) break;
+      }
+      if (!done) warnings.push(`No room for the ${MOTIFS[f.type].label.toLowerCase()} decoration — try a smaller motif size or move the names.`);
+    }
+    // 2) scattered motifs
+    const R = rng(deco.seed || 1);
+    for (const [type, count] of Object.entries(deco.counts || {})) {
+      if (!MOTIFS[type]) continue;
+      let missed = 0;
+      for (let k = 0; k < count; k++) {
+        let ok = false;
+        for (let a = 0; a < 80 && !ok; a++) {
+          const x = b.min[0] + R() * (b.max[0] - b.min[0]), y = b.min[1] + R() * (b.max[1] - b.min[1]);
+          const s = baseMm * (0.75 + R() * 0.4) * (type === 'dot' ? 0.45 : 1);
+          const rot = (R() - 0.5) * 50;
+          if (!inside(region, [[x, y]])[0]) continue;
+          const shape = CS.union(motifLayers(type, s, rot, x, y).map(l => l.cs));
+          if (fits(shape)) { commit({ type, x, y, rot, size: s }); ok = true; }
+        }
+        if (!ok) missed++;
+      }
+      if (missed) warnings.push(`${missed} × ${MOTIFS[type].label.toLowerCase()} did not fit. Lower the count or motif size.`);
+    }
+    return placed;
+  }
+
+  // ---------- joints (splitting big signs) ----------
+  function cutRegion(foot, axis, c, type, tabW, sign) {
+    // region on the "low" side of a cut line (x < c for axis 'x', y < c for axis 'y'), with tabs
+    const b = foot.bounds();
+    const BIG = 5000;
+    let low = axis === 'x' ? CS.square([BIG, BIG]).translate([c - BIG, -BIG / 2]) : CS.square([BIG, BIG]).translate([-BIG / 2, c - BIG]);
+    if (type === 'straight') return low;
+    // find where material crosses the cut line
+    const strip = axis === 'x' ? foot.intersect(CS.square([1, BIG], true).translate([c, 0])) : foot.intersect(CS.square([BIG, 1], true).translate([0, c]));
+    let flip = sign;
+    for (const comp of strip.decompose()) {
+      const cb = comp.bounds();
+      const len = axis === 'x' ? cb.max[1] - cb.min[1] : cb.max[0] - cb.min[0];
+      const w = Math.min(tabW, len * 0.55);
+      if (w < 5) continue;
+      const mid = axis === 'x' ? (cb.min[1] + cb.max[1]) / 2 : (cb.min[0] + cb.max[0]) / 2;
+      const d = w * 0.75;
+      let tab;
+      if (type === 'dovetail') tab = CS.nonZero([[[-0.5, -w * 0.3], [d, -w / 2], [d, w / 2], [-0.5, w * 0.3]]]);
+      else tab = CS.union([CS.square([d * 0.6, w * 0.45], true).translate([d * 0.3 - 0.3, 0]), CS.circle(w * 0.36, 48).translate([d * 0.6 + w * 0.15, 0])]);
+      if (flip < 0) tab = tab.mirror([1, 0]);
+      tab = axis === 'x' ? tab.translate([c, mid]) : tab.rotate(90).translate([mid, c]);
+      low = flip > 0 ? low.add(tab) : low.subtract(tab);
+      flip = -flip;
+    }
+    return low;
+  }
+  function splitCells(foot, cutsX, cutsY, type, tol) {
+    const b = foot.bounds();
+    const W = b.max[0] - b.min[0], H = b.max[1] - b.min[1];
+    const tabW = Math.max(8, Math.min(20, Math.min(W, H) * 0.12));
+    const cols = [], rows = [];
+    let prev = null;
+    for (let i = 1; i <= cutsX + 1; i++) {
+      const low = i <= cutsX ? cutRegion(foot, 'x', b.min[0] + W * i / (cutsX + 1), type, tabW, i % 2 ? 1 : -1) : CS.square(10000, true);
+      cols.push(prev ? low.subtract(prev) : low); prev = low;
+    }
+    prev = null;
+    for (let i = 1; i <= cutsY + 1; i++) {
+      const low = i <= cutsY ? cutRegion(foot, 'y', b.min[1] + H * i / (cutsY + 1), type, tabW, i % 2 ? 1 : -1) : CS.square(10000, true);
+      rows.push(prev ? low.subtract(prev) : low); prev = low;
+    }
+    const cells = [];
+    rows.forEach((r, ri) => cols.forEach((c, ci) => cells.push({ cs: c.intersect(r).offset(-tol / 2, 'Miter'), name: `${String.fromCharCode(65 + ri)}${ci + 1}` })));
+    return cells;
+  }
+
+  // ---------- main build ----------
+  function build(st) {
+    const t0 = performance.now();
+    const warnings = [];
+    const L0 = st.letter, so = st.styleOpts, D = Math.max(2, L0.depth);
+    const style = st.style;
+    const hollow = style === 'led' || style === 'giftbox';
+
+    // names (2D)
+    const names = [];
+    for (let i = 0; i < Math.min(st.nameCount, 3); i++) {
+      const n = st.names[i];
+      if (!n || !n.text.trim()) continue;
+      let cs = textCS(n.font, n.text, n.spacing);
+      if (isEmpty(cs)) { warnings.push(`Font for name ${i + 1} is missing characters.`); continue; }
+      cs = centerCS(sizeTo(cs, n.size));
+      if (n.bold) cs = cs.offset(n.bold, 'Round');
+      cs = bend(cs, n.curve).rotate(n.rot).translate([n.x, n.y]);
+      names.push({ i, n, cs, border: n.outline.on ? cs.offset(n.outline.width, 'Round') : null });
+    }
+    const namesAll = CS.union(names.map(x => x.border || x.cs));
+
+    // letter / background shape (2D)
+    let L;
+    if (L0.shape === 'letter') {
+      L = textCS(L0.font, (L0.char || 'A').slice(0, 4));
+      if (isEmpty(L)) { L = textCS('fredoka-700', 'A'); warnings.push('That character is not in the chosen font.'); }
+      L = centerCS(sizeTo(L, L0.height));
+      if (L0.aspect !== 1) L = L.scale([L0.aspect, 1]);
+    } else if (L0.shape === 'none') {
+      L = isEmpty(namesAll) ? CS.square(20, true) : namesAll.offset(Math.max(1.5, L0.backing), 'Round');
+    } else {
+      L = primitive(L0.shape, L0.height, L0.aspect);
+    }
+    if (L0.shape !== 'none') {
+      if (L0.bold) L = L.offset(L0.bold, 'Round');
+      if (L0.round > 0) L = L.offset(-L0.round, 'Round').offset(L0.round, 'Round');
+      if (L0.rotate) L = L.rotate(L0.rotate);
+    }
+
+    // ---- pieces ----
+    const pieces = [];
+    const mkPiece = (id, label, foot) => { const p = { id, label, parts: [], foot, asm: 'flat' }; pieces.push(p); return p; };
+    const addPart = (piece, id, label, solid, color, layer, priority, extra = {}) => {
+      if (solid) piece.parts.push({ id, label, solid, color, layer, priority, ...extra });
+    };
+
+    let faceShape = L, faceTop = D, decoBottom = D - st.deco.press, faceInset = 0;
+    const sign = mkPiece('sign', hollow ? (style === 'led' ? 'Light box' : 'Box') : 'Sign', L);
+    let face = sign;
+
+    switch (style) {
+      case 'solid':
+        addPart(sign, 'body', 'Letter', ext(L, D), L0.color, LAYER.body, 0);
+        break;
+      case 'layered': {
+        const back = L.offset(so.outlineW, 'Round');
+        sign.foot = back;
+        addPart(sign, 'body', 'Letter', ext(L, D), L0.color, LAYER.body, 1);
+        addPart(sign, 'back', 'Outline backing', ext(back, Math.min(so.backThick, D - 1)), so.secondColor, LAYER.body, 0);
+        break;
+      }
+      case 'framed': {
+        const inner = L.offset(-so.rim, 'Round');
+        addPart(sign, 'body', 'Rim', ext(L, D), L0.color, LAYER.body, 0);
+        addPart(sign, 'face', 'Inner face', ext(inner, so.faceThick, D - so.faceThick), so.secondColor, LAYER.body, 1);
+        break;
+      }
+      case 'bubble': {
+        const r = Math.min(so.bubbleR, D - 1, 12), n = Math.max(2, so.bubbleSteps | 0);
+        const layers = [ext(L, D - r)];
+        for (let i = 1; i <= n; i++) {
+          const th = i / n * Math.PI / 2;
+          layers.push(ext(L.offset(-r * (1 - Math.cos(th)), 'Round'), D - r + r * Math.sin(th)));
+        }
+        addPart(sign, 'body', 'Letter', MF.union(layers.filter(Boolean)), L0.color, LAYER.body, 0);
+        faceInset = r; decoBottom = D - r;
+        break;
+      }
+      case 'pattern': {
+        const inner = L.offset(-so.border, 'Round');
+        const cells = patternCells(CS, so.pattern, L.bounds(), so.cell, so.gap, so.patternAngle).intersect(inner);
+        const body = ext(L, D);
+        addPart(sign, 'body', 'Letter', ext(cells, D + 2, -1) ? body.subtract(ext(cells, D + 2, -1)) : body, L0.color, LAYER.body, 0);
+        if (!so.through) addPart(sign, 'floor', 'Pattern floor', ext(cells, so.floor), so.secondColor, LAYER.body, 1);
+        decoBottom = so.through ? 0 : so.floor;
+        break;
+      }
+      case 'outline': {
+        const inner = L.offset(-so.wall, 'Round');
+        addPart(sign, 'body', 'Walls', ext(L.subtract(inner), D), L0.color, LAYER.body, 0);
+        if (so.floor > 0) addPart(sign, 'floor', 'Floor', ext(inner, so.floor), so.secondColor, LAYER.body, 1);
+        decoBottom = so.floor > 0 ? so.floor : 0;
+        break;
+      }
+      case 'shadowbox': {
+        // Names stand inside the box and must never be cut: the letter's holes are filled (a B becomes one
+        // solid silhouette), and where a name still runs past the inside edge the box grows around it.
+        const polyArea = p => p.reduce((a, q, i) => { const r = p[(i + 1) % p.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0) / 2;
+        let box = CS.union(L.toPolygons().filter(p => polyArea(p) > 0).map(p => CS.nonZero([p])));
+        if (!isEmpty(namesAll)) {
+          const need = namesAll.offset(so.wall + 2, 'Round');
+          if (need.subtract(box).area() > 1) {
+            box = box.add(need).offset(6, 'Round').offset(-6, 'Round');
+            warnings.push('The box was made bigger so the names fit inside it.');
+          }
+        }
+        L = box; sign.foot = box;
+        const inner = L.offset(-so.wall, 'Round');
+        addPart(sign, 'body', 'Box', ext(L.subtract(inner), D), L0.color, LAYER.body, 0);
+        addPart(sign, 'floor', 'Floor', ext(inner, so.floor), so.secondColor, LAYER.body, 0);
+        faceShape = inner.offset(-0.4); faceTop = D; decoBottom = so.floor;
+        break;
+      }
+      case 'led': case 'giftbox': {
+        const inner = L.offset(-so.wall, 'Round');
+        addPart(sign, 'body', style === 'led' ? 'Walls + back' : 'Box', MF.union([ext(L.subtract(inner), D), ext(L, so.floor)].filter(Boolean)), L0.color, LAYER.body, 0);
+        if (style === 'led') {
+          const cp = lowestPoint(inner.offset(-(st.led.cableD / 2 + 1.5)));
+          sign.tools = [ext(CS.circle(st.led.cableD / 2, 32).translate([cp[0], cp[1] + 1]), so.floor + 2, -1)];
+        }
+        // lid
+        const g = Math.min(1.2, so.lidThick - 1.2);
+        const lidShape = L.offset(1.2, 'Round');
+        const groove = L.offset(so.lidTol, 'Round').subtract(inner.offset(-so.lidTol, 'Round'));
+        const lid = mkPiece('lid', style === 'led' ? 'Diffuser face' : 'Lid', lidShape);
+        lid.asm = { lift: D - g };
+        let lidSolid = ext(lidShape, so.lidThick);
+        if (g > 0.2) lidSolid = lidSolid.subtract(ext(groove, g + 0.01, -0.01));
+        addPart(lid, 'lid', lid.label, lidSolid, so.lidColor, LAYER.body, 0);
+        face = lid; faceShape = lidShape; faceTop = so.lidThick; decoBottom = so.lidThick - 0.6;
+        break;
+      }
+    }
+
+    // ---- names ----
+    const insideBox = style === 'shadowbox' ? faceShape : null;
+    for (const { i, n, cs, border } of names) {
+      let ncs = cs, bcs = border;
+      if (insideBox) { ncs = ncs.intersect(insideBox); bcs = bcs && bcs.intersect(insideBox); }
+      const top = n.mount === 'top' || insideBox ? faceTop : faceTop;
+      let z0 = n.mount === 'top' ? faceTop - 0.6 : 0;
+      if (n.mount === 'top') { ncs = ncs.intersect(faceShape); bcs = bcs && bcs.intersect(faceShape); }
+      const h = top + n.raise - z0;
+      if (h < 0.4) { warnings.push(`Name ${i + 1} is sunk below the surface — increase its height.`); continue; }
+      addPart(face, `name${i}`, `Name ${i + 1}: ${n.text}`, ext(ncs, h, z0), n.color, LAYER.name, 10);
+      if (bcs) addPart(face, `nameoutline${i}`, `Name ${i + 1} outline`, ext(bcs, Math.max(0.4, top + n.outline.raise - z0), z0), n.outline.color, LAYER.outline, 5);
+      face.foot = face.foot.add(n.mount === 'top' ? EMPTY() : (bcs || ncs));
+    }
+
+    // ---- texture ----
+    const tx = st.texture;
+    if (tx.type !== 'none') {
+      let region = faceShape.offset(-(tx.margin + faceInset), 'Round').subtract(namesAll.offset(1));
+      const cells = patternCells(CS, tx.type, region.bounds(), tx.cell, tx.gap, tx.angle).intersect(region);
+      addPart(face, 'texture', 'Surface texture', ext(cells, tx.height + 0.3, faceTop - 0.3), tx.color || L0.color, LAYER.texture, 3);
+    }
+
+    // ---- decorations ----
+    const dc = st.deco;
+    const baseMm = Math.max(6, L0.height * 0.075) * dc.size / 100;
+    let decoRegion = faceShape.offset(-(1.2 + faceInset), 'Round').subtract(namesAll.offset(1.5, 'Round'));
+    let placements = dc.manual ? dc.items.filter(it => MOTIFS[it.type]) : placeDeco(dc, decoRegion, baseMm, warnings);
+    const clipTo = dc.keepOnLetter ? faceShape.offset(-0.6).subtract(namesAll.offset(0.6)) : null;
+    placements.forEach((it, idx) => {
+      const c = dc.colors[it.type] || MOTIFS[it.type].colors;
+      for (const l of motifLayers(it.type, it.size, it.rot, it.x, it.y)) {
+        const cs = clipTo ? l.cs.intersect(clipTo) : l.cs;
+        const extra = l.role === 'main' ? 0 : 0.4;
+        const z0 = dc.manual && !dc.keepOnLetter ? 0 : decoBottom;
+        addPart(face, `deco${idx}${l.role}`, `${MOTIFS[it.type].label}${l.role === 'main' ? '' : ' detail'}`,
+          ext(cs, faceTop + dc.standOut + extra - z0, z0), c[l.role] || '#ffffff', LAYER.deco, l.role === 'main' ? 20 : 21, { motif: idx });
+      }
+    });
+
+    // ---- LED (non-LED styles) & mounting: cut from the back (z = 0) of the sign ----
+    const tools = sign.tools || [];
+    const backShape = L;
+    if (!hollow && st.led.mode === 'halo') {
+      const outer = backShape.offset(-st.led.inset, 'Round');
+      const groove = outer.subtract(outer.offset(-st.led.grooveW, 'Round'));
+      const lp = lowestPoint(groove);
+      const chan = CS.square([st.led.grooveW * 0.8, lp[1] - backShape.bounds().min[1] + 10]).translate([lp[0] - st.led.grooveW * 0.4, backShape.bounds().min[1] - 10]);
+      const dd = Math.min(st.led.grooveD, D - 1.6);
+      tools.push(ext(groove.add(chan.intersect(backShape.offset(2)).subtract(outer.offset(-st.led.grooveW))), dd + 1, -1));
+    } else if (!hollow && st.led.mode === 'puck') {
+      const { p } = deepestPoint(backShape);
+      tools.push(ext(CS.circle(st.led.puckD / 2 + 0.3, 96).translate(p), Math.min(st.led.puckDepth, D - 1.6) + 1, -1));
+      const lp = lowestPoint(backShape);
+      tools.push(ext(CS.square([6, p[1] - lp[1] + 5]).translate([p[0] - 3, lp[1] - 5]), 4, -1));
+    }
+    const mt = st.mount;
+    if (mt.type !== 'none') {
+      const b = backShape.bounds();
+      const targets = mt.count === 1 ? [[(b.min[0] + b.max[0]) / 2, b.max[1] - mt.fromTop]] : [[-mt.spacing / 2 + (b.min[0] + b.max[0]) / 2, b.max[1] - mt.fromTop], [mt.spacing / 2 + (b.min[0] + b.max[0]) / 2, b.max[1] - mt.fromTop]];
+      if (mt.type === 'keyhole') {
+        if (D < 7) warnings.push('Keyholes need at least 7 mm thickness.');
+        const deep = Math.min(5.5, D - 1.6), shank = Math.min(2.2, deep - 1.5);
+        for (const t of targets) {
+          const p = nearestInside(backShape.offset(-9), t); if (!p) { warnings.push('No room for a keyhole.'); continue; }
+          tools.push(ext(CS.circle(5, 48).translate(p), deep + 1, -1));
+          tools.push(ext(CS.union([CS.square([4.5, 12]).translate([p[0] - 2.25, p[1]]), CS.circle(2.25, 32).translate([p[0], p[1] + 12])]), shank + 1, -1));
+          tools.push(ext(CS.union([CS.square([10, 12]).translate([p[0] - 5, p[1]]), CS.circle(5, 48).translate([p[0], p[1] + 12])]), deep - shank, shank));
+        }
+      } else if (mt.type === 'holes') {
+        for (const t of targets) {
+          const p = nearestInside(backShape.offset(-(mt.holeD / 2 + 3)), t); if (!p) { warnings.push('No room for a hanging hole.'); continue; }
+          tools.push(ext(CS.circle(mt.holeD / 2, 32).translate(p), 400, -100));
+        }
+      } else if (mt.type === 'magnets') {
+        const d = mt.magnetD + 0.25, h = Math.min(mt.magnetH + 0.2, D - 1.2);
+        const pts = farthestPoints(backShape.offset(-(d / 2 + 2.5)), mt.magnetCount, 3);
+        if (pts.length < mt.magnetCount) warnings.push('Not all magnets fit — use smaller magnets.');
+        for (const p of pts) tools.push(ext(CS.circle(d / 2, 48).translate(p), h + 1, -1));
+      }
+    }
+
+    // ---- base / stand (separate piece) ----
+    const bs = st.base;
+
+    // ---- fit-together pieces (the MakerWorld way): one colour per piece, no AMS ----
+    // The letter gets pockets; every other colour (names, outlines, decorations) becomes its own piece
+    // that sits in its pocket. Each colour prints on its own plate.
+    const AS = st.assembly || {};
+    const pieceMode = AS.mode === 'pieces';
+    if (pieceMode) {
+      const tol = Math.max(0.05, AS.tol ?? 0.15);
+      let tiny = 0;
+      for (const pc of [...pieces]) {
+        if (pc.parts.length < 2) continue;
+        const top = p => p.solid.boundingBox().max[2];
+        const bodies = pc.parts.filter(p => p.layer === LAYER.body);
+        if (!bodies.length) continue;
+        // the base everything presses into: the highest body, unless that is only a thin frame (shadow box)
+        const area = p => p.solid.project().area(), big = Math.max(...bodies.map(area));
+        const solidish = bodies.filter(p => area(p) >= 0.6 * big);
+        const host = solidish.reduce((a, b) => (top(b) > top(a) + 0.01 || (Math.abs(top(b) - top(a)) <= 0.01 && b.priority < a.priority) ? b : a));
+        const hc = host.color.toLowerCase();
+        const same = pc.parts.filter(p => p !== host && p.color.toLowerCase() === hc);
+        // A body layer in another colour that wins over the base and is flush with its top (the face of
+        // Two-tone) is set into a pocket like a name. Other bodies in another colour (an outline backing,
+        // a shadow-box frame…) are separate pieces; where they overlap the base, the base gives way so
+        // the two fit together instead of filling the same space.
+        const flushFace = p => p.priority > host.priority && Math.abs(top(p) - top(host)) < 0.5;
+        const otherBodies = bodies.filter(p => p !== host && p.color.toLowerCase() !== hc);
+        const glued = otherBodies.filter(p => !flushFace(p));
+        const inlays = pc.parts.filter(p => (p.layer !== LAYER.body || flushFace(p)) && p.color.toLowerCase() !== hc).sort((a, b) => b.priority - a.priority);
+        const zTop = pc === face ? faceTop : top(host);
+        const depth = Math.min(AS.depth ?? 4, zTop - 1.2);
+        let hostSolid = same.length ? MF.union([host.solid, ...same.map(p => p.solid)]) : host.solid;
+        if (glued.length) hostSolid = hostSolid.subtract(MF.union(glued.map(g => g.solid)));
+        const newParts = [];
+        if (inlays.length && depth >= 0.8) {
+          // face down, pockets stay 1.2 mm inside the edge (closed all round, so the pocket floor bridges);
+          // face up they may run out to the edge and the piece fills it flush
+          const baseHost = hostSolid, hostFoot = baseHost.project(), inside = AS.faceDown ? hostFoot.offset(-1.2, 'Round') : hostFoot.offset(0.01);
+          let taken = EMPTY();
+          const pockets = [], groups = new Map();
+          for (const p of inlays) {
+            let F = p.solid.project().simplify(0.03).subtract(taken);
+            if (F.area() < 4) { tiny++; continue; } // too small to handle: the piece below fills it
+            F = F.offset(-0.05).offset(0.05); // drop slivers
+            if (F.area() < 4) { tiny++; continue; }
+            const zt = top(p);
+            // the surface the piece sits on (the face, or the floor of a shadow box…)
+            const under = baseHost.intersect(ext(F.offset(-0.3), 2000, -1000));
+            const zs = under.isEmpty() ? zTop : Math.min(zTop, under.boundingBox().max[2]);
+            const d = Math.min(AS.depth ?? 4, zs - 1.2);
+            let key = F.intersect(inside);
+            if (d < 0.8 || key.area() < 4) key = EMPTY();
+            const zb = zs - (isEmpty(key) ? 0 : d);
+            // the piece: its full shape from the surface up, plus a "key" that fits the pocket, with a
+            // stepped 0.9 mm bevel at the bottom so it slides in (and has no elephant foot)
+            const layers = [ext(F, zt - zs, zs)];
+            if (!isEmpty(key)) {
+              const kh = zs - zb;
+              layers.push(ext(key, kh - 0.9, zb + 0.9));
+              for (const [z, inset] of [[0, 0.45], [0.3, 0.3], [0.6, 0.15]]) layers.push(ext(key.offset(-inset, 'Round'), 0.3, zb + z));
+              pockets.push(ext(key.offset(tol, 'Round').intersect(inside.offset(tol)), 1000, zb));
+              // where it hangs past the letter's edge it reaches down to the same bottom (nothing in mid-air)
+              const out = F.subtract(hostFoot.offset(tol, 'Round'));
+              if (out.area() > 0.5) layers.push(ext(out, kh, zb));
+            } else if (zs < zTop - 0.5 || zt - zs < 0.4) continue;
+            const solid = MF.union(layers.filter(Boolean));
+            const c = p.color.toLowerCase() + '|' + zb.toFixed(2); // one object per colour and bottom height
+            if (!groups.has(c)) groups.set(c, []);
+            groups.get(c).push({ ...p, solid, layer: p.layer, priority: 0 });
+            taken = taken.add(F.offset(tol, 'Round'));
+          }
+          if (pockets.length) hostSolid = hostSolid.subtract(MF.union(pockets));
+          let k = 0;
+          for (const [c, parts] of groups) {
+            const np = mkPiece(`${pc.id}-in${k++}`, parts.map(p => p.label.replace(/^Name \d: /, '')).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3).join(', '), EMPTY());
+            np.asm = { lift: pc.asm?.lift ?? 0, up: pc.asm?.lift !== undefined ? 2 : 1, inlay: true };
+            np.parts = parts;
+            // print it upside down on its flat top (no overhangs, smooth face), like MakerWorld's name pieces
+            const tops = parts.map(p => top(p)), zt = Math.max(...tops);
+            const all = MF.union(parts.map(p => p.solid));
+            np.faceDown = zt - Math.min(...tops) < 0.05 && all.slice(zt - 0.05).area() > 0.97 * all.project().area();
+          }
+        } else if (inlays.length) {
+          warnings.push(`${pc.label} is too thin for pockets, so its colours stay printed together.`);
+          newParts.push(...inlays);
+        }
+        // other colours of the body (an outline backing, a frame face…) become pieces to glue on
+        for (const g of glued) {
+          const np = mkPiece(`${pc.id}-${g.id}`, g.label, EMPTY());
+          np.asm = pc.asm; np.parts = [{ ...g, priority: 0 }];
+        }
+        pc.parts = [{ ...host, solid: hostSolid }, ...newParts];
+        // print the letter face down (smooth front, like MakerWorld) when its back is flat
+        pc.faceDown = !!AS.faceDown && pc === sign && ['solid', 'layered', 'framed', 'pattern'].includes(style) && !newParts.length;
+      }
+      if (tiny) warnings.push(`${tiny} tiny detail${tiny > 1 ? 's are' : ' is'} too small to print as a separate piece, so ${tiny > 1 ? 'they take' : 'it takes'} the colour of the piece under ${tiny > 1 ? 'them' : 'it'}.`);
+    }
+
+    // ---- resolve overlaps: higher priority wins ----
+    for (const pc of pieces) {
+      const sorted = [...pc.parts].sort((a, b) => b.priority - a.priority);
+      let acc = null;
+      for (const p of sorted) {
+        const orig = p.solid;
+        if (acc) p.solid = p.solid.subtract(acc);
+        acc = acc ? acc.add(orig) : orig;
+      }
+    }
+    const toolU = tools.filter(Boolean);
+    if (toolU.length) {
+      const T = MF.union(toolU);
+      for (const p of sign.parts) p.solid = p.solid.subtract(T);
+    }
+
+    if (bs.on) {
+      const all = MF.union(sign.parts.map(p => p.solid));
+      const bb = all.boundingBox();
+      const W = bb.max[0] - bb.min[0] + 2 * bs.margin, T = bb.max[2] + bs.tol;
+      const dep = Math.max(bs.depth, T + 16);
+      const plate = CS.square([W, dep], true).offset(-4).offset(4, 'Round');
+      const slotY = dep * 0.18;
+      const slot = CS.square([bb.max[0] - bb.min[0] + 2 * bs.tol + 1, T], true).translate([0, slotY]);
+      const base = mkPiece('base', 'Stand', plate);
+      base.asm = { base: true, slotY, T: T - bs.tol, h: bs.height, slotDepth: bs.slotDepth, signCx: (bb.min[0] + bb.max[0]) / 2, signMinY: bb.min[1] };
+      addPart(base, 'stand', 'Stand', ext(plate, bs.height).subtract(ext(slot, bs.slotDepth + 1, bs.height - bs.slotDepth)), bs.color, LAYER.body, 0);
+      if (bs.text.trim()) {
+        let tcs = textCS(bs.textFont, bs.text.trim());
+        if (!isEmpty(tcs)) {
+          tcs = centerCS(sizeTo(tcs, bs.textSize));
+          const tb = tcs.bounds(), maxW = W - 12;
+          if (tb.max[0] - tb.min[0] > maxW) tcs = tcs.scale(maxW / (tb.max[0] - tb.min[0]));
+          const frontY = (-dep / 2 + (slotY - T / 2)) / 2;
+          tcs = tcs.translate([0, frontY]);
+          addPart(base, 'basetext', 'Stand text', ext(tcs, 1.0, bs.height - 0.4), pieceMode ? bs.color : bs.textColor, LAYER.name, 10); // pieces mode: raised, same colour
+          base.parts[0].solid = base.parts[0].solid.subtract(ext(tcs, 1.0, bs.height - 0.4));
+        }
+      }
+    }
+
+    // ---- drop empties ----
+    for (const pc of pieces) pc.parts = pc.parts.filter(p => p.solid && p.solid.volume() > 0.5);
+
+    // ---- joints: split pieces that do not fit the bed ----
+    const bedW = st.fit.bedW, bedD = st.fit.bedD, margin = 6;
+    const out = [];
+    for (const pc of pieces) {
+      if (!pc.parts.length) continue;
+      const bb = MF.union(pc.parts.map(p => p.solid)).boundingBox();
+      const W = bb.max[0] - bb.min[0], H = bb.max[1] - bb.min[1];
+      let cx = 0, cy = 0;
+      const jm = st.joints;
+      if (jm.mode === 'manual' && pc.id !== 'base') { cx = jm.cutsX; cy = jm.cutsY; }
+      else if (jm.mode !== 'none') { // automatic (the stand is always split automatically when too big)
+        const opt = (w, h) => [Math.max(0, Math.ceil(w / (bedW - 2 * margin)) - 1), Math.max(0, Math.ceil(h / (bedD - 2 * margin)) - 1)];
+        const a = opt(W, H), r = opt(H, W);
+        [cx, cy] = (a[0] + 1) * (a[1] + 1) <= (r[0] + 1) * (r[1] + 1) ? a : [r[1], r[0]];
+      }
+      if (cx + cy === 0) { out.push(pc); continue; }
+      const foot = pc.foot.add(MF.union(pc.parts.map(p => p.solid)).project());
+      const cells = splitCells(foot, cx, cy, jm.type, jm.tol);
+      const fb = foot.bounds(), fcx = (fb.min[0] + fb.max[0]) / 2, fcy = (fb.min[1] + fb.max[1]) / 2;
+      for (const cell of cells) {
+        const cut = ext(cell.cs, 1000, -500);
+        if (!cut) continue;
+        const parts = pc.parts.map(p => ({ ...p, solid: p.solid.intersect(cut) })).filter(p => p.solid.volume() > 0.5);
+        if (!parts.length) continue;
+        const cb = cell.cs.intersect(foot).bounds();
+        const dir = [(cb.min[0] + cb.max[0]) / 2 - fcx, (cb.min[1] + cb.max[1]) / 2 - fcy];
+        const dl = Math.hypot(dir[0], dir[1]) || 1;
+        out.push({ ...pc, id: `${pc.id}-${cell.name}`, label: `${pc.label} ${cell.name}`, parts, splitDir: [dir[0] / dl, dir[1] / dl] });
+      }
+    }
+
+    // ---- plates: shelf-pack every piece onto beds ----
+    const gapP = 8;
+    const items = out.map(pc => {
+      const bb = MF.union(pc.parts.map(p => p.solid)).boundingBox();
+      let w = bb.max[0] - bb.min[0], h = bb.max[1] - bb.min[1], rot = 0;
+      if ((w > bedW || h > bedD) && h <= bedW && w <= bedD) rot = 90;
+      if (rot) [w, h] = [h, w];
+      if (w > bedW + 0.1 || h > bedD + 0.1) warnings.push(`${pc.label} (${w.toFixed(0)}×${h.toFixed(0)} mm) is larger than the print bed. Turn on Joints or make it smaller.`);
+      if (bb.max[2] > (st.fit.bedH || 999)) warnings.push(`${pc.label} is too tall for the printer.`);
+      return { pc, bb, w, h, rot };
+    }).sort((a, b) => b.h - a.h);
+    // Each plate keeps room for the purge (wipe) tower whenever it prints more than one color.
+    const EM = 6, TW = 42, TD = 58;
+    const multiColor = list => new Set(list.flatMap(i => i.pc.parts.map(p => p.color.toLowerCase()))).size > 1;
+    const layout = list => {
+      const pos = []; let x = EM, y = EM, rowH = 0;
+      for (const it of list) {
+        if (x + it.w > bedW - EM + 0.01 && x > EM) { y += rowH + gapP; x = EM; rowH = 0; }
+        if (list.length > 1 && (x + it.w > bedW - EM + 0.01 || y + it.h > bedD - EM + 0.01)) return null;
+        pos.push([x, y]); x += it.w + gapP; rowH = Math.max(rowH, it.h);
+      }
+      let tower = null;
+      if (multiColor(list)) {
+        const rects = list.map((it, k) => [pos[k][0] - 6, pos[k][1] - 6, pos[k][0] + it.w + 6, pos[k][1] + it.h + 6]);
+        search: for (let ty = bedD - EM - TD; ty >= EM; ty -= 4) for (let tx = bedW - EM - TW; tx >= EM; tx -= 4) {
+          if (!rects.some(r => tx < r[2] && tx + TW > r[0] && ty < r[3] && ty + TD > r[1])) { tower = [tx, ty]; break search; }
+        }
+        if (!tower && list.length > 1) return null;
+      }
+      return { pos, tower };
+    };
+    const plateLists = [];
+    // fit-together pieces: one colour per plate, so no AMS is needed
+    const colorKey = it => [...new Set(it.pc.parts.map(p => p.color.toLowerCase()))].sort().join(',');
+    for (const it of items) {
+      let ok = false;
+      for (const L of plateLists) {
+        if (pieceMode && colorKey(L[0]) !== colorKey(it)) continue; const trial = [...L, it].sort((a, b) => b.h - a.h); if (layout(trial)) { L.push(it); L.sort((a, b) => b.h - a.h); ok = true; break; } }
+      if (!ok) plateLists.push([it]);
+    }
+    const towers = [];
+    plateLists.forEach((L, pi) => {
+      const lay = layout(L);
+      L.forEach((it, k) => { it.plate = pi; it.px = lay.pos[k][0]; it.py = lay.pos[k][1]; });
+      towers.push(lay.tower);
+      if (!lay.tower && multiColor(L)) warnings.push(`Plate ${pi + 1} is full, so there is no room for the color purge tower. Make the sign a little smaller or allow joints.`);
+    });
+    const plates = plateLists;
+
+    // ---- serialize ----
+    const result = { pieces: [], plates: plates.length, towers, warnings, placements: placements.map(p => ({ type: p.type, x: p.x, y: p.y, rot: p.rot, size: p.size })) };
+    const transfer = [];
+    let gb = null;
+    for (const it of items) {
+      const pc = it.pc;
+      // print transform: rotate about Z, then move min corner to (px, py) on plate
+      // (face down: also turn it over about X)
+      const rad = it.rot * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad), fl = pc.faceDown ? -1 : 1;
+      const R = [[c, -s * fl, 0], [s, c * fl, 0], [0, 0, fl]]; // Rz(rot) · diag(1, fl, fl)
+      const cs8 = [];
+      for (const x of [it.bb.min[0], it.bb.max[0]]) for (const y of [it.bb.min[1], it.bb.max[1]]) for (const z of [it.bb.min[2], it.bb.max[2]]) cs8.push(R.map(r => r[0] * x + r[1] * y + r[2] * z));
+      const mx = Math.min(...cs8.map(p => p[0])), my = Math.min(...cs8.map(p => p[1])), mz = Math.min(...cs8.map(p => p[2]));
+      const print = [R[0][0], R[1][0], R[2][0], 0, R[0][1], R[1][1], R[2][1], 0, R[0][2], R[1][2], R[2][2], 0, it.px - mx, it.py - my, -mz, 1]; // column-major
+      const parts = pc.parts.map(p => {
+        const mesh = p.solid.getMesh();
+        const np = mesh.numProp;
+        let pos = mesh.vertProperties;
+        if (np !== 3) { const q = new Float32Array(pos.length / np * 3); for (let k = 0, j = 0; k < pos.length; k += np, j += 3) { q[j] = pos[k]; q[j + 1] = pos[k + 1]; q[j + 2] = pos[k + 2]; } pos = q; }
+        else pos = new Float32Array(pos);
+        const idx = new Uint32Array(mesh.triVerts);
+        transfer.push(pos.buffer, idx.buffer);
+        const bb = p.solid.boundingBox();
+        if (pc.asm === 'flat' || pc.asm?.lift !== undefined) {
+          if (!gb) gb = { min: [...bb.min], max: [...bb.max] };
+          for (let k = 0; k < 3; k++) { gb.min[k] = Math.min(gb.min[k], bb.min[k]); gb.max[k] = Math.max(gb.max[k], bb.max[k]); }
+        }
+        return { id: p.id, label: p.label, color: p.color, layer: p.layer, motif: p.motif, positions: pos, indices: idx, volume: p.solid.volume() };
+      });
+      result.pieces.push({ id: pc.id, label: pc.label, asm: pc.asm, splitDir: pc.splitDir || null, plate: it.plate, print, rot: it.rot, parts });
+    }
+    if (gb) result.size = [gb.max[0] - gb.min[0], gb.max[1] - gb.min[1], gb.max[2] - gb.min[2]];
+    result.faceTop = faceTop; result.facePiece = face.id; result.depth = D;
+    result.ms = Math.round(performance.now() - t0);
+    return { result, transfer };
+  }
+
+  return { build, textCS };
+}
+
+// Track every WASM object created during a build so it can be freed afterwards.
+export function trackMemory(M) {
+  const pool = new Set();
+  const track = r => {
+    if (!r || typeof r !== 'object') return;
+    if (Array.isArray(r)) { r.forEach(track); return; }
+    if (typeof r.delete === 'function') pool.add(r);
+  };
+  const wrapped = new WeakSet();
+  const wrapMethods = (obj, skip) => {
+    for (const name of Object.getOwnPropertyNames(obj)) {
+      if (skip.includes(name)) continue;
+      const d = Object.getOwnPropertyDescriptor(obj, name);
+      if (!d || typeof d.value !== 'function' || wrapped.has(d.value)) continue;
+      const fn = d.value;
+      const w = function (...a) { const r = fn.apply(this, a); track(r); return r; };
+      wrapped.add(w);
+      try { Object.defineProperty(obj, name, { ...d, value: w }); } catch { /* read-only */ }
+    }
+  };
+  // The methods live along the whole prototype chain (the engine defines most of them on a parent
+  // class), so wrap every level, or most temporary objects are never freed and memory runs out.
+  const chain = (start, stop) => { const out = []; for (let p = start; p && p !== stop; p = Object.getPrototypeOf(p)) out.push(p); return out; };
+  for (const cls of [M.CrossSection, M.Manifold]) {
+    for (const p of chain(cls.prototype, Object.prototype)) wrapMethods(p, ['constructor', 'delete', 'isDeleted', 'clone', 'deleteLater', 'isAliasOf']);
+    for (const c of chain(cls, Function.prototype)) wrapMethods(c, ['prototype', 'length', 'name', 'arguments', 'caller']);
+  }
+  const CSorig = M.CrossSection;
+  const CS = new Proxy(CSorig, { construct(t, args) { const r = new t(...args); pool.add(r); return r; } });
+  return {
+    M: { ...M, CrossSection: CS },
+    free() {
+      for (const o of pool) { try { if (!o.isDeleted || !o.isDeleted()) o.delete(); } catch { /* already gone */ } }
+      pool.clear();
+    },
+  };
+}
