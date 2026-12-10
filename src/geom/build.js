@@ -5,6 +5,10 @@ import { patternCells } from './patterns.js';
 
 const LAYER = { body: 0, second: 0, texture: 1, outline: 2, name: 3, deco: 4 };
 
+// A warning, plus (when the app can fix it) how: set: { path: value }, scale: k (the whole design), or info: true
+// for a note about something already handled. The app shows a Fix button and repeats it until the warning is gone.
+export function warnFix(W, text, fix) { W.push(text); if (fix) (W.fixes || (W.fixes = [])).push({ text, ...fix }); }
+
 export function createBuilder(M, getFont) {
   const { CrossSection: CS, Manifold: MF } = M;
   const EMPTY = () => new CS([]);
@@ -173,7 +177,7 @@ export function createBuilder(M, getFont) {
       'top-left': [b.min[0], b.max[1]], 'top-right': [b.max[0], b.max[1]], 'bottom-left': [b.min[0], b.min[1]], 'bottom-right': [b.max[0], b.min[1]],
     };
     // 1) featured motifs, pulled toward an anchor
-    for (const f of deco.features || []) {
+    for (const [fi, f] of (deco.features || []).entries()) {
       if (!MOTIFS[f.type]) continue;
       const T = anchors[f.anchor] || anchors.center;
       let done = false;
@@ -187,7 +191,7 @@ export function createBuilder(M, getFont) {
         }
         if (done) break;
       }
-      if (!done) warnings.push(`No room for the ${MOTIFS[f.type].label.toLowerCase()} decoration — try a smaller motif size or move the names.`);
+      if (!done) warnFix(warnings, `No room for the ${MOTIFS[f.type].label.toLowerCase()} decoration — try a smaller motif size or move the names.`, { label: 'Make it smaller', set: { [`deco.features.${fi}.size`]: Math.max(0.5, Math.round((f.size || 1.5) * 75) / 100) } });
     }
     // 2) scattered motifs
     const R = rng(deco.seed || 1);
@@ -207,7 +211,7 @@ export function createBuilder(M, getFont) {
         }
         if (!ok) missed++;
       }
-      if (missed) warnings.push(`${missed} × ${MOTIFS[type].label.toLowerCase()} did not fit. Lower the count or motif size.`);
+      if (missed) warnFix(warnings, `${missed} × ${MOTIFS[type].label.toLowerCase()} did not fit. Lower the count or motif size.`, { label: `Use ${Math.floor((count - missed) * 0.85)}`, set: { [`deco.counts.${type}`]: Math.floor((count - missed) * 0.85) } });
     }
     return placed;
   }
@@ -285,7 +289,7 @@ export function createBuilder(M, getFont) {
       const n = st.names[i];
       if (!n || !n.text.trim()) continue;
       let cs = textCS(n.font, n.text, n.spacing);
-      if (isEmpty(cs)) { warnings.push(`Font for name ${i + 1} is missing characters.`); continue; }
+      if (isEmpty(cs)) { warnFix(warnings, `Font for name ${i + 1} is missing characters.`, { label: 'Use a font that has them', set: { [`names.${i}.font`]: 'fredoka-700' } }); continue; }
       cs = centerCS(sizeTo(cs, n.size));
       if (n.bold) cs = cs.offset(n.bold, 'Round');
       cs = bend(cs, n.curve).rotate(n.rot).translate([n.x, n.y]);
@@ -297,7 +301,7 @@ export function createBuilder(M, getFont) {
     let L;
     if (L0.shape === 'letter') {
       L = textCS(L0.font, (L0.char || 'A').slice(0, 4));
-      if (isEmpty(L)) { L = textCS('fredoka-700', 'A'); warnings.push('That character is not in the chosen font.'); }
+      if (isEmpty(L)) { L = textCS('fredoka-700', 'A'); warnFix(warnings, 'That character is not in the chosen font.', { label: 'Use a font that has it', set: { 'letter.font': 'fredoka-700' } }); }
       L = centerCS(sizeTo(L, L0.height));
       if (L0.aspect !== 1) L = L.scale([L0.aspect, 1]);
     } else if (L0.shape === 'none') {
@@ -375,7 +379,7 @@ export function createBuilder(M, getFont) {
           const need = namesAll.offset(so.wall + 2, 'Round');
           if (need.subtract(box).area() > 1) {
             box = box.add(need).offset(6, 'Round').offset(-6, 'Round');
-            warnings.push('The box was made bigger so the names fit inside it.');
+            warnFix(warnings, 'The box was made bigger so the names fit inside it.', { info: true });
           }
         }
         L = box; sign.foot = box;
@@ -415,7 +419,7 @@ export function createBuilder(M, getFont) {
       let z0 = n.mount === 'top' ? faceTop - 0.6 : 0;
       if (n.mount === 'top') { ncs = ncs.intersect(faceShape); bcs = bcs && bcs.intersect(faceShape); }
       const h = top + n.raise - z0;
-      if (h < 0.4) { warnings.push(`Name ${i + 1} is sunk below the surface — increase its height.`); continue; }
+      if (h < 0.4) { warnFix(warnings, `Name ${i + 1} is sunk below the surface — increase its height.`, { label: 'Raise it', set: { [`names.${i}.raise`]: Math.round((n.raise + 1.6 - h) * 10) / 10 } }); continue; }
       addPart(face, `name${i}`, `Name ${i + 1}: ${n.text}`, ext(ncs, h, z0), n.color, LAYER.name, 10);
       if (bcs) addPart(face, `nameoutline${i}`, `Name ${i + 1} outline`, ext(bcs, Math.max(0.4, top + n.outline.raise - z0), z0), n.outline.color, LAYER.outline, 5);
       face.foot = face.foot.add(n.mount === 'top' ? EMPTY() : (bcs ? bcs.add(ncs) : ncs));
@@ -465,25 +469,27 @@ export function createBuilder(M, getFont) {
     const mt = st.mount;
     if (mt.type !== 'none') {
       const b = backShape.bounds();
+      // no room: first use one mount in the middle, then make the letter's strokes fatter
+      const noRoom = mt.count > 1 ? { label: 'Use one in the middle', set: { 'mount.count': 1 } } : { label: 'Make the letter bolder', set: { 'letter.bold': (L0.bold || 0) + 3 } };
       const targets = mt.count === 1 ? [[(b.min[0] + b.max[0]) / 2, b.max[1] - mt.fromTop]] : [[-mt.spacing / 2 + (b.min[0] + b.max[0]) / 2, b.max[1] - mt.fromTop], [mt.spacing / 2 + (b.min[0] + b.max[0]) / 2, b.max[1] - mt.fromTop]];
       if (mt.type === 'keyhole') {
-        if (D < 7) warnings.push('Keyholes need at least 7 mm thickness.');
+        if (D < 7) warnFix(warnings, 'Keyholes need at least 7 mm thickness.', { label: 'Make it 7 mm thick', set: { 'letter.depth': 7 } });
         const deep = Math.min(5.5, D - 1.6), shank = Math.min(2.2, deep - 1.5);
         for (const t of targets) {
-          const p = nearestInside(backShape.offset(-9), t); if (!p) { warnings.push('No room for a keyhole.'); continue; }
+          const p = nearestInside(backShape.offset(-9), t); if (!p) { warnFix(warnings, 'No room for a keyhole.', noRoom); continue; }
           tools.push(ext(CS.circle(5, 48).translate(p), deep + 1, -1));
           tools.push(ext(CS.union([CS.square([4.5, 12]).translate([p[0] - 2.25, p[1]]), CS.circle(2.25, 32).translate([p[0], p[1] + 12])]), shank + 1, -1));
           tools.push(ext(CS.union([CS.square([10, 12]).translate([p[0] - 5, p[1]]), CS.circle(5, 48).translate([p[0], p[1] + 12])]), deep - shank, shank));
         }
       } else if (mt.type === 'holes') {
         for (const t of targets) {
-          const p = nearestInside(backShape.offset(-(mt.holeD / 2 + 3)), t); if (!p) { warnings.push('No room for a hanging hole.'); continue; }
+          const p = nearestInside(backShape.offset(-(mt.holeD / 2 + 3)), t); if (!p) { warnFix(warnings, 'No room for a hanging hole.', noRoom); continue; }
           tools.push(ext(CS.circle(mt.holeD / 2, 32).translate(p), 400, -100));
         }
       } else if (mt.type === 'magnets') {
         const d = mt.magnetD + 0.25, h = Math.min(mt.magnetH + 0.2, D - 1.2);
         const pts = farthestPoints(backShape.offset(-(d / 2 + 2.5)), mt.magnetCount, 3);
-        if (pts.length < mt.magnetCount) warnings.push('Not all magnets fit — use smaller magnets.');
+        if (pts.length < mt.magnetCount) warnFix(warnings, 'Not all magnets fit — use smaller magnets.', pts.length ? { label: `Use ${pts.length}`, set: { 'mount.magnetCount': pts.length } } : { label: 'Use smaller magnets', set: { 'mount.magnetD': Math.max(3, mt.magnetD - 3) } });
         for (const p of pts) tools.push(ext(CS.circle(d / 2, 48).translate(p), h + 1, -1));
       }
     }
@@ -572,7 +578,7 @@ export function createBuilder(M, getFont) {
             np.faceDown = zt - Math.min(...tops) < 0.05 && all.slice(zt - 0.05).area() > 0.97 * all.project().area();
           }
         } else if (inlays.length) {
-          warnings.push(`${pc.label} is too thin for pockets, so its colours stay printed together.`);
+          warnFix(warnings, `${pc.label} is too thin for pockets, so its colours stay printed together.`, { label: 'Make it thicker', set: { 'letter.depth': Math.round(D + 3) } });
           newParts.push(...inlays);
         }
         // other colours of the body (an outline backing, a frame face…) become pieces to glue on
@@ -584,7 +590,7 @@ export function createBuilder(M, getFont) {
         // print the letter face down (smooth front, like MakerWorld) when its back is flat
         pc.faceDown = !!AS.faceDown && pc === sign && ['solid', 'layered', 'framed', 'pattern'].includes(style) && !newParts.length;
       }
-      if (tiny) warnings.push(`${tiny} tiny detail${tiny > 1 ? 's are' : ' is'} too small to print as a separate piece, so ${tiny > 1 ? 'they take' : 'it takes'} the colour of the piece under ${tiny > 1 ? 'them' : 'it'}.`);
+      if (tiny) warnFix(warnings, `${tiny} tiny detail${tiny > 1 ? 's are' : ' is'} too small to print as a separate piece, so ${tiny > 1 ? 'they take' : 'it takes'} the colour of the piece under ${tiny > 1 ? 'them' : 'it'}.`, { info: true });
     }
 
     // ---- resolve overlaps: higher priority wins ----
@@ -669,8 +675,8 @@ export function createBuilder(M, getFont) {
       let w = bb.max[0] - bb.min[0], h = bb.max[1] - bb.min[1], rot = 0;
       if ((w > bedW || h > bedD) && h <= bedW && w <= bedD) rot = 90;
       if (rot) [w, h] = [h, w];
-      if (w > bedW + 0.1 || h > bedD + 0.1) warnings.push(`${pc.label} (${w.toFixed(0)}×${h.toFixed(0)} mm) is larger than the print bed. Turn on Joints or make it smaller.`);
-      if (bb.max[2] > (st.fit.bedH || 999)) warnings.push(`${pc.label} is too tall for the printer.`);
+      if (w > bedW + 0.1 || h > bedD + 0.1) warnFix(warnings, `${pc.label} (${w.toFixed(0)}×${h.toFixed(0)} mm) is larger than the print bed. Turn on Joints or make it smaller.`, { label: 'Make it fit', scale: Math.min((bedW - 12) / w, (bedD - 12) / h) * 0.98 });
+      if (bb.max[2] > (st.fit.bedH || 999)) warnFix(warnings, `${pc.label} is too tall for the printer.`, { label: 'Make it thinner', set: { 'letter.depth': Math.max(2, Math.floor(st.fit.bedH - 5)) } });
       return { pc, bb, w, h, rot };
     }).sort((a, b) => b.h - a.h);
     // Each plate keeps room for the purge (wipe) tower whenever it prints more than one color.
@@ -725,12 +731,12 @@ export function createBuilder(M, getFont) {
       const lay = centre(L, layout(L));
       L.forEach((it, k) => { it.plate = pi; it.px = lay.pos[k][0]; it.py = lay.pos[k][1]; });
       towers.push(lay.tower);
-      if (!lay.tower && multiColor(L)) warnings.push(`Plate ${pi + 1} is full, so there is no room for the color purge tower. Make the sign a little smaller or allow joints.`);
+      if (!lay.tower && multiColor(L)) warnFix(warnings, `Plate ${pi + 1} is full, so there is no room for the color purge tower. Make the sign a little smaller or allow joints.`, { label: 'Make it a little smaller', scale: 0.92 });
     });
     const plates = plateLists;
 
     // ---- serialize ----
-    const result = { pieces: [], plates: plates.length, towers, warnings, placements: placements.map(p => ({ type: p.type, x: p.x, y: p.y, rot: p.rot, size: p.size })) };
+    const result = { pieces: [], plates: plates.length, towers, warnings, fixes: warnings.fixes || [], placements: placements.map(p => ({ type: p.type, x: p.x, y: p.y, rot: p.rot, size: p.size })) };
     const transfer = [];
     let gb = null;
     for (const it of items) {

@@ -163,7 +163,8 @@ worker.onmessage = ev => {
     const orng = $('#overall-rng'), onum = $('#overall-num');
     if (orng && document.activeElement !== orng && document.activeElement !== onum) { const hv = Math.round(overallNow()); orng.value = hv; onum.value = hv; }
     if ($('#overall-dims')) $('#overall-dims').textContent = overallDims();
-    $('#warnings').innerHTML = [...new Set(result.warnings)].slice(0, 4).map(w => `<div>⚠ ${w}</div>`).join('');
+    renderWarnings();
+    checkFixing();
     if (tab === 'joints' || tab === 'printer' || tab === 'lcolors' || (tab === 'decor' && selected >= 0)) renderPanel();
     checkFont();
     checkAutoFit();
@@ -235,7 +236,9 @@ function sizeTargets() {
   const t = [], add = (o, k, min = -Infinity, max = Infinity) => { if (o && typeof o[k] === 'number') t.push({ o, k, min, max, v: o[k] }); };
   if (state.product === 'lamp') {
     const L = state.lamp;
-    add(L, 'width', 70, 220); add(L, 'depth', 70, 220); add(L, 'height', 60, 300); add(L, 'corner', 3, 40);
+    // never narrower than the twist-lock base needs
+    const ms = resultMatches() && result.lamp?.minScale || 0;
+    add(L, 'width', Math.max(70, Math.ceil(L.width * ms)), 220); add(L, 'depth', Math.max(70, Math.ceil(L.depth * ms)), 220); add(L, 'height', 60, 300); add(L, 'corner', 3, 40);
     add(L, 'marginTop', 0, 40); add(L, 'marginBottom', 0, 40); add(L, 'scale', 0.5, 2.5); add(L.text, 'size', 8, 100);
   } else {
     add(state.letter, 'height', 40, 900); add(state.letter, 'backing', 1.5, 15);
@@ -286,6 +289,34 @@ function overallSize() {
     h('div', { class: 'btnrow' }, btn('Fit my printer', fitPrinter)));
 }
 // shrink the design so every piece fits the chosen printer (it never makes it bigger)
+// ---- warnings with a Fix button ----
+// The builders say how to fix each problem they can (see warnFix in build.js). A fix is applied, and if
+// the same warning comes back (a first step was not enough), applied again, up to 4 times.
+function renderWarnings() {
+  const box = $('#warnings'); box.innerHTML = '';
+  const fixes = result.fixes || [];
+  for (const w of [...new Set(result.warnings)].slice(0, 4)) {
+    const f = fixes.find(x => x.text === w);
+    box.append(h('div', { class: f?.info ? 'note' : '' }, h('span', {}, (f?.info ? 'ℹ ' : '⚠ ') + w),
+      f && !f.info ? h('button', { class: 'fixbtn', onclick: () => applyFix(f) }, 'Fix: ' + (f.label || 'fix it')) : null));
+  }
+}
+const fixKey = text => text.replace(/[\d.,×]+/g, '#');
+let fixing = null;
+function doFix(f) {
+  if (f.scale) { scaleTargets(sizeTargets(), f.scale); sizeSet = null; }
+  if (f.set) for (const [p, v] of Object.entries(f.set)) setPath(state, p, v);
+  requestBuild(); pushHistory(); renderPanel();
+}
+function applyFix(f) { fixing = { key: fixKey(f.text), tries: 1, label: f.label }; doFix(f); }
+function checkFixing() {
+  if (!fixing || result.id !== buildId) return;
+  const f = (result.fixes || []).find(x => !x.info && fixKey(x.text) === fixing.key);
+  if (!f) { toast('Fixed ✓'); fixing = null; return; }
+  if (fixing.tries >= 4) { fixing = null; toast('That could not be fixed completely. Try Undo, or change the setting by hand.'); return; }
+  fixing.tries++; doFix(f);
+}
+
 // how much the current design must shrink to fit the printer (1 or more = it fits)
 function fitFactor() {
   const P = PRINTERS[state.fit.printer] || PRINTERS.custom, bw = state.fit.bedW - 12, bd = state.fit.bedD - 12;

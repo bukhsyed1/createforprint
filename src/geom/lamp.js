@@ -3,6 +3,7 @@
 // Coordinates: millimetres, X right, Y back, Z up. The assembled lamp stands on Z = 0.
 import { lampHoles } from './lamppatterns.js';
 import { patternCells } from './patterns.js';
+import { warnFix } from './build.js';
 
 export const LAMP_SHAPES = {
   cylinder: 'Cylinder', oval: 'Oval', box: 'Square box', rect: 'Rectangle',
@@ -89,6 +90,9 @@ export function createLampBuilder(M, textCS) {
   function build(st) {
     const t0 = performance.now();
     const L = st.lamp, warnings = [];
+    const twoDims = L.shape === 'rect' || L.shape === 'oval';
+    const widen = s => ({ width: Math.min(220, Math.ceil(L.width * s + 1)), depth: twoDims ? Math.min(220, Math.ceil(L.depth * s + 1)) : L.depth });
+    const setW = (s, label) => { const w = widen(s); return { label, set: { 'lamp.width': w.width, 'lamp.depth': w.depth } }; };
     const t = L.wall, tol = L.tol, H = L.height;
     const glowOn = L.glow.on, td = L.glow.thick;
     const sleeveColor = L.sleeveColor, baseColor = L.baseColor || sleeveColor, capColor = L.capColor || sleeveColor, glowColor = L.glow.color;
@@ -107,10 +111,11 @@ export function createLampBuilder(M, textCS) {
     // the puck has to fit inside the lamp
     const ib = innerRef.bounds();
     const inW = Math.min(ib.max[0] - ib.min[0], ib.max[1] - ib.min[1]);
-    if (inW < L.kit.puckD + 2 * tol + 1) warnings.push(`The inside of the lamp (${inW.toFixed(0)} mm) is too small for the LED puck (${L.kit.puckD} mm). Make the lamp wider.`);
+    const puckTight = inW < L.kit.puckD + 2 * tol + 1, puckScale = (L.width + (L.kit.puckD + 2 * tol + 3 - inW)) / L.width; // warned after the base, which may need more
 
     // ---------- sleeve pattern (unrolled: u around, v up) ----------
     const v0 = Math.min(L.marginBottom, H / 2 - 5), v1 = Math.max(H - L.marginTop, v0 + 10);
+    warnings.seedFix = { label: 'Try another variation', set: { 'lamp.seed': (L.seed % 997) + 1 } };
     let holes = lampHoles(CS, L.pattern, { P, v0, v1, seed: L.seed, density: L.density, scale: L.scale, line: L.line, motif: L.motif });
     if (L.flip && !isEmpty(holes)) holes = holes.mirror([0, 1]).translate([0, v0 + v1]);
     const wrap = h => CS.union([h, h.translate([P, 0]), h.translate([-P, 0])]);
@@ -125,7 +130,7 @@ export function createLampBuilder(M, textCS) {
         const b = tcs.bounds(), hh = b.max[1] - b.min[1] || 1;
         tcs = tcs.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]).scale(tx.size / hh);
         const wb = tcs.bounds(), ww = wb.max[0] - wb.min[0];
-        if (ww > P * 0.95) { tcs = tcs.scale(P * 0.95 / ww); warnings.push('The text is longer than the way around the lamp, so it was made smaller.'); }
+        if (ww > P * 0.95) { tcs = tcs.scale(P * 0.95 / ww); warnFix(warnings, 'The text is longer than the way around the lamp, so it was made smaller.', { label: 'Use that size', set: { 'lamp.text.size': Math.max(8, Math.floor(tx.size * P * 0.95 / ww * 0.97 * 2) / 2) } }); }
         const uC = (((per.uFront + tx.around / 360 * P) % P) + P) % P;
         const vC = v0 + (v1 - v0) * tx.pos;
         tcs = tcs.translate([uC, vC]);
@@ -239,7 +244,7 @@ export function createLampBuilder(M, textCS) {
     const twistBase = (L.base.style || 'twist') === 'twist';
     const inR = cs => { let lo = 0, hi = 400; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (cs.offset(-m).area() > 1) lo = m; else hi = m; } return lo; };
     const lipH = 5;
-    let base, ring = null, hb, plateZ = 0;
+    let base, ring = null, hb, plateZ = 0, minScale = 0;
     if (twistBase) ({ base, ring, hb, plateZ } = twistLockBase());
     else ({ base, hb } = blockBase());
 
@@ -260,7 +265,7 @@ export function createLampBuilder(M, textCS) {
       // standing steady: the ring is the foot, so a tall or top-heavy lamp gets a wider ring
       const comZ = hb + H * (L.taper > 1 ? 0.55 : 0.45), needR = 0.31 * comZ;
       let rF = rT + 2.9;
-      if (rF < needR) { warnings.push(`The foot ring is ${(2 * (needR - rF)).toFixed(0)} mm wider than usual so this lamp stands steady.`); rF = needR; }
+      if (rF < needR) { warnFix(warnings, `The foot ring is ${(2 * (needR - rF)).toFixed(0)} mm wider than usual so this lamp stands steady.`, { info: true }); rF = needR; }
       const fb = outer.bounds(), maxR = Math.min(fb.max[0], fb.max[1], -fb.min[0], -fb.min[1]) + L.base.flare;
       if (rF > maxR) rF = Math.max(rT + 2.9, maxR);
 
@@ -294,7 +299,9 @@ export function createLampBuilder(M, textCS) {
         cut.push(revolve([[rH - 0.5, gb - 0.35], [rL + 0.35, gb + 1.8 - 0.35], [rL + 0.35, gTop], [rH - 0.5, gTop]], lugDeg + turn + 2 * cDeg).rotate([0, 0, a]));
       }
       pl = pl.subtract(MF.union(cut));
-      if (inR(lipInner) < rC + 0.2) warnings.push('The lamp is narrow for the twist-lock base, so the collar touches the inner rim. Make the lamp wider or pick the solid base.');
+      const rOut = inR(outer), rLip = inR(lipInner);
+      minScale = (rC + 0.3 + (rOut - rLip)) / rOut;
+      if (rLip < rC + 0.2) warnFix(warnings, 'The lamp is narrow for the twist-lock base, so the collar touches the inner rim. Make the lamp wider or pick the solid base.', setW(minScale, 'Make it wider'));
       return { base: pl.translate([0, 0, hF]), ring: rg, hb, plateZ: hF };
     }
 
@@ -308,7 +315,7 @@ export function createLampBuilder(M, textCS) {
     const r0 = inR(outer.offset(flare, 'Round', 2, 64));
     if (r0 < needR) {
       flare += needR - r0;
-      warnings.push(`The base is ${(flare - L.base.flare).toFixed(0)} mm wider than set so this lamp stands steady.`);
+      warnFix(warnings, `The base is ${(flare - L.base.flare).toFixed(0)} mm wider than set so this lamp stands steady.`, { info: true });
     }
     const foot = outer.offset(flare, 'Round', 2, 64);
     let base = foot.extrude(hb).add(lipOuter.subtract(lipInner).extrude(lipH).translate([0, 0, hb]));
@@ -320,7 +327,7 @@ export function createLampBuilder(M, textCS) {
       const ch = Math.min(L.base.cableH, pocketZ - 1.2);
       base = base.subtract(CS.square([cw, reach]).translate([-cw / 2, 0]).extrude(ch + 0.01).translate([0, 0, -0.01]));
       base = base.subtract(CS.circle(Math.max(cw / 2 + 1, 5), 48).extrude(pocketZ + 1).translate([0, 0, -0.5]));
-      if (pocketZ - ch < 1.2) warnings.push('The base is thin above the cable channel. Make the base taller.');
+      if (pocketZ - ch < 1.2) warnFix(warnings, 'The base is thin above the cable channel. Make the base taller.', { label: 'Make it taller', set: { 'lamp.base.height': Math.ceil((hb + 1.4 - (pocketZ - ch)) * 2) / 2 } });
     } else if (L.base.cable === 'side') {
       base = base.subtract(CS.square([cw, reach]).translate([-cw / 2, 0]).extrude(hb + lipH).translate([0, 0, pocketZ]));
     }
@@ -354,6 +361,8 @@ export function createLampBuilder(M, textCS) {
       cap = cap.add(plug);
     }
 
+    if (puckTight) warnFix(warnings, `The inside of the lamp (${inW.toFixed(0)} mm) is too small for the LED puck (${L.kit.puckD} mm). Make the lamp wider.`, setW(Math.max(puckScale, minScale), 'Make it wider'));
+
     // ---------- pieces in assembled position ----------
     // Each piece also carries its own Bambu Studio print settings (as in MakerWorld's lamp files).
     const noSup = { enable_support: '0' };
@@ -370,7 +379,7 @@ export function createLampBuilder(M, textCS) {
     if (cap) pieces.push({ id: 'cap', label: L.cap.type === 'open' ? 'Top ring' : 'Top cap', solid: cap, color: capColor, flip: true, explode: [0, 0, 1.75 * H], settings: noSup });
 
     const printH = PRINTER_H[st.fit.printer] || 250;
-    if (hb - plateZ + lipH > printH || H > printH) warnings.push(`The sleeve is taller than your printer can print (${printH} mm).`);
+    if (hb - plateZ + lipH > printH || H > printH) warnFix(warnings, `The sleeve is taller than your printer can print (${printH} mm).`, { label: 'Make it fit', scale: (printH - 5) / H });
 
     // ---------- plates: one filament per plate ----------
     const bedW = st.fit.bedW, bedD = st.fit.bedD, EM = 6, gap = 8;
@@ -378,7 +387,7 @@ export function createLampBuilder(M, textCS) {
       const bb = pc.solid.boundingBox();
       return { pc, bb, w: bb.max[0] - bb.min[0], h: bb.max[1] - bb.min[1] };
     });
-    for (const it of items) if (it.w > bedW - 2 * EM || it.h > bedD - 2 * EM) warnings.push(`The ${it.pc.label.toLowerCase()} (${it.w.toFixed(0)} mm) is wider than the print bed.`);
+    for (const it of items) if (it.w > bedW - 2 * EM || it.h > bedD - 2 * EM) warnFix(warnings, `The ${it.pc.label.toLowerCase()} (${it.w.toFixed(0)} mm) is wider than the print bed.`, { label: 'Make it fit', scale: Math.min((bedW - 2 * EM) / it.w, (bedD - 2 * EM) / it.h) * 0.98 });
     const groups = new Map();
     for (const it of items) { const c = it.pc.color.toLowerCase(); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(it); }
     let plateNo = 0;
@@ -403,7 +412,7 @@ export function createLampBuilder(M, textCS) {
     }
 
     // ---------- serialize ----------
-    const result = { pieces: [], plates: plateNo, towers: Array(plateNo).fill(null), warnings, placements: [], product: 'lamp' };
+    const result = { pieces: [], plates: plateNo, towers: Array(plateNo).fill(null), warnings, fixes: warnings.fixes || [], placements: [], product: 'lamp' };
     const transfer = [];
     for (const it of items) {
       const pc = it.pc, bb = it.bb;
@@ -423,7 +432,7 @@ export function createLampBuilder(M, textCS) {
     }
     const all = MF.union(pieces.map(p => p.solid)).boundingBox();
     result.size = [all.max[0] - all.min[0], all.max[1] - all.min[1], all.max[2] - all.min[2]];
-    result.lamp = { baseTop: hb, height: H, glow: glowOn ? glowColor : null, width: all.max[0] - all.min[0], depth: all.max[1] - all.min[1] };
+    result.lamp = { minScale, baseTop: hb, height: H, glow: glowOn ? glowColor : null, width: all.max[0] - all.min[0], depth: all.max[1] - all.min[1] };
     result.depth = 10;
     result.ms = Math.round(performance.now() - t0);
     return { result, transfer };
@@ -596,7 +605,7 @@ export function createLampBuilder(M, textCS) {
     }
     const { big: left, crumbs } = find(holes);
     if (left.length || crumbs.length) holes = holes.add(wrap(CS.union([...left, ...crumbs])).intersect(band));
-    if (left.length) warnings.push(`${left.length} loose piece${left.length > 1 ? 's' : ''} of the pattern could not be bridged, so ${left.length > 1 ? 'they are' : 'it is'} left open.`);
+    if (left.length) warnFix(warnings, `${left.length} loose piece${left.length > 1 ? 's' : ''} of the pattern could not be bridged, so ${left.length > 1 ? 'they are' : 'it is'} left open.`, warnings.seedFix);
     return holes;
   }
 
