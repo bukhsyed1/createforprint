@@ -7,7 +7,7 @@ export const TEMPLATES = [
   T('👶', 'Nursery initial', 'Letter + script name, crown, teddy, stars and clouds', () => {}),
   T('🎄', 'Christmas', 'Red letter, gold name, tree, gifts and snowflakes', s => {
     s.letter.color = '#c12e2e'; s.names[0].color = '#f2c230'; s.names[0].font = 'lobster'; s.deco = themeDeco('christmas');
-    Object.assign(s.deco.colors, { gift: { main: '#ffffff', accent: '#f2c230' }, ornament: { main: '#2e8b57', accent: '#f2c230' }, tree: { main: '#2e8b57', accent: '#f2c230', accent2: '#f2c230' } });
+    Object.assign(s.deco.colors, { gift1: { main: '#ffffff' }, ornament1: { main: '#2e8b57' }, tree1: { main: '#2e8b57' } });
     s.texture.type = 'none';
   }),
   T('💞', 'Two-name heart', 'Heart shape with two names — weddings & couples', s => {
@@ -22,14 +22,14 @@ export const TEMPLATES = [
     Object.assign(s.names[0], { text: 'Jennifer', font: 'dancing-script-700', size: 36, x: 0, y: 40, rot: 0, color: '#2e8b57' });
     Object.assign(s.names[1], { text: 'Marci', font: 'dancing-script-700', size: 36, x: 0, y: 0, rot: 0, color: '#2e8b57' });
     Object.assign(s.names[2], { text: 'Olivia', font: 'dancing-script-700', size: 36, x: 0, y: -40, rot: 0, color: '#2e8b57' });
-    s.deco = themeDeco('garden'); s.deco.features = []; s.deco.counts = { leaf: 6, flower: 4 };
-    s.deco.colors.flower = { main: '#d4a373', accent: '#2e8b57' };
+    s.deco = themeDeco('garden'); s.deco.features = []; s.deco.counts = { leaf: 6, flower1: 4 };
+    s.deco.colors.flower1 = { main: '#d4a373' };
     s.style = 'framed'; s.styleOpts.secondColor = '#f5f0e6'; s.styleOpts.rim = 6;
   }),
   T('💡', 'LED night light', 'Hollow letter with a white diffuser face', s => {
     s.style = 'led'; s.letter.depth = 30; s.letter.color = '#1f4e79'; s.styleOpts.lidColor = '#ffffff';
     s.names[0].color = '#1f4e79'; s.names[0].raise = 1.5; s.deco = themeDeco('space');
-    Object.assign(s.deco.colors, { rocket: { main: '#ffffff', accent: '#1f4e79' }, planet: { main: '#f2c230', accent: '#1f4e79' } });
+    Object.assign(s.deco.colors, { rocket1: { main: '#ffffff' }, planet1: { main: '#f2c230' } });
   }),
   T('🎁', 'Gift box', 'Letter-shaped box with a decorated lid', s => {
     s.style = 'giftbox'; s.letter.depth = 45; s.letter.color = '#e8505b'; s.styleOpts.lidColor = '#ffffff';
@@ -43,7 +43,7 @@ export const TEMPLATES = [
   T('🚀', 'Space explorer', 'Navy letter with rocket, planet and stars', s => {
     s.letter.char = 'L'; s.letter.color = '#1f4e79'; s.names[0].text = 'Leo'; s.names[0].font = 'luckiest-guy'; s.names[0].rot = 0;
     s.names[0].color = '#f2c230'; s.names[0].outline.on = true; s.names[0].outline.color = '#ffffff'; s.deco = themeDeco('space');
-    Object.assign(s.deco.colors, { rocket: { main: '#ffffff', accent: '#f2c230' }, planet: { main: '#f2c230', accent: '#ffffff' } });
+    Object.assign(s.deco.colors, { rocket1: { main: '#ffffff' }, planet1: { main: '#f2c230' } });
     s.style = 'bubble';
   }),
   T('🐾', 'Pet sign', 'Paw prints, bone and a pet name', s => {
@@ -59,7 +59,7 @@ export const TEMPLATES = [
   T('🖼️', 'Shadow box', 'Open letter box with the name inside', s => {
     s.style = 'shadowbox'; s.letter.depth = 22; s.letter.font = 'titan-one'; s.letter.color = '#ffffff';
     s.styleOpts.secondColor = '#6fa8dc'; s.names[0].color = '#e8505b'; s.names[0].raise = -4; s.deco = themeDeco('rainbow');
-    s.deco.counts = { cloud: 3, sparkle: 4 }; s.deco.colors.rainbow = { main: '#e8505b', accent: '#f2c230', accent2: '#ffffff' };
+    s.deco.counts = { cloud: 3, sparkle: 4 }; s.deco.colors.rainbow1 = { main: '#e8505b' };
   }),
   T('🏠', 'Big wall initial', '45 cm letter split into puzzle pieces + keyholes', s => {
     s.letter.height = 450; s.letter.depth = 20; s.names[0].size = 140; s.joints.type = 'puzzle'; s.mount.type = 'keyhole';
