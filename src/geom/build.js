@@ -663,6 +663,13 @@ export function createBuilder(M, getFont) {
     // Each plate keeps room for the purge (wipe) tower whenever it prints more than one color.
     const EM = 6, TW = 42, TD = 58;
     const multiColor = list => new Set(list.flatMap(i => i.pc.parts.map(p => p.color.toLowerCase()))).size > 1;
+    const findTower = (list, pos) => {
+      const rects = list.map((it, k) => [pos[k][0] - 6, pos[k][1] - 6, pos[k][0] + it.w + 6, pos[k][1] + it.h + 6]);
+      for (let ty = bedD - EM - TD; ty >= EM; ty -= 4) for (let tx = bedW - EM - TW; tx >= EM; tx -= 4) {
+        if (!rects.some(r => tx < r[2] && tx + TW > r[0] && ty < r[3] && ty + TD > r[1])) return [tx, ty];
+      }
+      return null;
+    };
     const layout = list => {
       const pos = []; let x = EM, y = EM, rowH = 0;
       for (const it of list) {
@@ -672,13 +679,24 @@ export function createBuilder(M, getFont) {
       }
       let tower = null;
       if (multiColor(list)) {
-        const rects = list.map((it, k) => [pos[k][0] - 6, pos[k][1] - 6, pos[k][0] + it.w + 6, pos[k][1] + it.h + 6]);
-        search: for (let ty = bedD - EM - TD; ty >= EM; ty -= 4) for (let tx = bedW - EM - TW; tx >= EM; tx -= 4) {
-          if (!rects.some(r => tx < r[2] && tx + TW > r[0] && ty < r[3] && ty + TD > r[1])) { tower = [tx, ty]; break search; }
-        }
+        tower = findTower(list, pos);
         if (!tower && list.length > 1) return null;
       }
       return { pos, tower };
+    };
+    // Move a plate's pieces, as one group, to the middle of the bed. With a purge tower the group
+    // goes only as far toward the middle as still leaves the tower room.
+    const centre = (list, lay) => {
+      const x0 = Math.min(...list.map((it, k) => lay.pos[k][0])), x1 = Math.max(...list.map((it, k) => lay.pos[k][0] + it.w));
+      const y0 = Math.min(...list.map((it, k) => lay.pos[k][1])), y1 = Math.max(...list.map((it, k) => lay.pos[k][1] + it.h));
+      const dx = Math.max(0, (bedW - (x1 - x0)) / 2 - x0), dy = Math.max(0, (bedD - (y1 - y0)) / 2 - y0);
+      const need = multiColor(list);
+      for (const f of [1, 0.75, 0.5, 0.25]) {
+        const pos = lay.pos.map(([x, y]) => [x + dx * f, y + dy * f]);
+        const tower = need ? findTower(list, pos) : null;
+        if (!need || tower) return { pos, tower };
+      }
+      return lay;
     };
     const plateLists = [];
     // fit-together pieces: one colour per plate, so no AMS is needed
@@ -691,7 +709,7 @@ export function createBuilder(M, getFont) {
     }
     const towers = [];
     plateLists.forEach((L, pi) => {
-      const lay = layout(L);
+      const lay = centre(L, layout(L));
       L.forEach((it, k) => { it.plate = pi; it.px = lay.pos[k][0]; it.py = lay.pos[k][1]; });
       towers.push(lay.tower);
       if (!lay.tower && multiColor(L)) warnings.push(`Plate ${pi + 1} is full, so there is no room for the color purge tower. Make the sign a little smaller or allow joints.`);

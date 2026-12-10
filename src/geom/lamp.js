@@ -327,6 +327,14 @@ export function createLampBuilder(M, textCS) {
       }
       plateNo++;
     }
+    // move each plate's pieces, as one group, to the middle of the bed
+    for (let p = 0; p < plateNo; p++) {
+      const on = items.filter(it => it.plate === p); if (!on.length) continue;
+      const x0 = Math.min(...on.map(it => it.px)), x1 = Math.max(...on.map(it => it.px + it.w));
+      const y0 = Math.min(...on.map(it => it.py)), y1 = Math.max(...on.map(it => it.py + it.h));
+      const dx = Math.max(0, (bedW - (x1 - x0)) / 2 - x0), dy = Math.max(0, (bedD - (y1 - y0)) / 2 - y0);
+      for (const it of on) { it.px += dx; it.py += dy; }
+    }
 
     // ---------- serialize ----------
     const result = { pieces: [], plates: plateNo, towers: Array(plateNo).fill(null), warnings, placements: [], product: 'lamp' };
