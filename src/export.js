@@ -134,7 +134,7 @@ ${Object.entries(pc.settings || {}).map(([k, v]) => `  <metadata key="${esc(k)}"
  <metadata name="Application">BambuStudio-02.00.00.00</metadata>
  <metadata name="BambuStudio:3mfVersion">1</metadata>
  <metadata name="Title">${esc(title)}</metadata>
- <metadata name="Designer">Sign Studio</metadata>
+ <metadata name="Designer">CreateForPrint</metadata>
  <resources>
   ${mainObjs.join('\n  ')}
  </resources>
@@ -183,7 +183,7 @@ export function generic3MF(result, bed) {
   }
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
- <metadata name="Application">Sign Studio</metadata>
+ <metadata name="Application">CreateForPrint (createforprint.com)</metadata>
  <resources><basematerials id="1">${mats}</basematerials>${objs.join('')}</resources>
  <build>${items.join('')}</build>
 </model>`;

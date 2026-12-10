@@ -1,12 +1,16 @@
-# Sign Studio
+<p align="center"><img src="public/logo-light.png" alt="CreateForPrint" width="420"></p>
+
+# CreateForPrint
+
+**Live at https://createforprint.com**
 
 A point-and-click designer, with a dark frosted-glass look, for multi-color 3D-printed letter & name signs, made for Bambu Lab printers (default: A2L, 330 × 320 mm, AMS Lite).
 
-Source: https://github.com/bukhsyed1/sign-studio · Licence: AGPL-3.0 (see LICENSE)
+Source: https://github.com/bukhsyed1/createforprint · Licence: AGPL-3.0 (see LICENSE)
 
 ## Start it
 
-Needs [Node.js](https://nodejs.org) (LTS). Double-click **`Start Sign Studio.bat`**. Your browser opens at http://localhost:5178. Keep the black window open while you use it.
+Needs [Node.js](https://nodejs.org) (LTS). Double-click **`Start CreateForPrint.bat`**. Your browser opens at http://localhost:5178. Keep the black window open while you use it.
 
 ## What you can do (all with the mouse)
 
@@ -69,30 +73,31 @@ All 18 lamp templates and 17 sign templates slice in Bambu Studio without errors
 * **3MF (other slicers)**: one colored object per part.
 * **STL zip**: one STL per colored part.
 
-Undo/redo, templates, Save/Open of designs (`.signstudio.json`) and PNG pictures are in the top bar. Your last design is restored automatically.
+Undo/redo, templates, Save/Open of designs (`.createforprint.json`; older `.signstudio.json` files still open) and PNG pictures are in the top bar. Your last design is restored automatically.
 
 ## Put it on the web
 
-Sign Studio is a static website: everything (3D engine, fonts, export) runs in the visitor's browser, so there is no server, database or account to run. Hosting is free on any static host.
+CreateForPrint is a static website: everything (3D engine, fonts, export) runs in the visitor's browser, so there is no server, database or account to run. Hosting is free on any static host.
 
 1. Double-click **`Build for hosting.bat`** (or run `npm run build`). It creates the **`dist`** folder (about 2.5 MB).
 2. Upload the *contents* of `dist` to a static host, for example:
    * **Netlify Drop** (easiest): open https://app.netlify.com/drop and drag the `dist` folder onto the page.
    * **Cloudflare Pages**: Create project → Direct upload → choose the `dist` folder.
-   * **GitHub Pages**: push `dist` to a repository's `gh-pages` branch (it works from a sub-folder such as `/sign-studio/`).
+   * **GitHub Pages**: push `dist` to a repository's `gh-pages` branch (it works from a sub-folder such as `/createforprint/`).
    * Your own web space: copy the files into any folder.
 3. Later changes: build again and upload again.
 
-**Hostinger (automatic):** every push to `main` makes GitHub build the site and put the finished files on the `hostinger` branch (`.github/workflows/build-website.yml`). In hPanel → Websites → Manage → **Advanced → Git**, add repository `https://github.com/bukhsyed1/sign-studio.git`, branch `hostinger`, an empty folder (e.g. `sign-studio`), then turn on **Auto deployment** and paste its webhook URL into GitHub (repo Settings → Webhooks). The included `.htaccess` sets the right file types and caching.
+**Hostinger (automatic):** every push to `main` makes GitHub build the site and put the finished files on the `hostinger` branch (`.github/workflows/build-website.yml`). In hPanel → Websites → Manage → **Advanced → Git**, add repository `https://github.com/bukhsyed1/createforprint.git`, branch `hostinger`, an empty folder (e.g. `createforprint`), then turn on **Auto deployment** and paste its webhook URL into GitHub (repo Settings → Webhooks). The included `.htaccess` sets the right file types and caching, forces https and sends `www.createforprint.com` to `createforprint.com`.
 
-The site needs https (all hosts above provide it). Designs are saved in each visitor's own browser. The only outside request is the Geist font from Google Fonts; without it the page uses the system font.
+The site needs https (all hosts above provide it). Designs are saved in each visitor's own browser. The only outside request is the Inter font from Google Fonts; without it the page uses the system font.
 
 To check the built site locally: `npm run preview` and open http://localhost:4178.
 
-**Licences:** the bundled fonts are under the SIL Open Font License; three.js, opentype.js and fflate are MIT; manifold-3d is Apache-2.0. The printer/filament profiles in `src/profiles` are generated from Bambu Studio's presets, which are AGPL-3.0, so if you publish the site, also publish this source code (for example in the same GitHub repository). Sign Studio is not affiliated with or endorsed by Bambu Lab.
+**Licences:** the bundled fonts are under the SIL Open Font License; three.js, opentype.js and fflate are MIT; manifold-3d is Apache-2.0. The printer/filament profiles in `src/profiles` are generated from Bambu Studio's presets, which are AGPL-3.0, so if you publish the site, also publish this source code (for example in the same GitHub repository). CreateForPrint is not affiliated with or endorsed by Bambu Lab.
 
 ## Developer notes
 
 * `src/geom/lamp.js` + `src/geom/lamppatterns.js`: the lamp engine and its patterns. `src/lamppresets.js`: lamp templates.
 * `src/geom/build.js`: geometry engine (Manifold CSG in a Web Worker). `src/main.js`: the GUI. `src/export.js`: 3MF/STL.
+* Brand: `public/favicon.svg` is the logo mark. `design/brand.html` lays out the wide logo, the social share image and the app icons; `powershell -File design\render-brand.ps1` renders them into `public/`.
 * `node tools/make-profiles.mjs` regenerates `src/profiles/*.json` from the installed Bambu Studio's system presets (run it after a Bambu Studio update).

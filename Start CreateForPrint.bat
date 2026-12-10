@@ -1,5 +1,5 @@
 @echo off
-rem Double-click to start Sign Studio. It opens in your web browser.
+rem Double-click to start CreateForPrint. It opens in your web browser.
 rem Close this window to stop it.
 cd /d "%~dp0"
 if not exist node_modules (

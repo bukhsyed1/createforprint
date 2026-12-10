@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- Brand assets for CreateForPrint. Open with ?asset=og | logo | logo-light | icon to render one of them.
+     design/render-brand.ps1 screenshots each one into public/ with a headless browser. -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=block">
+<style>
+  html, body { margin: 0; background: transparent; font-family: Inter, system-ui, sans-serif; }
+  .asset { display: none; }
+  .word { font-weight: 800; letter-spacing: -.035em; color: #fff; white-space: nowrap; }
+  .word .for { font-weight: 500; opacity: .62; letter-spacing: -.02em; }
+  .word .print { background: linear-gradient(90deg, #a78bfa, #67e8f9 55%, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  /* Wide logo: mark + wordmark */
+  #logo, #logo-light { align-items: center; gap: 26px; padding: 18px 24px; }
+  #logo img, #logo-light img { width: 120px; height: 120px; }
+  #logo .word, #logo-light .word { font-size: 84px; }
+  #logo-light .word { color: #12131c; }
+  #logo-light .word .print { background: linear-gradient(90deg, #7c3aed, #0891b2 55%, #db2777); -webkit-background-clip: text; background-clip: text; }
+  /* App icon: mark full-bleed (iOS / Android round it themselves) */
+  #icon img { display: block; width: 100vw; height: 100vh; }
+  /* Social share image 1200 x 630 */
+  #og { width: 1200px; height: 630px; position: relative; overflow: hidden; background: #07080f; color: #fff; }
+  #og .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .75; }
+  #og .b1 { width: 620px; height: 620px; left: -160px; top: -220px; background: #7c3aed; }
+  #og .b2 { width: 560px; height: 560px; left: 420px; top: 250px; background: #0891b2; opacity: .6; }
+  #og .b3 { width: 520px; height: 520px; right: -170px; top: -120px; background: #db2777; opacity: .55; }
+  #og .glass { position: absolute; inset: 56px; border-radius: 36px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); padding: 64px 72px; box-sizing: border-box; }
+  #og .row { display: flex; align-items: center; gap: 24px; }
+  #og .row img { width: 104px; height: 104px; }
+  #og .word { font-size: 76px; }
+  #og h1 { font-size: 50px; line-height: 1.12; font-weight: 700; letter-spacing: -.025em; margin: 56px 0 18px; max-width: 900px; }
+  #og p { font-size: 27px; margin: 0; color: rgba(255,255,255,.72); }
+  #og .chips { position: absolute; left: 72px; bottom: 60px; display: flex; gap: 12px; }
+  #og .chips span { font-size: 21px; font-weight: 500; padding: 9px 18px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); }
+  #og .url { position: absolute; right: 72px; bottom: 68px; font-size: 24px; font-weight: 600; color: rgba(255,255,255,.85); }
+</style></head>
+<body>
+  <div id="logo" class="asset"><img src="../public/favicon.svg" alt=""><span class="word">Create<span class="for">for</span><span class="print">Print</span></span></div>
+  <div id="logo-light" class="asset"><img src="../public/favicon.svg" alt=""><span class="word">Create<span class="for">for</span><span class="print">Print</span></span></div>
+  <div id="icon" class="asset"><img src="../public/favicon.svg" alt=""></div>
+  <div id="og" class="asset">
+    <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
+    <div class="glass">
+      <div class="row"><img src="../public/favicon.svg" alt=""><span class="word">Create<span class="for">for</span><span class="print">Print</span></span></div>
+      <h1>Design 3D-printable name signs and LED lamps in your browser</h1>
+      <p>Free, no account. Download print-ready 3MF and STL files.</p>
+      <div class="chips"><span>Name signs</span><span>LED lamps</span><span>Bambu Studio ready</span></div>
+      <div class="url">createforprint.com</div>
+    </div>
+  </div>
+  <script>
+    const a = new URLSearchParams(location.search).get('asset') || 'og';
+    document.getElementById(a).style.display = a === 'icon' || a === 'og' ? 'block' : 'inline-flex';
+  </script>
+</body></html>

@@ -1,5 +1,5 @@
 @echo off
-rem Builds the website version of Sign Studio into the "dist" folder.
+rem Builds the website version of CreateForPrint into the "dist" folder.
 rem Upload the contents of "dist" to any static web host (see README).
 cd /d "%~dp0"
 if not exist node_modules call npm install

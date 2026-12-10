@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  // relative paths, so the built site works from any folder (e.g. GitHub Pages /sign-studio/)
+  // relative paths, so the built site works from any folder (e.g. GitHub Pages /createforprint/)
   base: './',
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['manifold-3d'] },

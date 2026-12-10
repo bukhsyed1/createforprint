@@ -1038,12 +1038,12 @@ async function doExport(kind) {
 $('#btn-export').addEventListener('click', e => { e.stopPropagation(); $('#export-menu').classList.toggle('hidden'); });
 document.addEventListener('click', () => $('#export-menu').classList.add('hidden'));
 $('#export-menu').addEventListener('click', e => { const b = e.target.closest('button[data-export]'); if (b) doExport(b.dataset.export); });
-$('#btn-save').addEventListener('click', () => download(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }), (state.product === 'lamp' ? 'lamp_' + state.lamp.pattern : state.names[0]?.text || 'design') + '.signstudio.json'));
+$('#btn-save').addEventListener('click', () => download(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }), (state.product === 'lamp' ? 'lamp_' + state.lamp.pattern : state.names[0]?.text || 'design') + '.createforprint.json'));
 $('#btn-open').addEventListener('click', () => $('#file-open').click());
 $('#file-open').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  let d; try { d = JSON.parse(await f.text()); } catch { alert('That file is not a Sign Studio design.'); return; }
+  let d; try { d = JSON.parse(await f.text()); } catch { alert('That file is not a CreateForPrint design.'); return; }
   const product = d.product === 'lamp' ? 'lamp' : 'sign';
   if (await loadPart(d, product, `Opening "${f.name}"`)) toast(`Opened ${f.name}`);
 });
@@ -1067,14 +1067,14 @@ $('#btn-new').addEventListener('click', async () => {
   toast(`Started a new ${what}`);
 });
 // Welcome / About: what this is, that it is free, what it makes and how to use it.
-const CONTACT = 'https://github.com/bukhsyed1/sign-studio/issues';
+const CONTACT = 'https://github.com/bukhsyed1/createforprint/issues';
 function openAbout() {
   try { localStorage.setItem('signstudio.welcomed', '1'); } catch { /* ignore */ }
   const step = (n, t, d) => h('li', {}, h('span', { class: 'n' }, n), h('div', {}, h('b', {}, t), h('small', {}, d)));
   openModal(h('div', { class: 'about' },
-    h('div', { class: 'kicker' }, 'VectorVault · Sign Studio'),
+    h('div', { class: 'kicker' }, 'CreateForPrint · createforprint.com'),
     h('h3', {}, 'Design 3D-printed name signs and LED lamps'),
-    h('p', { class: 'lead' }, 'Sign Studio is a free design tool that runs in your browser. Make a personalised name sign or a light-up LED table lamp, then download print-ready STL or 3MF files for Bambu Studio and other slicers.'),
+    h('p', { class: 'lead' }, 'CreateForPrint is a free design tool that runs in your browser. Make a personalised name sign or a light-up LED table lamp, then download print-ready STL or 3MF files for Bambu Studio and other slicers.'),
     h('div', { class: 'facts' },
       h('span', {}, '✓ Free, no account, no sign-up'), h('span', {}, '✓ Your designs stay on your computer'),
       h('span', {}, '✓ No AMS needed: one colour per plate'), h('span', {}, `✓ ${TEMPLATES.length} sign and ${LAMP_TEMPLATES.length} lamp templates`)),
@@ -1087,7 +1087,7 @@ function openAbout() {
       step('2', 'Make it yours', 'Use the tabs on the right to change the style, fonts, decorations and colours. The 3D preview updates as you go.'),
       step('3', 'Print it', 'Choose Export for printing, open the file in Bambu Studio, and print each plate in its own colour.')),
     h('h4', {}, 'About and contact'),
-    h('p', {}, 'Sign Studio is made for people who print at home. It is free to use, and there is nothing to buy. Questions, problems or ideas? ',
+    h('p', {}, 'CreateForPrint is made for people who print at home. It is free to use, and there is nothing to buy. Questions, problems or ideas? ',
       h('a', { href: CONTACT, target: '_blank', rel: 'noopener' }, 'Contact us on GitHub'), '.'),
     h('div', { class: 'btnrow' }, btn('Start designing', closeModal, 'primary'), btn('Browse templates', () => { closeModal(); openTemplates(); }))));
 }
@@ -1136,7 +1136,7 @@ $('#views').addEventListener('click', e => { const b = e.target.closest('button'
 $('#explode').addEventListener('input', e => viewer.setExplode(+e.target.value));
 
 // ------------------------------------------------------------------ go
-window.signStudio = { viewer, get state() { return state; }, get result() { return result; } }; // for debugging in the console
+window.createForPrint = window.signStudio = { viewer, get state() { return state; }, get result() { return result; } }; // for debugging in the console
 registerPreviewFonts();
 syncProduct();
 renderPanel();

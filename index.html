@@ -3,11 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign Studio — free 3D name sign and LED lamp designer</title>
-  <meta name="claude:search" content="Sign Studio designs 3D-printable name signs and LED table lamps. Pick a style, type names, add decorations and export print-ready 3MF files for Bambu Studio. A dark frosted-glass look: the 3D model floats over violet, cyan and pink light on the left, with glass settings panels on the right." />
+  <title>CreateForPrint — free 3D name sign and LED lamp designer</title>
+  <meta name="claude:search" content="CreateForPrint designs 3D-printable name signs and LED table lamps. Pick a style, type names, add decorations and export print-ready 3MF files for Bambu Studio. A dark frosted-glass look: the 3D model floats over violet, cyan and pink light on the left, with glass settings panels on the right." />
   <meta name="description" content="Free, no account: design 3D-printable name signs and LED lamps in your browser and download print-ready STL and 3MF files for Bambu Studio." />
   <meta name="theme-color" content="#07080f" />
+  <link rel="canonical" href="https://createforprint.com/" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./site.webmanifest" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="CreateForPrint" />
+  <meta property="og:title" content="CreateForPrint — design 3D-printable name signs and LED lamps" />
+  <meta property="og:description" content="Free, no account: design name signs and LED lamps in your browser and download print-ready 3MF and STL files." />
+  <meta property="og:url" content="https://createforprint.com/" />
+  <meta property="og:image" content="https://createforprint.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CreateForPrint — design 3D-printable name signs and LED lamps" />
+  <meta name="twitter:description" content="Free, no account: design name signs and LED lamps in your browser and download print-ready 3MF and STL files." />
+  <meta name="twitter:image" content="https://createforprint.com/og-image.png" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"CreateForPrint","url":"https://createforprint.com/","applicationCategory":"DesignApplication","operatingSystem":"Any (web browser)","description":"Design 3D-printable name signs and LED table lamps in your browser and download print-ready 3MF and STL files.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
@@ -16,7 +33,7 @@
 <body>
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="topbar">
-    <div class="brand"><span class="logo" aria-hidden="true"><i></i></span><b>Sign Studio</b></div>
+    <div class="brand" aria-label="CreateForPrint"><img class="logo" src="./favicon.svg" alt="" width="26" height="26" /><b>Create<span class="for">for</span><span class="print">Print</span></b></div>
     <div class="seg product" id="product">
       <button data-product="sign" class="on">Name sign</button>
       <button data-product="lamp">LED lamp</button>
@@ -25,7 +42,7 @@
       <button id="btn-undo" class="icon-btn" title="Undo (Ctrl+Z)">↶</button>
       <button id="btn-redo" class="icon-btn" title="Redo (Ctrl+Y)">↷</button>
       <span class="sep"></span>
-      <button id="btn-about" class="btn ghost" title="What Sign Studio is and how to use it">About</button>
+      <button id="btn-about" class="btn ghost" title="What CreateForPrint is and how to use it">About</button>
       <button id="btn-templates" class="btn ghost">Templates</button>
       <button id="btn-new" class="btn ghost">New</button>
       <button id="btn-open" class="btn ghost">Open…</button>
@@ -73,7 +90,7 @@
     </aside>
   </main>
   <div id="modal" class="modal hidden"><div class="modal-box"><div id="modal-body"></div></div></div>
-  <input id="file-open" type="file" accept=".json,.signstudio" hidden />
+  <input id="file-open" type="file" accept=".json" hidden />
   <input id="file-font" type="file" accept=".ttf,.otf,.woff" hidden />
   <script type="module" src="/src/main.js"></script>
 </body>
