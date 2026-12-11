@@ -43,11 +43,11 @@ Five more products, each with its own tabs and templates. All print in one colou
 
 | Product | What it is |
 | --- | --- |
-| **Desk organizer** | Big name letters standing in front of a box with compartments, with an optional taller back row. Bambu Studio adds a few small snap-off supports under overhanging letter tips. |
-| **Letter shelf** | Hollow wall letters with shelves for toy cars, figures, treasures or books. One letter per plate, capped to fit the printer, with keyholes for hanging. |
-| **Pen or plant pot** | Round, hex or square cup with a raised or engraved name. Pen pots get dividers; plant pots get a drain hole and an optional saucer. |
-| **Bookends** | A pair shaped as letters, or arch, tag or house panels with a name on the outside. |
-| **Keychains** | Type a list of names to print a whole set on one plate, with outline, tag or text-only backing. |
+| **Desk organizer** | Big name letters standing in front of a box with compartments, with an optional taller back row. Top edge: straight, scalloped, wavy, arched or stepped; walls smooth, ribbed or grooved; an optional sticker-style outline behind the letters. Bambu Studio adds a few small snap-off supports under overhanging letter tips. |
+| **Letter shelf** | Hollow wall letters with shelves for toy cars, figures, treasures or books. One letter per plate, capped to fit the printer, with keyholes for hanging. Shelves, cubbies or staggered shelves, a rounded front edge, and a raised pattern on the back (dots, stripes, checks, stars, hearts, flowers, paws). |
+| **Pen or plant pot** | Round, hex or square cup with a raised or engraved name. Pen pots get dividers; plant pots get a drain hole and an optional saucer. Octagon shape too, and surfaces: ribbed, fluted, scalloped, spiral, wavy, diamonds, quilted or rings, plus a rim and foot. |
+| **Bookends** | A pair shaped as letters, or arch, rainbow, cloud, mountain, wave, steps, scalloped, tag or house panels with a raised or engraved name. |
+| **Keychains** | Type a list of names to print a whole set on one plate, with outline, bubble, cloud, layered, big-initial, tag, framed tag, round badge, heart or text-only backing. |
 
 All item templates and test variants slice in Bambu Studio without errors.
 ## LED lamps (🏮 LED lamp, top bar)

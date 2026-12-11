@@ -42,6 +42,23 @@ export function itemPanels(ui) {
     ];
   }
   const shapeIcon = (paths, c) => svg('0 0 48 48', paths.replace(/FILL/g, c));
+  // little pictures of each pot texture: a cup with its pattern drawn in darker lines
+  function texIcon(id, c) {
+    const L = (d, w = 2) => `<path d="${d}" stroke="#0006" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+    const cols = n => [...Array(n).keys()].map(i => 13 + i * 22 / (n - 1));
+    const lines = {
+      smooth: '',
+      ribs: cols(5).map(x => L(`M${x} 12 V40`, 3)).join(''),
+      flutes: cols(5).map(x => L(`M${x} 12 V40`, 1.4)).join(''),
+      scallop: '<path d="M10 12 Q13 26 10 40 M17 12 Q20 26 17 40 M24 12 Q27 26 24 40 M31 12 Q34 26 31 40 M38 12 Q41 26 38 40" stroke="#0006" stroke-width="1.6" fill="none"/>',
+      twist: cols(5).map(x => L(`M${x - 4} 40 L${x + 4} 12`)).join(''),
+      waves: cols(4).map(x => L(`M${x} 12 Q${x + 4} 19 ${x} 26 T${x} 40`)).join(''),
+      diamonds: L('M10 19 L17 12 L31 26 L38 19 M10 33 L31 12 M17 40 L38 19 M10 19 L31 40 M24 40 L38 26', 1.4),
+      quilted: L('M10 12 L38 40 M10 26 L24 40 M24 12 L38 26 M38 12 L10 40 M24 12 L10 26 M38 26 L24 40', 1.4),
+      rings: [16, 22, 28, 34].map(y => L(`M10 ${y} H38`)).join(''),
+    }[id];
+    return svg('0 0 48 48', `<rect x="9" y="10" width="30" height="32" rx="4" fill="${c}"/>${lines}`);
+  }
   function textArea(path, rows = 5) {
     const t = h('textarea', { class: 'txt', rows, spellcheck: 'false' }); t.value = ui.get(path);
     t.addEventListener('input', () => set(path, t.value, false));
@@ -59,6 +76,14 @@ export function itemPanels(ui) {
         slider('How many', 'organizer.cells', 1, 6, 1, ''),
         slider('Box height', 'organizer.boxH', 20, 220, 1), slider('Box depth (front to back)', 'organizer.boxD', 30, 200, 1),
         slider('Extra width', 'organizer.extraW', 0, 160, 1, 'mm', { hint: 'The box is as wide as the name. Add width for more room.' })),
+      sec('Top edge', cards('organizer.top', { flat: 'Straight', scallop: 'Scalloped', wave: 'Wavy', arch: 'Arched', steps: 'Stepped' }, id => shapeIcon({
+        flat: '<path d="M6 14 H42 V40 H6Z" fill="FILL"/>',
+        scallop: '<path d="M6 40 V18 A6 6 0 0 1 18 18 A6 6 0 0 1 30 18 A6 6 0 0 1 42 18 V40Z" fill="FILL"/>',
+        wave: '<path d="M6 40 V18 Q15 10 24 18 T42 18 V40Z" fill="FILL"/>',
+        arch: '<path d="M6 40 V20 Q24 6 42 20 V40Z" fill="FILL"/>',
+        steps: '<path d="M6 40 V24 H18 V14 H30 V24 H42 V40Z" fill="FILL"/>',
+      }[id], O.color))),
+      sec('Walls', segmented('organizer.surface', { plain: 'Smooth', ribs: 'Ribbed', grooves: 'Grooved' }), hint('Ribs stand out from the walls; grooves are cut in, like fluted pottery.')),
       sec('Back row', toggle('Add a taller row at the back', 'organizer.backRow', { hint: 'A second, taller row behind the first: pens at the back, small things at the front.' }),
         O.backRow ? [slider('Back row height', 'organizer.backH', 30, 260, 1), slider('Back row depth', 'organizer.backD', 20, 150, 1), slider('Back compartments', 'organizer.backCells', 1, 6, 1, '')] : null),
       sec('Build', slider('Walls', 'organizer.wall', 1.6, 4, 0.1), slider('Floor', 'organizer.floor', 1.6, 5, 0.1), slider('Corner rounding', 'organizer.corner', 0, 15, 0.5)),
@@ -75,12 +100,13 @@ export function itemPanels(ui) {
       O.nameStyle === 'front' ? sec('Letters',
         slider('Letter height', 'organizer.letterH', 20, 260, 1, 'mm', { hint: 'Taller than the box looks great: the letters stand up above it. Letters print standing, so Bambu Studio adds tiny snap-off supports under overhangs such as the top of an S.' }),
         slider('Letter thickness', 'organizer.letterDepth', 4, 30, 0.5), slider('Letter spacing', 'organizer.spacing', -2, 6, 0.1, ''), slider('Boldness', 'organizer.bold', 0, 3, 0.1)) : null,
+      O.nameStyle === 'front' ? sec('Outline', slider('Outline round the letters', 'organizer.outline', 0, 8, 0.5, 'mm', { hint: '0 = no outline. A layer behind the letters, like a sticker. Give it its own colour in Colours & decor.' })) : null,
       O.nameStyle === 'raised' ? sec('Letters',
         slider('Letter height', 'organizer.letterH', 8, 150, 1), slider('Raised by', 'organizer.raise', 0.6, 4, 0.1),
         slider('Letter spacing', 'organizer.spacing', -2, 6, 0.1, ''), slider('Boldness', 'organizer.bold', 0, 2, 0.1)) : null,
     ];
   };
-  P.o_colors = () => [...head('Colours & decor', 'One colour by default. Pick a second colour for the name only if you want it.'), ...colours('organizer', 'Box', 'Name')];
+  P.o_colors = () => [...head('Colours & decor', 'One colour by default. Pick a second colour for the name only if you want it.'), ...colours('organizer', 'Box', 'Name', S().organizer.outline > 0 && S().organizer.nameStyle === 'front' ? [row('Outline', colorPicker('organizer.outlineColor', { allowNone: true, noneLabel: 'Same' }))] : [])];
 
   // ---------------- letter shelf
   P.s_letters = () => [
@@ -97,10 +123,17 @@ export function itemPanels(ui) {
     sec('What goes on them', cards('shelf.use', Object.fromEntries(Object.entries(SHELF_USES).map(([k, v]) => [k, v.label])),
       id => emojiIcon({ cars: '🚗', figures: '🦸', treasure: '💎', books: '📕' }[id]), '',
       id => ui.update(s => { s.shelf.use = id; s.shelf.spacing = SHELF_USES[id].spacing; s.shelf.depth = SHELF_USES[id].depth; }))),
+    sec('Layout', cards('shelf.layout', { shelves: 'Shelves', cubbies: 'Cubbies', stagger: 'Staggered' }, id => shapeIcon({
+      shelves: '<path d="M8 6 H40 V42 H8Z M12 18 H36 V21 H12Z M12 30 H36 V33 H12Z" fill="FILL" fill-rule="evenodd"/>',
+      cubbies: '<path d="M8 6 H40 V42 H8Z M12 18 H36 V21 H12Z M12 30 H36 V33 H12Z M22.5 10 H25.5 V38 H22.5Z" fill="FILL" fill-rule="evenodd"/>',
+      stagger: '<path d="M8 6 H40 V42 H8Z M12 18 H30 V21 H12Z M18 30 H36 V33 H18Z" fill="FILL" fill-rule="evenodd"/>',
+    }[id], S().shelf.color)),
+      S().shelf.layout === 'cubbies' ? slider('Cubby width', 'shelf.cubbyW', 40, 160, 1, 'mm', { hint: '1:64 cars are about 70 mm long, so 78 mm fits one with room to spare.' }) : null),
     sec('Sizes',
       slider('Space between shelves', 'shelf.spacing', 20, 160, 1, 'mm', { hint: '1:64 toy cars are about 30 mm tall, so 42 mm leaves room to lift them out.' }),
       slider('Depth', 'shelf.depth', 20, 120, 1), slider('Shelf thickness', 'shelf.shelfT', 2, 6, 0.2),
-      slider('Outside wall', 'shelf.wall', 2, 6, 0.2), slider('Back panel', 'shelf.back', 2, 5, 0.2)),
+      slider('Outside wall', 'shelf.wall', 2, 6, 0.2), slider('Back panel', 'shelf.back', 2, 5, 0.2),
+      slider('Rounded front edge', 'shelf.bevel', 0, 2.5, 0.1, 'mm', { hint: 'Softens the front edges of the walls and shelves.' })),
   ];
   P.s_colors = () => {
     const Sh = S().shelf, n = Math.min(8, [...Sh.text.replace(/\s+/g, '')].length || 1);
@@ -109,6 +142,10 @@ export function itemPanels(ui) {
       sec('Colours', toggle('A different colour for each letter', 'shelf.perLetter'),
         Sh.perLetter ? [...Array(n).keys()].map(i => row(`Letter ${i + 1} (${[...(Sh.caps ? Sh.text.toUpperCase() : Sh.text).replace(/\s+/g, '')][i] || ''})`, colorPicker(`shelf.colors.${i}`)))
           : row('Colour', colorPicker('shelf.color'))),
+      sec('Pattern on the back', cards('shelf.pattern', { none: 'None', dots: 'Dots', stripes: 'Stripes', checks: 'Checks', stars: 'Stars', hearts: 'Hearts', flowers: 'Flowers', paws: 'Paws' },
+        id => (id === 'none' ? emojiIcon('∅') : id === 'dots' ? emojiIcon('⚪') : id === 'stripes' ? emojiIcon('🟰') : id === 'checks' ? emojiIcon('🏁') : motifIcon({ stars: 'star', hearts: 'heart', flowers: 'flower1', paws: 'paw' }[id])), 'four'),
+        Sh.pattern && Sh.pattern !== 'none' ? row('Pattern colour', colorPicker('shelf.patternColor', { allowNone: true, noneLabel: 'Same' })) : hint('A raised pattern inside each letter, between the shelves.'),
+        Sh.pattern && Sh.pattern !== 'none' ? hint('"Same" prints in one colour. Another colour needs an AMS, or a filament swap at the layer where the pattern starts.') : null),
       sec('Hanging', toggle('Keyhole slots on the back', 'shelf.keyholes', { hint: 'For a screw with a head up to 9 mm wide. Bigger letters get two. Screws are not printed.' })),
     ];
   };
@@ -121,11 +158,18 @@ export function itemPanels(ui) {
       ...head('Pen or plant pot', 'A cup with a name on the front. Plant pots get a drain hole and a saucer.'),
       ui.overallSize(),
       sec('Use it as', cards('pot.use', { pen: 'Pen / brush holder', plant: 'Plant pot' }, id => emojiIcon(id === 'pen' ? '✏️' : '🪴'))),
-      sec('Shape', cards('pot.shape', { round: 'Round', hex: 'Hexagon', square: 'Square' }, id => shapeIcon({
+      sec('Shape', cards('pot.shape', { round: 'Round', hex: 'Hexagon', octagon: 'Octagon', square: 'Square' }, id => shapeIcon({
+        octagon: '<path d="M17 6 H31 L42 17 V31 L31 42 H17 L6 31 V17Z" fill="FILL"/>',
         round: '<circle cx="24" cy="24" r="17" fill="FILL"/>',
         hex: '<path d="M14 8 H34 L43 24 L34 40 H14 L5 24Z" fill="FILL"/>',
         square: '<rect x="7" y="7" width="34" height="34" rx="7" fill="FILL"/>',
       }[id], c))),
+      sec('Surface', cards('pot.texture', { smooth: 'Smooth', ribs: 'Ribbed', flutes: 'Fluted', scallop: 'Scalloped', twist: 'Spiral', waves: 'Wavy', diamonds: 'Diamonds', quilted: 'Quilted', rings: 'Rings' }, id => texIcon(id, c), 'four'),
+        Pt.texture && Pt.texture !== 'smooth' ? [
+          Pt.texture !== 'rings' ? slider('How many', 'pot.texN', 6, 48, 1, '') : null,
+          slider('Depth', 'pot.texDepth', 0.6, 3.5, 0.1, 'mm'),
+          hint('The texture stays clear of the name, so the name sits on a smooth patch.')] : null),
+      sec('Bands', segmented('pot.bands', { none: 'None', rim: 'Rim on top', foot: 'Foot', both: 'Both' })),
       sec('Size', slider('Width', 'pot.dia', 40, 200, 1), slider('Height', 'pot.height', 30, 250, 1),
         slider('Top width', 'pot.taper', 0.7, 1.4, 0.01, '×', { hint: 'Above 1 the pot gets wider towards the top, like a flower pot.' }),
         Pt.shape !== 'round' ? slider('Corner rounding', 'pot.corner', 0, 40, 0.5) : null,
@@ -157,7 +201,13 @@ export function itemPanels(ui) {
     return [
       ...head('Bookends', 'A pair. The foot slides under the books and their weight holds the bookend up.'),
       ui.overallSize(),
-      sec('Shape', cards('bookend.shape', { letter: 'Letter shapes', arch: 'Arch', tag: 'Rounded panel', house: 'House' }, id => shapeIcon({
+      sec('Shape', cards('bookend.shape', { letter: 'Letter shapes', arch: 'Arch', rainbow: 'Rainbow', cloud: 'Cloud', mountain: 'Mountains', wave: 'Wave', steps: 'Steps', scallop: 'Scalloped', tag: 'Rounded panel', house: 'House' }, id => shapeIcon({
+        rainbow: '<path d="M6 44 V24 A18 18 0 0 1 42 24 V44Z" fill="FILL"/><path d="M12 26 A12 12 0 0 1 36 26 M17 27 A7 7 0 0 1 31 27" stroke="#0005" stroke-width="1.6" fill="none"/>',
+        cloud: '<path d="M6 44 V30 A8 8 0 0 1 14 22 A11 11 0 0 1 34 20 A8 8 0 0 1 42 28 V44Z" fill="FILL"/>',
+        mountain: '<path d="M5 44 V30 L17 8 L26 24 L32 16 L43 30 V44Z" fill="FILL"/>',
+        wave: '<path d="M6 44 V14 Q16 6 24 14 T42 14 V44Z" fill="FILL"/>',
+        steps: '<path d="M6 44 V24 H18 V16 H30 V8 H42 V44Z" fill="FILL"/>',
+        scallop: '<path d="M6 44 V16 A6 6 0 0 1 18 16 A6 6 0 0 1 30 16 A6 6 0 0 1 42 16 V44Z" fill="FILL"/>',
         letter: `<text x="24" y="42" text-anchor="middle" font-size="40" font-family="pv-titan-one, sans-serif" fill="FILL">${(B.left || 'A')[0]}</text>`,
         arch: '<path d="M10 44 V22 A14 14 0 0 1 38 22 V44Z" fill="FILL"/>',
         tag: '<rect x="10" y="6" width="28" height="38" rx="7" fill="FILL"/>',
@@ -175,10 +225,10 @@ export function itemPanels(ui) {
       sec('Text', row('Left bookend', textInput('bookend.left', { placeholder: 'A', max: 16 })), row('Right bookend', textInput('bookend.right', { placeholder: 'Z', max: 16 })),
         row('Font', fontButton('bookend.font', 'AZ', 'bookend.left')), toggle('ALL CAPITALS', 'bookend.caps')),
       B.shape === 'letter' ? sec('Letters', slider('Boldness', 'bookend.bold', 0, 6, 0.2, 'mm', { hint: 'Bolder letters are stronger.' }))
-        : sec('Letters', slider('Letter height', 'bookend.textH', 10, 150, 0.5), slider('Raised by', 'bookend.raise', 0.6, 4, 0.1), slider('Boldness', 'bookend.bold', 0, 2, 0.1)),
+        : sec('Letters', segmented('bookend.textStyle', { raised: 'Raised', engraved: 'Engraved' }), slider('Letter height', 'bookend.textH', 10, 150, 0.5), B.textStyle !== 'engraved' ? slider('Raised by', 'bookend.raise', 0.6, 4, 0.1) : null, slider('Boldness', 'bookend.bold', 0, 2, 0.1)),
     ];
   };
-  P.b_colors = () => [...head('Colours & decor', 'One colour by default.'), ...colours('bookend', 'Bookends', S().bookend.shape === 'letter' ? null : 'Text')];
+  P.b_colors = () => [...head('Colours & decor', 'One colour by default.'), ...colours('bookend', 'Bookends', S().bookend.shape === 'letter' || S().bookend.textStyle === 'engraved' ? null : 'Text')];
 
   // ---------------- keychains
   P.k_names = () => [
@@ -192,14 +242,14 @@ export function itemPanels(ui) {
     const K = S().keychain;
     return [
       ...head('Style', 'The backing shape, thickness and the ring hole.'),
-      sec('Backing', cards('keychain.style', { outline: 'Follows the name', tag: 'Rounded tag', text: 'Letters only' }, id => emojiIcon({ outline: '〰️', tag: '🏷️', text: '🔤' }[id])),
+      sec('Backing', cards('keychain.style', { outline: 'Follows the name', bubble: 'Bubble', cloud: 'Cloud', layered: 'Layered', initial: 'Big initial', tag: 'Rounded tag', frame: 'Framed tag', circle: 'Round badge', heart: 'Heart', text: 'Letters only' }, id => emojiIcon({ outline: '〰️', bubble: '🫧', cloud: '☁️', layered: '🎨', initial: '🅰️', tag: '🏷️', frame: '🖼️', circle: '🔘', heart: '💗', text: '🔤' }[id]), 'four'),
         K.style !== 'text' ? slider('Border', 'keychain.border', 1, 6, 0.1) : hint('Only for script names whose letters touch each other.'),
         slider('Backing thickness', 'keychain.thick', 1.6, 5, 0.1), K.style !== 'text' ? slider('Raised name', 'keychain.raise', 0.6, 3, 0.1) : null),
       sec('Ring hole', segmented('keychain.ring', { left: 'On the left', top: 'On top' }), slider('Hole size', 'keychain.ringD', 3, 8, 0.1)),
     ];
   };
   P.k_colors = () => [...head('Colours & decor', 'One colour by default. With a second colour for the name, you can also print it without an AMS: pause at the layer where the name starts and swap the filament.'),
-    ...colours('keychain', 'Backing', S().keychain.style === 'text' ? null : 'Name')];
+    ...colours('keychain', 'Backing', S().keychain.style === 'text' ? null : 'Name', S().keychain.style === 'layered' ? [row('Middle layer', colorPicker('keychain.midColor', { allowNone: true, noneLabel: 'Same' }))] : [])];
 
   // ---------------- printer & export (all items)
   const TIPS = {
