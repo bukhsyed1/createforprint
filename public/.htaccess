@@ -25,8 +25,8 @@ AddType "text/plain; charset=utf-8" .txt
   # Point agents at the text versions of the site (RFC 8288), and tell caches the home page
   # differs by Accept (HTML for browsers, Markdown for agents that ask for it).
   <FilesMatch "\.(html|md)$">
-    Header append Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
-    Header append Link "</index.md>; rel=\"alternate\"; type=\"text/markdown\""
+    Header append Link '</llms.txt>; rel="describedby"; type="text/plain"'
+    Header append Link '</index.md>; rel="alternate"; type="text/markdown"'
     Header append Vary "Accept"
   </FilesMatch>
 </IfModule>
