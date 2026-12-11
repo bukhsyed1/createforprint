@@ -137,10 +137,30 @@ export function createItemBuilder(M, textCS) {
   // glued on. Each colour gets its own piece (so its own plate). `cut` is everything behind the face; each
   // part is trimmed by it and by the parts before it, so its back is flat. R lays that back on the bed.
   // Returns null when nothing has another colour (then the item prints as one piece anyway).
-  function glueOn(body, front, cut, R, id, explode) {
+  // fit: { depth, tol } turns glue-on pieces into fit-together pieces, as on the name sign: each piece gets
+  // a key on its back (its own outline, depth deep) that presses into a pocket in the body, tol wider.
+  function glueOn(body, front, cut, R, id, explode, fit = null) {
     front = front.filter(f => f.solid && vol(f.solid) > 1e-3);
     const bc = body.color.toLowerCase();
     if (!front.some(f => f.color.toLowerCase() !== bc)) return null;
+    const pieces = glueOnPieces(body, front, cut, R, id, explode);
+    if (fit && fit.depth > 0.2) {
+      const Rt = [R[0], R[4], R[8], 0, R[1], R[5], R[9], 0, R[2], R[6], R[10], 0, 0, 0, 0, 1]; // the inverse of a rotation
+      const pockets = [];
+      for (const pc of pieces.slice(1)) {
+        const s = pc.parts[0].solid.transform(R), z0 = s.boundingBox().min[2];
+        const foot = s.slice(z0 + 0.05); // the piece's back, where it meets the body
+        if (isEmpty(foot)) continue;
+        pc.parts[0].solid = s.add(foot.extrude(fit.depth + 0.05).translate([0, 0, z0 - fit.depth])).transform(Rt);
+        pockets.push(foot.offset(fit.tol, 'Round').extrude(fit.depth + 0.15).translate([0, 0, z0 - fit.depth - 0.15]).transform(Rt));
+        pc.label = pc.label.replace('(glue on)', '(press in)'); pc.pressIn = true;
+      }
+      if (pockets.length) pieces[0].parts[0].solid = pieces[0].parts[0].solid.subtract(MF.union(pockets));
+    }
+    return pieces;
+  }
+  function glueOnPieces(body, front, cut, R, id, explode) {
+    const bc = body.color.toLowerCase();
     const groups = new Map();
     let used = cut;
     for (const f of front) {
@@ -324,7 +344,7 @@ export function createItemBuilder(M, textCS) {
       { label: 'Decoration', color: decoCol, solid: place(deco) },
     ];
     if (noAMS(O)) { // the name and outline print lying flat, each colour on its own plate, and are glued to the front
-      const glued = glueOn({ label: 'Box', color: O.color, solid: body }, onFront, halfSpace(1, body.boundingBox().min[1]), Rx(-90), 'organizer', [0, -30, 0]);
+      const glued = glueOn({ label: 'Box', color: O.color, solid: body }, onFront, halfSpace(1, body.boundingBox().min[1]), Rx(-90), 'organizer', [0, -30, 0], { depth: Math.min(O.pocket ?? 1.6, wall - 1), tol: O.tol ?? 0.15 });
       if (glued) { Object.assign(glued[0], { label: 'Organizer', settings: O.fuzzy ? FUZZY : null }); return glued; }
     }
     const parts = colourParts([{ label: 'Box', color: O.color, solid: body }, ...onFront]);
@@ -772,7 +792,7 @@ export function createItemBuilder(M, textCS) {
       const unturn = m => (left ? m : mul(m, Rz(180)));
       const front = [{ label: 'Text', color: textCol, solid: text }, { label: 'Decoration', color: decoCol, solid: decoSolid }];
       // without an AMS, the text on a panel prints flat on its own plate and is glued on
-      const glued = !flat && noAMS(B) ? glueOn({ label: 'Bookend', color: B.color, solid: body }, front, halfSpace(0, -B.thick), Ry(90), 'bookend-' + side, [left ? -25 : 25, 0, 0]) : null;
+      const glued = !flat && noAMS(B) ? glueOn({ label: 'Bookend', color: B.color, solid: body }, front, halfSpace(0, -B.thick), Ry(90), 'bookend-' + side, [left ? -25 : 25, 0, 0], { depth: Math.min(B.pocket ?? 3, B.thick - 1.2), tol: B.tol ?? 0.15 }) : null;
       if (glued) {
         glued[0].label = `${left ? 'Left' : 'Right'} bookend`; glued[0].explode = [left ? -30 : 30, 0, 0];
         for (const g of glued) { g.parts = g.parts.map(p => ({ ...p, solid: toShow(p.solid) })); g.R = unturn(g.R); if (g.glued) g.label = `${left ? 'Left' : 'Right'}: ${g.label}`; }

@@ -948,6 +948,8 @@ P.lshape = () => {
   return [
     h('h2', {}, 'Lamp shape'), h('p', { class: 'sub' }, 'A table lamp for an LED puck light. Pick a shape and size, then a pattern.'),
     overallSize(),
+    sec('How it prints', h('div', { class: 'cards' }, h('button', { class: 'card on', 'aria-pressed': 'true' }, emojiIcon('🧩'), 'Fit-together pieces')),
+      hint('Always: the sleeve, the diffuser, the base and the top are separate pieces, each printed on its own plate in one colour, then fitted together. Works with or without an AMS.')),
     sec('Shape', cards('lamp.shape', LAMP_SHAPES, lampShapeIcon, 'four')),
     sec('Size',
       slider(s === 'rect' || s === 'oval' ? 'Width' : 'Width (across)', 'lamp.width', 70, 220, 1, 'mm', { hint: 'The inside must fit the round LED puck (59 mm for the Bambu Lab kit).' }),

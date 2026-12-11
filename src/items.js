@@ -35,7 +35,7 @@ export function defaultItems() {
       boxH: 66, boxD: 78, cells: 3, wall: 2.4, floor: 2.4, corner: 3, extraW: 0,
       backRow: false, backH: 100, backD: 42, backCells: 2,
       top: 'flat', surface: 'plain', outline: 0, outlineColor: '', cellPlan: 'equal', backStyle: 'box', fuzzy: false,
-      holeD: 24, holeDepth: 40, slotW: 20,
+      holeD: 24, holeDepth: 40, slotW: 20, pocket: 1.6, tol: 0.15,
       color: '#f49ac1', nameColor: '', deco: deco(), printMode: 'noams',
     },
     shelf: {
@@ -54,7 +54,7 @@ export function defaultItems() {
     bookend: {
       shape: 'letter', left: 'A', right: 'Z', caps: true, font: 'titan-one', height: 160, thick: 16,
       footLen: 110, footT: 3.2, panelW: 120, corner: 14, textH: 60, raise: 2, bold: 0, textStyle: 'raised',
-      color: '#4fa3e0', textColor: '', deco: deco(), printMode: 'noams',
+      color: '#4fa3e0', textColor: '', deco: deco(), printMode: 'noams', pocket: 3, tol: 0.15,
     },
     keychain: {
       names: 'Emma\nLiam\nNoah', font: 'lobster', textH: 11, spacing: 0, bold: 0.6, style: 'outline',

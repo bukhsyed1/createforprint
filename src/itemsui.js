@@ -26,21 +26,27 @@ export function itemPanels(ui) {
   const amsOn = p => S()[p].printMode === 'ams';
   // With or without an AMS, as in the name sign: what each choice means for this product
   const HOW = {
-    organizer: () => ({ noams: 'Each colour prints on its own plate, one spool at a time. The name and outline print lying flat with no supports; glue them to the front of the box (super glue works well).', ams: 'Box and name print together in one go, and the AMS changes colours. The letters stand up, so Bambu Studio adds a few small snap-off supports.' }),
+    organizer: () => ({ noams: 'Each colour prints on its own plate (no AMS needed). A name in its own colour prints lying flat, then presses into shallow pockets in the front of the box; a drop of glue holds it.', ams: 'Box and name print together in one go, and the AMS changes colours. The letters stand up, so Bambu Studio adds a few small snap-off supports.' }),
     shelf: () => ({ noams: 'Each letter prints in one colour on its own plate. A pattern on the back takes the letter\'s colour.', ams: 'The pattern on the back can have its own colour: the AMS changes to it and back.' }),
     pot: () => ({ noams: 'The name is raised in the pot\'s colour: a name on the side can\'t change colour without an AMS. A two-colour base still works: the printer pauses where the base ends, you swap the spool and press Resume.', ams: 'Pot, name and base each get their own colour in one print.' }),
-    bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'The text prints flat on its own plate, with no supports, and you glue it onto the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
+    bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'Each colour prints on its own plate (no AMS needed). Text in its own colour prints flat, then presses into pockets in the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
-  const howItPrints = p => sec('How it prints',
-    cards(`${p}.printMode`, { noams: 'Without AMS', ams: 'With AMS' }, id => emojiIcon(id === 'noams' ? '🧩' : '🌈')),
-    hint(HOW[p]()[amsOn(p) ? 'ams' : 'noams']));
+  // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
+  const BY_LAYER = { keychain: true, pot: true };
+  const howItPrints = p => {
+    const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
+    return sec('How it prints',
+      cards(`${p}.printMode`, { noams: BY_LAYER[p] ? 'One spool, swap by layer' : 'Fit-together pieces', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : BY_LAYER[p] ? '🔁' : '🧩')),
+      hint(HOW[p]()[amsOn(p) ? 'ams' : 'noams']),
+      pockets ? [slider('Pocket depth', `${p}.pocket`, 0, p === 'organizer' ? 3 : 8, 0.2, 'mm', { hint: p === 'organizer' ? '0 = no pocket: glue the pieces on flat. The box wall limits how deep it can go.' : '0 = no pocket: glue the text on flat.' }),
+        slider('Fit clearance', `${p}.tol`, 0.05, 0.4, 0.05)] : null);
+  };
 
   // name colour + one decoration, shared by every item
   function colours(p, bodyLabel, textLabel, extra = [], { decoColour = true } = {}) {
     const o = S()[p];
     return [
-      howItPrints(p),
       sec('Colours',
         row(bodyLabel, colorPicker(`${p}.color`)),
         textLabel ? row(textLabel, colorPicker(`${p}.${p === 'organizer' ? 'nameColor' : 'textColor'}`, { allowNone: true, noneLabel: 'Same' })) : null,
@@ -97,6 +103,7 @@ export function itemPanels(ui) {
     return [
       ...head('Desk organizer', 'Big name letters in front of a box with compartments, for pens, makeup, remotes or craft supplies.'),
       ui.overallSize(),
+      howItPrints('organizer'),
       sec('Compartments',
         cards('organizer.cellPlan', { equal: 'All the same', wide: 'Wide middle', notes: 'Note-pad well', grid: 'Two rows', slots: 'Palette slots', lipstick: 'Lipstick holes' }, id => shapeIcon({
           slots: '<path d="M6 12 H42 V38 H6Z M9 15 V35 H12 V15Z M14.5 15 V35 H17.5 V15Z M20 15 V35 H23 V15Z M25.5 15 V35 H28.5 V15Z M31 15 V35 H34 V15Z M36.5 15 V35 H39 V15Z" fill="FILL" fill-rule="evenodd"/>',
@@ -163,6 +170,7 @@ export function itemPanels(ui) {
   P.s_letters = () => [
     ...head('Letter shelf', 'Hollow wall letters with shelves inside, for toy cars, figures or little treasures. Each letter is its own print.'),
     ui.overallSize(),
+    howItPrints('shelf'),
     sec('Letters', textInput('shelf.text', { placeholder: 'Type a name', max: 12 }),
       row('Font', fontButton('shelf.font', 'LUCA', 'shelf.text')), toggle('ALL CAPITALS', 'shelf.caps'),
       slider('Thicker letters', 'shelf.bold', 0, 10, 0.5, 'mm', { hint: 'Fat letters leave more room for the shelves. Chunky fonts such as Titan One or Bowlby One work best.' }),
@@ -190,7 +198,6 @@ export function itemPanels(ui) {
     const Sh = S().shelf, n = Math.min(8, [...Sh.text.replace(/\s+/g, '')].length || 1);
     return [
       ...head('Colours & hanging', 'Every letter prints on its own plate, so a different colour per letter still needs no AMS.'),
-      howItPrints('shelf'),
       sec('Colours', toggle('A different colour for each letter', 'shelf.perLetter'),
         Sh.perLetter ? [...Array(n).keys()].map(i => row(`Letter ${i + 1} (${[...(Sh.caps ? Sh.text.toUpperCase() : Sh.text).replace(/\s+/g, '')][i] || ''})`, colorPicker(`shelf.colors.${i}`)))
           : row('Colour', colorPicker('shelf.color'))),
@@ -208,6 +215,7 @@ export function itemPanels(ui) {
     return [
       ...head('Pen or plant pot', 'A cup with a name on the front. Plant pots get a drain hole and a saucer.'),
       ui.overallSize(),
+      howItPrints('pot'),
       sec('Use it as', cards('pot.use', { pen: 'Pen / brush holder', plant: 'Plant pot' }, id => emojiIcon(id === 'pen' ? '✏️' : '🪴'))),
       sec('Shape', cards('pot.shape', { round: 'Round', hex: 'Hexagon', octagon: 'Octagon', square: 'Square' }, id => shapeIcon({
         octagon: '<path d="M17 6 H31 L42 17 V31 L31 42 H17 L6 31 V17Z" fill="FILL"/>',
@@ -266,6 +274,7 @@ export function itemPanels(ui) {
     return [
       ...head('Bookends', 'A pair. The foot slides under the books and their weight holds the bookend up.'),
       ui.overallSize(),
+      howItPrints('bookend'),
       sec('Shape', cards('bookend.shape', { letter: 'Letter shapes', arch: 'Arch', rainbow: 'Rainbow', cloud: 'Cloud', mountain: 'Mountains', wave: 'Wave', steps: 'Steps', scallop: 'Scalloped', tag: 'Rounded panel', house: 'House' }, id => shapeIcon({
         rainbow: '<path d="M6 44 V24 A18 18 0 0 1 42 24 V44Z" fill="FILL"/><path d="M12 26 A12 12 0 0 1 36 26 M17 27 A7 7 0 0 1 31 27" stroke="#0005" stroke-width="1.6" fill="none"/>',
         cloud: '<path d="M6 44 V30 A8 8 0 0 1 14 22 A11 11 0 0 1 34 20 A8 8 0 0 1 42 28 V44Z" fill="FILL"/>',
@@ -298,6 +307,7 @@ export function itemPanels(ui) {
   // ---------------- keychains
   P.k_names = () => [
     ...head('Keychains', 'Each name becomes its own keychain. A list of names makes a whole set, laid out on as few plates as possible.'),
+    howItPrints('keychain'),
     sec('Names', textArea('keychain.names'), hint('One name per line, or separate them with commas. Up to 40 names.'),
       slider('Copies of each name', 'keychain.copies', 1, 10, 1, '')),
     sec('Font', row('Font', fontButton('keychain.font', 'Emma', null)), slider('Letter spacing', 'keychain.spacing', -2, 4, 0.1, ''), slider('Boldness', 'keychain.bold', 0, 2, 0.1, 'mm', { hint: 'Script fonts need a little boldness so the letters join.' })),
@@ -342,7 +352,7 @@ export function itemPanels(ui) {
       printerSec,
       res ? sec('Plates', ...ui.plateSummary(),
         hint(res.ams ? `Some pieces have ${res.ams} colours: the AMS changes them by itself.` : 'One filament per plate. Print plate by plate and change the spool in between.'),
-        res.pieces.some(pc => pc.glued) ? hint('Pieces marked "glue on" print flat. Glue them to the front with a little super glue: line their bottom edge up with the bottom of the item.') : null,
+        res.pieces.some(pc => pc.glued) ? hint(res.pieces.some(pc => / \(press in\)/.test(pc.label)) ? 'Pieces marked "press in" print flat on their own plate, then press into the pockets on the front. A drop of super glue makes them permanent.' : 'Pieces marked "glue on" print flat. Glue them to the front with a little super glue: line their bottom edge up with the bottom of the item.') : null,
         ...pauseList(res)) : null,
       sec('Good to know', h('ul', { class: 'hint', style: { paddingLeft: '18px', margin: 0 } }, TIPS[p].map(t => h('li', {}, t)))),
       ui.exportSec('The Bambu 3MF includes the plates, the printer profile and each part\'s filament colour.'),
