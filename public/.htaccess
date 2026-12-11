@@ -3,6 +3,8 @@
 AddType application/wasm .wasm
 AddType font/woff .woff
 AddType application/manifest+json .webmanifest
+AddType "text/markdown; charset=utf-8" .md
+AddType "text/plain; charset=utf-8" .txt
 
 # Compress text files
 <IfModule mod_deflate.c>
@@ -20,6 +22,13 @@ AddType application/manifest+json .webmanifest
   <FilesMatch "\.(png|svg|webmanifest)$">
     Header set Cache-Control "public, max-age=86400"
   </FilesMatch>
+  # Point agents at the text versions of the site (RFC 8288), and tell caches the home page
+  # differs by Accept (HTML for browsers, Markdown for agents that ask for it).
+  <FilesMatch "\.(html|md)$">
+    Header append Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
+    Header append Link "</index.md>; rel=\"alternate\"; type=\"text/markdown\""
+    Header append Vary "Accept"
+  </FilesMatch>
 </IfModule>
 
 # One address for everyone: https://createforprint.com (no www).
@@ -30,4 +39,8 @@ AddType application/manifest+json .webmanifest
   RewriteCond %{HTTP_HOST} ^createforprint\.com$ [NC]
   RewriteCond %{HTTPS} off
   RewriteRule ^(.*)$ https://createforprint.com/$1 [R=301,L]
+
+  # Agents that ask for Markdown get the Markdown version of the home page.
+  RewriteCond %{HTTP_ACCEPT} text/markdown [NC]
+  RewriteRule ^(index\.html)?$ /index.md [L]
 </IfModule>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CreateForPrint — free 3D name sign, lamp and name gift designer</title>
-  <meta name="claude:search" content="CreateForPrint designs 3D-printable name signs and LED table lamps. Pick a style, type names, add decorations and export print-ready 3MF files for Bambu Studio. A dark frosted-glass look: the 3D model floats over violet, cyan and pink light on the left, with glass settings panels on the right." />
+  <meta name="claude:search" content="CreateForPrint designs 3D-printable name signs, LED table lamps, desk organizers, letter shelves, pots, bookends and keychains. Pick a style, type names, add decorations and export print-ready 3MF files for Bambu Studio. A dark frosted-glass look: the 3D model floats over violet, cyan and pink light on the left, with glass settings panels on the right." />
   <meta name="description" content="Free, no account: design 3D-printable name signs, LED lamps, desk organizers, letter shelves, pots, bookends and keychains in your browser and download print-ready STL and 3MF files for Bambu Studio." />
   <meta name="theme-color" content="#07080f" />
   <link rel="canonical" href="https://createforprint.com/" />
@@ -12,6 +12,8 @@
   <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="manifest" href="./site.webmanifest" />
+  <link rel="alternate" type="text/markdown" href="/index.md" />
+  <link rel="describedby" type="text/plain" href="/llms.txt" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="CreateForPrint" />
   <meta property="og:title" content="CreateForPrint — design 3D-printable name signs, lamps and name gifts" />
@@ -24,7 +26,7 @@
   <meta name="twitter:title" content="CreateForPrint — design 3D-printable name signs, lamps and name gifts" />
   <meta name="twitter:description" content="Free, no account: design name signs, lamps, organizers, shelves and keychains in your browser and download print-ready 3MF and STL files." />
   <meta name="twitter:image" content="https://createforprint.com/og-image.png" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"CreateForPrint","url":"https://createforprint.com/","applicationCategory":"DesignApplication","operatingSystem":"Any (web browser)","description":"Design 3D-printable name signs and LED table lamps in your browser and download print-ready 3MF and STL files.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://createforprint.com/#org","name":"CreateForPrint","url":"https://createforprint.com/","logo":"https://createforprint.com/logo.png","sameAs":["https://github.com/bukhsyed1/createforprint"],"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://github.com/bukhsyed1/createforprint/issues","availableLanguage":"en"}},{"@type":"WebSite","@id":"https://createforprint.com/#site","name":"CreateForPrint","url":"https://createforprint.com/","publisher":{"@id":"https://createforprint.com/#org"}},{"@type":"WebApplication","@id":"https://createforprint.com/#app","name":"CreateForPrint","url":"https://createforprint.com/","applicationCategory":"DesignApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"description":"Design 3D-printable name signs, LED table lamps, desk organizers, letter shelves, pen and plant pots, bookends and keychains in your browser and download print-ready 3MF and STL files.","publisher":{"@id":"https://createforprint.com/#org"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"ItemList","name":"What you can design with CreateForPrint","itemListElement":[{"@type":"ListItem","position":1,"item":{"@type":"CreativeWork","name":"Name sign","description":"A big letter or shape with names and decorations, for a wall, a desk or a door.","isPartOf":{"@id":"https://createforprint.com/#app"}}},{"@type":"ListItem","position":2,"item":{"@type":"CreativeWork","name":"LED lamp","description":"A patterned table lamp for the Bambu Lab LED Lamp Kit, with your own text.","isPartOf":{"@id":"https://createforprint.com/#app"}}},{"@type":"ListItem","position":3,"item":{"@type":"CreativeWork","name":"Desk organizer","description":"Big name letters in front of a box with compartments for pens, makeup or remotes.","isPartOf":{"@id":"https://createforprint.com/#app"}}},{"@type":"ListItem","position":4,"item":{"@type":"CreativeWork","name":"Letter shelf","description":"Hollow wall letters with shelves for toy cars, figures or treasures.","isPartOf":{"@id":"https://createforprint.com/#app"}}},{"@type":"ListItem","position":5,"item":{"@type":"CreativeWork","name":"Pen or plant pot","description":"A cup with a name on the front, in many shapes and surface textures.","isPartOf":{"@id":"https://createforprint.com/#app"}}},{"@type":"ListItem","position":6,"item":{"@type":"CreativeWork","name":"Bookends","description":"A pair of bookends shaped as letters, or panels with a name on the outside.","isPartOf":{"@id":"https://createforprint.com/#app"}}},{"@type":"ListItem","position":7,"item":{"@type":"CreativeWork","name":"Keychains","description":"Name keychains: a whole set of names on one plate.","isPartOf":{"@id":"https://createforprint.com/#app"}}}]}]}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
@@ -33,7 +35,7 @@
 <body>
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="topbar">
-    <div class="brand" aria-label="CreateForPrint"><img class="logo" src="./favicon.svg" alt="" width="26" height="26" /><b>Create<span class="for">for</span><span class="print">Print</span></b></div>
+    <h1 class="brand"><img class="logo" src="./favicon.svg" alt="" width="26" height="26" /><b>Create<span class="for">for</span><span class="print">Print</span></b><span class="sr-only"> — free 3D print designer for name signs, lamps and name gifts</span></h1>
     <button class="product-btn" id="product" title="Choose what to make"></button>
     <div class="top-actions">
       <button id="btn-undo" class="icon-btn" title="Undo (Ctrl+Z)">↶</button>
@@ -84,11 +86,13 @@
     <aside class="side">
       <nav id="tabs" class="steps"></nav>
       <div id="panel" class="panel"></div>
+      <footer class="side-foot"><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></footer>
     </aside>
   </main>
   <div id="modal" class="modal hidden"><div class="modal-box"><div id="modal-body"></div></div></div>
   <input id="file-open" type="file" accept=".json" hidden />
   <input id="file-font" type="file" accept=".ttf,.otf,.woff" hidden />
+  <script type="module" src="/src/agent.js"></script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

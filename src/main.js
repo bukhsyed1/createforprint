@@ -1112,7 +1112,8 @@ function openAbout() {
       step('3', 'Print it', 'Choose Export for printing, open the file in Bambu Studio, and print each plate in its own colour.')),
     h('h4', {}, 'About and contact'),
     h('p', {}, 'CreateForPrint is made for people who print at home. It is free to use, and there is nothing to buy. Questions, problems or ideas? ',
-      h('a', { href: CONTACT, target: '_blank', rel: 'noopener' }, 'Contact us on GitHub'), '.'),
+      h('a', { href: CONTACT, target: '_blank', rel: 'noopener' }, 'Contact us on GitHub'), '. ',
+      h('a', { href: '/about.html' }, 'About'), ' · ', h('a', { href: '/terms.html' }, 'Terms'), ' · ', h('a', { href: '/privacy.html' }, 'Privacy')),
     h('div', { class: 'btnrow' }, btn('Start designing', closeModal, 'primary'), btn('Browse templates', () => { closeModal(); openTemplates(); }))));
 }
 $('#btn-about').addEventListener('click', openAbout);
@@ -1169,7 +1170,25 @@ $('#views').addEventListener('click', e => { const b = e.target.closest('button'
 $('#explode').addEventListener('input', e => viewer.setExplode(+e.target.value));
 
 // ------------------------------------------------------------------ go
-window.createForPrint = window.signStudio = { viewer, switchProduct, get state() { return state; }, get result() { return result; } }; // for debugging in the console
+// Used by the WebMCP tools (agent.js) and handy in the console. Changes go through the same paths as the
+// panels, so they can be undone.
+const allTemplates = () => [
+  ...TEMPLATES.map(t => ({ ...t, product: 'sign' })), ...LAMP_TEMPLATES.map(t => ({ ...t, product: 'lamp' })), ...ITEM_TEMPLATES,
+];
+window.createForPrint = window.signStudio = {
+  viewer, switchProduct, get state() { return state; }, get result() { return result; },
+  templates: () => allTemplates().map(t => ({ product: t.product, label: t.label, description: t.desc })),
+  loadTemplate(label) {
+    const t = allTemplates().find(x => x.label.toLowerCase() === String(label).toLowerCase());
+    if (!t) return false;
+    replaceDesign(withPart(t.make(), t.product)); fitSoon(); toast(`Loaded the ${t.label} template`);
+    return true;
+  },
+  set: (path, val) => { set(path, val); renderPanel(); },
+  update: fn => update(fn),
+  ready: () => !!result && result.id === buildId,
+  exportDesign: kind => doExport(kind),
+};
 registerPreviewFonts();
 syncProduct();
 renderPanel();

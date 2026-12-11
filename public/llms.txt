@@ -1,0 +1,31 @@
+# CreateForPrint
+
+> CreateForPrint is a free design tool that runs in the browser. People design personalised 3D prints — name signs, LED table lamps, desk organizers, letter toy shelves, pen and plant pots, bookends and keychains — and download print-ready 3MF files for Bambu Studio, 3MF files for other slicers, or STL files. No account, no sign-up; designs stay on the user's computer.
+
+Everything is designed with the mouse: pick a product, start from one of 76 templates or from scratch, type a name, choose fonts, shapes, surface textures, decorations and colours, and export. Every design prints in one colour by default; second colours are optional and need an AMS or a filament swap. Pieces are laid out on print plates for the chosen printer (Bambu Lab A2L, A1, A1 mini, P1, H2D or a custom bed).
+
+The page registers WebMCP tools (navigator.modelContext) so an in-browser agent can list products and templates, load a template, set the name, change options, read the design and start an export.
+
+## Pages
+
+- [Designer (home)](https://createforprint.com/): the design tool itself
+- [Home page as Markdown](https://createforprint.com/index.md): a text summary of the home page
+- [About](https://createforprint.com/about.html): what CreateForPrint is, who it is for, and common questions
+- [Contact](https://createforprint.com/contact.html): how to report a problem or suggest an idea
+- [Terms of use](https://createforprint.com/terms.html)
+- [Privacy](https://createforprint.com/privacy.html)
+
+## Products
+
+- Name sign: a big letter or shape with names and decorations, for a wall, desk or door
+- LED lamp: a patterned table lamp for the Bambu Lab LED Lamp Kit, with your own text
+- Desk organizer: big name letters in front of a box with compartments; scalloped, wavy, arched or stepped tops; ribbed or grooved walls
+- Letter shelf: hollow wall letters with shelves or cubbies for toy cars, figures or treasures; one letter per print
+- Pen or plant pot: round, hexagon, octagon or square; ribbed, fluted, scalloped, spiral, wavy, diamond, quilted or ringed surfaces; optional saucer
+- Bookends: letter shapes, or arch, rainbow, cloud, mountain, wave, steps, scalloped, tag or house panels with a name
+- Keychains: a whole set of names on one plate; outline, bubble, cloud, layered, big initial, tag, framed, round badge or heart backings
+
+## Optional
+
+- [Source code](https://github.com/bukhsyed1/createforprint)
+- [Questions and problems (GitHub issues)](https://github.com/bukhsyed1/createforprint/issues)
