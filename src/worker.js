@@ -6,8 +6,10 @@ import { createBuilder, trackMemory } from './geom/build.js';
 import { MOTIFS, makeMotif } from './geom/motifs.js';
 import { createLampBuilder } from './geom/lamp.js';
 import { lampHoles, LAMP_PATTERNS } from './geom/lamppatterns.js';
+import { createItemBuilder } from './geom/items.js';
+import { isItem } from './items.js';
 
-let builder = null, lampBuilder = null, mem = null, ready = null;
+let builder = null, lampBuilder = null, itemBuilder = null, mem = null, ready = null;
 const fonts = new Map();
 const fontLoads = new Map();
 let fontUrls = {};
@@ -20,6 +22,7 @@ async function startEngine() {
   mem = trackMemory(M0);
   builder = createBuilder(mem.M, id => fonts.get(id) || fonts.get('fredoka-700'));
   lampBuilder = createLampBuilder(mem.M, builder.textCS);
+  itemBuilder = createItemBuilder(mem.M, builder.textCS);
 }
 const crashed = e => e instanceof WebAssembly.RuntimeError || /Aborted|memory access out of bounds|unreachable/i.test(String(e && e.message || e));
 
@@ -58,13 +61,13 @@ async function runLatest() {
   const job = latest; latest = null;
   if (!job) return;
   const st = job.state;
-  const lamp = st.product === 'lamp';
-  const need = new Set(lamp ? [st.lamp.text.font] : [st.letter.font, st.base.textFont, ...st.names.slice(0, st.nameCount).map(n => n.font)]);
+  const lamp = st.product === 'lamp', item = isItem(st.product);
+  const need = new Set(item ? [st[st.product].font, 'fredoka-700'] : lamp ? [st.lamp.text.font] : [st.letter.font, st.base.textFont, ...st.names.slice(0, st.nameCount).map(n => n.font)]);
   await Promise.all([...need].map(loadFont));
   if (latest) { schedule(); return; } // a newer request arrived while fonts loaded
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const { result, transfer } = (lamp ? lampBuilder : builder).build(st);
+      const { result, transfer } = (item ? itemBuilder : lamp ? lampBuilder : builder).build(st);
       postMessage({ type: 'result', id: job.id, result }, transfer);
       try { mem.free(); } catch { /* ignore */ }
       return;

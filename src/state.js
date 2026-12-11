@@ -1,5 +1,6 @@
 // The full design is one plain JSON object. Everything in the GUI edits a path in it.
 import { THEMES, MOTIFS } from './geom/motifs.js';
+import { defaultItems } from './items.js';
 
 export const PRINTERS = {
   a2l:    { label: 'Bambu Lab A2L (330×320)', w: 330, d: 320, h: 325 },
@@ -89,6 +90,7 @@ export function defaultState() {
     fit: { printer: 'a2l', bedW: 330, bedD: 320, maxColors: 4 },
     product: 'sign',
     lamp: defaultLamp(),
+    ...defaultItems(),
   };
 }
 

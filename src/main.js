@@ -13,12 +13,14 @@ import { bambu3MF, generic3MF, stlZip, download, filamentSlots } from './export.
 import { LAMP_SHAPES } from './geom/lamp.js';
 import { LAMP_PATTERNS } from './geom/lamppatterns.js';
 import { LAMP_TEMPLATES } from './lamppresets.js';
+import { PRODUCTS, ITEM_IDS, isItem, ITEM_SIZE, ITEM_TEMPLATES, itemTitle } from './items.js';
+import { itemTabs, itemPanels } from './itemsui.js';
 
 // ------------------------------------------------------------------ state + history
 const LS_KEY = 'signstudio.design.v1', LS_FONTS = 'signstudio.fonts.v1';
 let state = (() => { try { const s = localStorage.getItem(LS_KEY); return s ? migrate(JSON.parse(s)) : defaultState(); } catch { return defaultState(); } })();
 let history = [JSON.stringify(state)], hIdx = 0;
-let tab = state.product === 'lamp' ? 'lshape' : 'style', icons = {}, lampIcons = {}, result = null, selected = -1, buildId = 0;
+let tab = 'style', icons = {}, lampIcons = {}, result = null, selected = -1, buildId = 0;
 let customFonts = [];
 let legendOpen = innerWidth > 600; // on phones the colour list starts folded so the model stays visible
 
@@ -44,25 +46,28 @@ function undo() { if (hIdx > 0) restore(history[--hIdx]); }
 function redo() { if (hIdx < history.length - 1) restore(history[++hIdx]); }
 function updateUndo() { $('#btn-undo').disabled = hIdx <= 0; $('#btn-redo').disabled = hIdx >= history.length - 1; }
 function replaceDesign(s) { pushHistory(); state = migrate(s); selected = -1; viewer.firstFit = true; markLoaded(); pushHistory(); requestBuild(true); syncProduct(); renderPanel(); }
-// The sign and the lamp are two separate designs kept side by side in one state:
-// state.lamp is the lamp; everything else (except product and printer) is the sign.
-const SHARED = ['v', 'product', 'fit', 'lamp'];
+// Every product keeps its own design side by side in one state: state.lamp is the lamp, state.organizer
+// the organizer and so on. Everything else (except product and printer) is the sign.
+const SHARED = ['v', 'product', 'fit', 'lamp', ...ITEM_IDS];
 const signPart = s => JSON.stringify(Object.fromEntries(Object.entries(s).filter(([k]) => !SHARED.includes(k))));
-const partOf = (s, product) => (product === 'lamp' ? JSON.stringify(s.lamp) : signPart(s));
+const partOf = (s, product) => (product === 'sign' ? signPart(s) : JSON.stringify(s[product]));
 const clone = o => JSON.parse(JSON.stringify(o));
-let loaded = { sign: partOf(defaultState(), 'sign'), lamp: partOf(defaultState(), 'lamp') };
-function markLoaded() { loaded = { sign: partOf(state, 'sign'), lamp: partOf(state, 'lamp') }; }
-// true when the sign (or lamp) has edits made since it was started, loaded or opened
+const ALL_PRODUCTS = Object.keys(PRODUCTS);
+const nameOf = p => (PRODUCTS[p]?.label || 'design').toLowerCase();
+const productOf = r => (r && (r.product === 'lamp' || isItem(r.product)) ? r.product : 'sign');
+let loaded = Object.fromEntries(ALL_PRODUCTS.map(p => [p, partOf(defaultState(), p)]));
+function markLoaded() { loaded = Object.fromEntries(ALL_PRODUCTS.map(p => [p, partOf(state, p)])); }
+// true when a product's design has edits made since it was started, loaded or opened
 const edited = product => { const p = partOf(state, product); return p !== loaded[product] && p !== partOf(defaultState(), product); };
-// Put a template (or a blank design) in place of ONE product only; the other design is kept.
+// Put a template (or a blank design) in place of ONE product only; the other designs are kept.
 function withPart(src, product) {
   const n = migrate(src);
-  if (product === 'lamp') return { ...clone(state), product: 'lamp', lamp: n.lamp };
-  return { ...n, product: 'sign', lamp: clone(state.lamp), fit: clone(state.fit) };
+  if (product === 'sign') return { ...n, ...Object.fromEntries(SHARED.filter(k => k !== 'v' && k !== 'product').map(k => [k, clone(state[k])])), product: 'sign' };
+  return { ...clone(state), product, [product]: n[product] };
 }
 async function loadPart(src, product, what) {
-  if (edited(product) && !(await ask(`Replace your ${product === 'lamp' ? 'lamp' : 'sign'}?`,
-    `${what} replaces your current ${product === 'lamp' ? 'lamp' : 'sign'} design. Your ${product === 'lamp' ? 'sign' : 'lamp'} design is kept. You can bring it back with Undo.`, 'Replace it', 'Cancel'))) return false;
+  if (edited(product) && !(await ask(`Replace your ${nameOf(product)}?`,
+    `${what} replaces your current ${nameOf(product)} design. Your other designs are kept. You can bring it back with Undo.`, 'Replace it', 'Cancel'))) return false;
   replaceDesign(withPart(src, product));
   return true;
 }
@@ -86,7 +91,8 @@ function toast(msg) {
 // sign <-> lamp
 function syncProduct() {
   const lamp = state.product === 'lamp';
-  for (const b of $('#product').children) b.classList.toggle('on', b.dataset.product === state.product);
+  const pr = PRODUCTS[state.product] || PRODUCTS.sign, pb = $('#product');
+  pb.innerHTML = ''; pb.append(h('span', { class: 'emo' }, pr.emo), h('span', {}, pr.label), h('small', {}, '▾'));
   if (!tabsFor().some(t => t[0] === tab)) tab = tabsFor()[0][0];
   $('#scene').classList.toggle('hidden', !lamp);
   syncScene();
@@ -240,6 +246,9 @@ function sizeTargets() {
     const ms = resultMatches() && result.lamp?.minScale || 0;
     add(L, 'width', Math.max(70, Math.ceil(L.width * ms)), 220); add(L, 'depth', Math.max(70, Math.ceil(L.depth * ms)), 220); add(L, 'height', 60, 300); add(L, 'corner', 3, 40);
     add(L, 'marginTop', 0, 40); add(L, 'marginBottom', 0, 40); add(L, 'scale', 0.5, 2.5); add(L.text, 'size', 8, 100);
+  } else if (isItem(state.product)) {
+    const o = state[state.product];
+    for (const [k, mn, mx] of ITEM_SIZE[state.product].keys) add(o, k, mn, mx);
   } else {
     add(state.letter, 'height', 40, 900); add(state.letter, 'backing', 1.5, 15);
     add(state.mount, 'spacing', 20, 400); add(state.mount, 'fromTop', 5, 200); add(state.styleOpts, 'cell', 4, 40);
@@ -250,20 +259,26 @@ function sizeTargets() {
 }
 const scaleTargets = (t, k) => { for (const e of t) e.o[e.k] = Math.round(Math.min(e.max, Math.max(e.min, e.v * k)) * 100) / 100; };
 let sizeSet = null; // the height the user just asked for, shown until the new preview arrives
-const resultMatches = () => !!result && (result.product === 'lamp') === (state.product === 'lamp');
+const resultMatches = () => !!result && productOf(result) === state.product;
 function overallNow() {
   if (sizeSet && (!result || result.id < sizeSet.id)) return sizeSet.h;
+  if (isItem(state.product)) {
+    const d = ITEM_SIZE[state.product], o = state[state.product];
+    return d.dim != null && resultMatches() && result.size ? result.size[d.dim] : o[d.keys[0][0]];
+  }
   if (resultMatches() && result.size) return state.product === 'lamp' ? result.size[2] : result.size[1];
   return state.product === 'lamp' ? state.lamp.height + 11 : state.letter.height;
 }
 function overallDims() {
   if (!resultMatches() || !result.size) return '';
   const [w, d, z] = result.size;
+  if (isItem(state.product)) return `${w.toFixed(0)} wide × ${d.toFixed(0)} deep × ${z.toFixed(0)} mm tall`;
   return state.product === 'lamp' ? `${w.toFixed(0)} × ${d.toFixed(0)} mm, ${z.toFixed(0)} mm tall` : `${w.toFixed(0)} × ${d.toFixed(0)} mm, ${z.toFixed(0)} mm thick`;
 }
 function overallSize() {
   const lamp = state.product === 'lamp';
-  const [min, max] = lamp ? [60, 330] : [40, 900];
+  const item = isItem(state.product) ? ITEM_SIZE[state.product] : null;
+  const [min, max] = item ? item.range : lamp ? [60, 330] : [40, 900];
   const v0 = Math.round(overallNow());
   const rng = h('input', { type: 'range', id: 'overall-rng', min, max, step: 1, value: v0 });
   const num = h('input', { type: 'number', id: 'overall-num', step: 1, value: v0 });
@@ -281,10 +296,10 @@ function overallSize() {
   rng.addEventListener('change', () => apply(rng.value, true));
   num.addEventListener('change', () => apply(num.value, true));
   return sec('Overall size',
-    h('div', { class: 'row' }, h('label', {}, lamp ? 'Height of the whole lamp' : 'Height of the whole sign'),
+    h('div', { class: 'row' }, h('label', {}, item ? item.label : lamp ? 'Height of the whole lamp' : 'Height of the whole sign'),
       h('div', { class: 'slider' }, rng, h('div', { class: 'num' }, num, h('span', {}, 'mm')))),
     hint(h('span', { id: 'overall-dims' }, overallDims())),
-    hint(lamp ? 'Makes the whole lamp bigger or smaller: shape, pattern and text together. The walls, the fit between the parts and the LED puck stay the same.'
+    hint(item ? 'Makes the whole design bigger or smaller. Walls, thickness and shelf spacing stay the same, so it still prints well.' : lamp ? 'Makes the whole lamp bigger or smaller: shape, pattern and text together. The walls, the fit between the parts and the LED puck stay the same.'
       : 'Makes the whole sign bigger or smaller: letter, names and decorations together. The thickness and the fit between the pieces stay the same.'),
     h('div', { class: 'btnrow' }, btn('Fit my printer', fitPrinter)));
 }
@@ -321,6 +336,7 @@ function checkFixing() {
 function fitFactor() {
   const P = PRINTERS[state.fit.printer] || PRINTERS.custom, bw = state.fit.bedW - 12, bd = state.fit.bedD - 12;
   const [w, d] = result.size;
+  if (isItem(state.product)) return result.itemFit ?? 1;
   if (state.product === 'lamp') {
     const L = state.lamp, tall = L.height + (L.cap.type === 'sleeve' || L.cap.type === 'none' ? 0 : L.cap.thick);
     return Math.min(Math.min(bw, bd) / Math.max(w, d), (P.h - 5) / tall);
@@ -336,7 +352,7 @@ function shrinkToFit(k) {
 function fitPrinter() {
   if (!resultMatches() || !result.size) { toast('Wait for the preview to finish, then try again'); return; }
   const k = fitFactor();
-  if (k >= 0.995) { toast(state.product === 'lamp' ? 'It already fits your printer' : 'It already fits on one plate'); return; }
+  if (k >= 0.995) { toast(state.product === 'sign' ? 'It already fits on one plate' : 'It already fits your printer'); return; }
   shrinkToFit(k);
 }
 // After picking a printer, a template, a new design or the other product, the design is shrunk (never
@@ -529,7 +545,7 @@ const LAMP_TABS = [
   ['lshape', '🏮', 'Shape'], ['lpattern', '✨', 'Pattern'], ['ltext', '✍️', 'Text'], ['lcolors', '🎨', 'Colors'],
   ['lkit', '💡', 'LED & base'], ['lcap', '🎩', 'Top'], ['printer', '🖨️', 'Printer'],
 ];
-const tabsFor = () => (state.product === 'lamp' ? LAMP_TABS : TABS);
+const tabsFor = () => (isItem(state.product) ? itemTabs(state.product) : state.product === 'lamp' ? LAMP_TABS : TABS);
 function renderTabs() {
   const nav = $('#tabs'); nav.innerHTML = '';
   for (const [id, , label] of tabsFor()) nav.append(h('button', { class: tab === id ? 'on' : '', 'aria-pressed': tab === id ? 'true' : 'false', onclick: () => { tab = id; renderTabs(); renderPanel(); } }, label));
@@ -785,10 +801,12 @@ P.joints = () => {
 
 P.printer = () => {
   const slots = result ? filamentSlots(result) : [];
+  const itemPrinter = isItem(state.product);
   const printerSec = sec('Printer', selectBox('fit.printer', Object.fromEntries(Object.entries(PRINTERS).map(([k, v]) => [k, v.label])), {
     onSet: v => update(s => { fitSoon(); s.fit.printer = v; if (v !== 'custom') { s.fit.bedW = PRINTERS[v].w; s.fit.bedD = PRINTERS[v].d; } }),
   }),
   state.fit.printer === 'custom' ? [slider('Bed width', 'fit.bedW', 100, 600, 1), slider('Bed depth', 'fit.bedD', 100, 600, 1)] : hint(`Bed: ${state.fit.bedW} × ${state.fit.bedD} mm`));
+  if (itemPrinter) return P.iprinter(printerSec);
   if (state.product === 'lamp') return [
     h('h2', {}, 'Printer & export'), h('p', { class: 'sub' }, 'Every part prints flat on the bed without supports. Each plate uses one filament.'),
     printerSec,
@@ -820,6 +838,12 @@ P.printer = () => {
         : 'Bambu 3MF: open it in Bambu Studio → each part already uses the filament slot shown in the filament list. Load your AMS in that order (or re-map in the Prepare tab).')),
   ];
 };
+
+// ------------------------------------------------------------------ organizer, shelf, pot, bookend and keychain panels
+Object.assign(P, itemPanels({
+  h, sec, hint, row, slider, toggle, segmented, selectBox, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg,
+  set, update, get, state: () => state, result: () => (resultMatches() ? result : null), overallSize, plateSummary, doExport, filamentSlots,
+}));
 
 // ------------------------------------------------------------------ lamp panels
 function lampShapeIcon(id) {
@@ -974,7 +998,8 @@ function renderLegend() {
   const slots = filamentSlots(result);
   el.innerHTML = '';
   el.append(h('h4', { style: { cursor: 'pointer' }, title: 'Show / hide', onclick: () => { legendOpen = !legendOpen; renderLegend(); } }, `${legendOpen ? '▾' : '▸'} Filaments (${slots.length})`));
-  if (result.product === 'lamp' || state.assembly?.mode === 'pieces') {
+  const itemRes = isItem(result.product);
+  if (result.product === 'lamp' || (itemRes && !result.ams) || (!itemRes && state.assembly?.mode === 'pieces')) {
     if (!legendOpen) return;
     slots.forEach((s, i) => {
       const inp = h('input', { type: 'color', value: s.color, title: 'Change this color' });
@@ -982,7 +1007,7 @@ function renderLegend() {
       const plates = [...new Set(result.pieces.filter(p => p.parts[0].color.toLowerCase() === s.color).map(p => p.plate + 1))];
       el.append(h('div', { class: 'li' }, h('span', { class: 'slot' }, String(i + 1)), inp, h('span', { class: 'uses', title: s.uses.join(', ') }, `Plate ${plates.join(', ')}: ${s.uses.join(', ')}`)));
     });
-    el.append(h('div', { class: 'hint', style: { marginTop: '4px' } }, result.product === 'lamp' ? 'One filament per plate · no AMS needed' : 'One colour per plate · press the pieces into the letter · no AMS needed'));
+    el.append(h('div', { class: 'hint', style: { marginTop: '4px' } }, result.product === 'lamp' || itemRes ? 'One filament per plate · no AMS needed' : 'One colour per plate · press the pieces into the letter · no AMS needed'));
     return;
   }
   if (!legendOpen) { if (slots.length > state.fit.maxColors) el.append(h('div', { class: 'over' }, `More than ${state.fit.maxColors} colors`)); return; }
@@ -1021,7 +1046,7 @@ function fitToBed() {
 async function doExport(kind) {
   $('#export-menu').classList.add('hidden');
   if (!result || result.id !== buildId) { toast('The preview is still updating. Export again in a moment.'); return; }
-  const base = state.product === 'lamp'
+  const base = isItem(state.product) ? itemTitle(state) : state.product === 'lamp'
     ? 'lamp_' + state.lamp.pattern + (state.lamp.text.on && state.lamp.text.text ? '_' + state.lamp.text.text.replace(/\W+/g, '_') : '')
     : (state.names[0]?.text || 'sign').replace(/\W+/g, '_') + '_' + (state.letter.shape === 'letter' ? state.letter.char : state.letter.shape);
   if (kind === 'bambu') {
@@ -1038,13 +1063,13 @@ async function doExport(kind) {
 $('#btn-export').addEventListener('click', e => { e.stopPropagation(); $('#export-menu').classList.toggle('hidden'); });
 document.addEventListener('click', () => $('#export-menu').classList.add('hidden'));
 $('#export-menu').addEventListener('click', e => { const b = e.target.closest('button[data-export]'); if (b) doExport(b.dataset.export); });
-$('#btn-save').addEventListener('click', () => download(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }), (state.product === 'lamp' ? 'lamp_' + state.lamp.pattern : state.names[0]?.text || 'design') + '.createforprint.json'));
+$('#btn-save').addEventListener('click', () => download(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }), (isItem(state.product) ? itemTitle(state) : state.product === 'lamp' ? 'lamp_' + state.lamp.pattern : state.names[0]?.text || 'design') + '.createforprint.json'));
 $('#btn-open').addEventListener('click', () => $('#file-open').click());
 $('#file-open').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   let d; try { d = JSON.parse(await f.text()); } catch { alert('That file is not a CreateForPrint design.'); return; }
-  const product = d.product === 'lamp' ? 'lamp' : 'sign';
+  const product = productOf(d);
   if (await loadPart(d, product, `Opening "${f.name}"`)) toast(`Opened ${f.name}`);
 });
 // Picture: save the current preview as a PNG on a light background.
@@ -1056,12 +1081,12 @@ $('#btn-png').addEventListener('click', () => {
   const g = c.getContext('2d');
   if (!viewer.lit) { const gr = g.createRadialGradient(c.width / 2, c.height * 0.45, 0, c.width / 2, c.height * 0.45, Math.max(c.width, c.height) * 0.7); gr.addColorStop(0, '#fbfbfc'); gr.addColorStop(0.6, '#eceef1'); gr.addColorStop(1, '#dcdfe4'); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height); }
   g.drawImage(src, 0, 0);
-  const name = (state.product === 'lamp' ? 'lamp_' + state.lamp.pattern : (state.names[0]?.text || 'sign')).replace(/\W+/g, '_') + '.png';
+  const name = (isItem(state.product) ? itemTitle(state) : state.product === 'lamp' ? 'lamp_' + state.lamp.pattern : (state.names[0]?.text || 'sign')).replace(/\W+/g, '_') + '.png';
   c.toBlob(b => { if (!b) { toast('Could not make a picture.'); return; } download(b, name); toast(`Picture saved: ${name}`); }, 'image/png');
 });
 // New: start this product (sign or lamp) again from scratch, after asking. The other design is kept.
 $('#btn-new').addEventListener('click', async () => {
-  const what = state.product === 'lamp' ? 'lamp' : 'sign';
+  const what = nameOf(state.product);
   if (!(await ask('Start a new design?', `Your current ${what} design will be lost. (Undo can still bring it back.)`, 'Start new', 'Cancel'))) return;
   replaceDesign(withPart({ ...defaultState(), product: state.product }, state.product)); fitSoon();
   toast(`Started a new ${what}`);
@@ -1073,17 +1098,16 @@ function openAbout() {
   const step = (n, t, d) => h('li', {}, h('span', { class: 'n' }, n), h('div', {}, h('b', {}, t), h('small', {}, d)));
   openModal(h('div', { class: 'about' },
     h('div', { class: 'kicker' }, 'CreateForPrint · createforprint.com'),
-    h('h3', {}, 'Design 3D-printed name signs and LED lamps'),
-    h('p', { class: 'lead' }, 'CreateForPrint is a free design tool that runs in your browser. Make a personalised name sign or a light-up LED table lamp, then download print-ready STL or 3MF files for Bambu Studio and other slicers.'),
+    h('h3', {}, 'Design personalised 3D prints'),
+    h('p', { class: 'lead' }, 'CreateForPrint is a free design tool that runs in your browser. Make a name sign, an LED lamp, a desk organizer, letter shelves, a pen or plant pot, bookends or keychains, then download print-ready STL or 3MF files for Bambu Studio and other slicers.'),
     h('div', { class: 'facts' },
       h('span', {}, '✓ Free, no account, no sign-up'), h('span', {}, '✓ Your designs stay on your computer'),
-      h('span', {}, '✓ No AMS needed: one colour per plate'), h('span', {}, `✓ ${TEMPLATES.length} sign and ${LAMP_TEMPLATES.length} lamp templates`)),
+      h('span', {}, '✓ No AMS needed: one colour per plate'), h('span', {}, `✓ ${TEMPLATES.length + LAMP_TEMPLATES.length + ITEM_TEMPLATES.length} templates for ${ALL_PRODUCTS.length} kinds of print`)),
     h('div', { class: 'makes' },
-      h('div', {}, h('div', { class: 'emo' }, '🔤'), h('b', {}, 'Name signs'), h('small', {}, 'A big letter or shape with names, decorations, wall mounts, desk stands or LED light.')),
-      h('div', {}, h('div', { class: 'emo' }, '🏮'), h('b', {}, 'LED lamps'), h('small', {}, 'Patterned table lamps that fit the Bambu Lab LED lamp kit, with your own text.'))),
+      Object.values(PRODUCTS).map(p => h('div', {}, h('div', { class: 'emo' }, p.emo), h('b', {}, p.label), h('small', {}, p.desc)))),
     h('h4', {}, 'How to use it'),
     h('ol', { class: 'how' },
-      step('1', 'Start', 'Pick a template, or switch between Name sign and LED lamp at the top and type a name.'),
+      step('1', 'Start', 'Pick a template, or choose what to make with the button at the top, and type a name.'),
       step('2', 'Make it yours', 'Use the tabs on the right to change the style, fonts, decorations and colours. The 3D preview updates as you go.'),
       step('3', 'Print it', 'Choose Export for printing, open the file in Bambu Studio, and print each plate in its own colour.')),
     h('h4', {}, 'About and contact'),
@@ -1097,20 +1121,29 @@ function openTemplates() {
   const grid = (list, product) => h('div', { class: 'tpl-grid' }, list.map(t => h('button', {
     class: 'tpl', onclick: async () => { closeModal(); if (await loadPart(t.make(), product, `The "${t.label}" template`)) fitSoon(), toast(`Loaded the ${t.label} template`); },
   }, h('div', { class: 'emo' }, t.emo), h('b', {}, t.label), h('small', {}, t.desc))));
-  const lampFirst = state.product === 'lamp';
-  const groups = [h('div', { class: 'tpl-group' }, `🔤 Name signs (${TEMPLATES.length})`), grid(TEMPLATES, 'sign')];
-  const lamps = [h('div', { class: 'tpl-group' }, `🏮 LED lamps (${LAMP_TEMPLATES.length})`), grid(LAMP_TEMPLATES, 'lamp')];
+  const lists = { sign: TEMPLATES, lamp: LAMP_TEMPLATES, ...Object.fromEntries(ITEM_IDS.map(p => [p, ITEM_TEMPLATES.filter(t => t.product === p)])) };
+  const order = [state.product, ...ALL_PRODUCTS.filter(p => p !== state.product)];
+  const total = Object.values(lists).reduce((a, l) => a + l.length, 0);
   openModal(h('div', {},
-    h('h3', {}, 'Start from a template'), h('div', { class: 'hint' }, `${TEMPLATES.length} sign templates and ${LAMP_TEMPLATES.length} lamp templates, all fully editable. A sign template only replaces your sign, and a lamp template only replaces your lamp. Undo brings back the one you replaced.`),
-    ...(lampFirst ? [...lamps, ...groups] : [...groups, ...lamps])));
+    h('h3', {}, 'Start from a template'), h('div', { class: 'hint' }, `${total} templates, all fully editable. A template only replaces the design of its own kind (a lamp template only your lamp, and so on). Undo brings back the one you replaced.`),
+    ...order.flatMap(p => [h('div', { class: 'tpl-group' }, `${PRODUCTS[p].emo} ${PRODUCTS[p].label} (${lists[p].length})`), grid(lists[p], p)])));
 }
-$('#product').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || b.dataset.product === state.product) return;
+function switchProduct(p) {
+  if (p === state.product) return;
   pushHistory(); // keep any unsaved typing as its own undo step
-  state.product = b.dataset.product; selected = -1; viewer.firstFit = true;
+  state.product = p; selected = -1; viewer.firstFit = true;
   tab = tabsFor()[0][0];
   fitSoon(); pushHistory(); requestBuild(true); syncProduct(); renderPanel();
-});
+}
+function openProducts() {
+  openModal(h('div', {},
+    h('h3', {}, 'What do you want to make?'),
+    h('div', { class: 'hint' }, 'Each kind keeps its own design, so you can switch back and forth without losing anything.'),
+    h('div', { class: 'tpl-grid' }, Object.entries(PRODUCTS).map(([id, p]) => h('button', {
+      class: 'tpl' + (id === state.product ? ' on' : ''), onclick: () => { closeModal(); switchProduct(id); },
+    }, h('div', { class: 'emo' }, p.emo), h('b', {}, p.label), h('small', {}, p.desc))))));
+}
+$('#product').addEventListener('click', openProducts);
 $('#scene').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.scene === 'power') setScene('on', !state.lamp.scene.on); else setScene('mode', b.dataset.scene);
@@ -1136,7 +1169,7 @@ $('#views').addEventListener('click', e => { const b = e.target.closest('button'
 $('#explode').addEventListener('input', e => viewer.setExplode(+e.target.value));
 
 // ------------------------------------------------------------------ go
-window.createForPrint = window.signStudio = { viewer, get state() { return state; }, get result() { return result; } }; // for debugging in the console
+window.createForPrint = window.signStudio = { viewer, switchProduct, get state() { return state; }, get result() { return result; } }; // for debugging in the console
 registerPreviewFonts();
 syncProduct();
 renderPanel();

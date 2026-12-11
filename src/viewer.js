@@ -288,9 +288,9 @@ export class Viewer {
     const r = s.length() * 0.5;
     const vf = this.camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
     const dist = r / Math.sin(Math.min(vf, hf)) * (this.result?.lamp && this.mode !== 'plates' ? 1.4 : 1.05);
-    const standing = this.result?.pieces.some(p => p.asm && p.asm.base);
+    const standing = this.result?.pieces.some(p => p.asm && p.asm.base) || this.result?.view === 'front';
     const lamp = !!this.result?.lamp;
-    const dir = this.mode === 'plates' ? new THREE.Vector3(0, 1.2, 0.8) : lamp ? new THREE.Vector3(0.25, 0.32, 1) : standing ? new THREE.Vector3(0.35, 0.35, 1) : new THREE.Vector3(0.15, 1.1, 0.75);
+    const dir = this.mode === 'plates' ? new THREE.Vector3(0, 1.2, 0.8) : lamp ? new THREE.Vector3(0.25, 0.32, 1) : this.result?.view === 'front' ? new THREE.Vector3(0.5, 0.8, 1) : standing ? new THREE.Vector3(0.35, 0.35, 1) : new THREE.Vector3(0.15, 1.1, 0.75);
     this.controls.target.copy(c);
     this.camera.position.copy(c).add(dir.normalize().multiplyScalar(dist));
     this.camera.near = dist / 100; this.camera.far = dist * 20; this.camera.updateProjectionMatrix();

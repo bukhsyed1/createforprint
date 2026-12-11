@@ -316,3 +316,11 @@ input[type=color] { cursor: pointer; }
 /* a narrow preview: the warnings sit below the view buttons and use the full width, instead of a thin column */
 .stage { container-type: inline-size; }
 @container (max-width: 900px) { .warnings { top: 100px; max-width: calc(100% - 24px); } }
+/* product picker button (what to make) */
+.product-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--glass); border: 1px solid var(--edge); border-radius: 999px; padding: 7px 14px 7px 10px; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; transition: .15s; }
+.product-btn:hover { background: var(--glass-3); border-color: var(--edge-hi); }
+.product-btn .emo { font-size: 17px; line-height: 1; }
+.product-btn small { color: var(--muted); font-size: 11px; margin-left: 2px; }
+.tpl.on { border-color: var(--edge-hi); background: var(--glass-3); box-shadow: 0 0 0 3px rgba(125,211,252,.18); }
+textarea.txt { resize: vertical; font: inherit; font-size: 15px; line-height: 1.45; color: var(--ink); }
+@media (max-width: 600px) { .product-btn > span:not(.emo) { display: none; } }

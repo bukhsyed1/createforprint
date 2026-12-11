@@ -37,6 +37,19 @@ In the **Shadow box** style the names are never cut: the letter's holes are fill
 
 The filament list in the corner of the 3D view shows every color with its AMS slot number (or its plate, for fit-together pieces). Click a color to change it everywhere, or merge two colors into one.
 
+## Name gifts (product button, top bar)
+
+Five more products, each with its own tabs and templates. All print in one colour by default; a second colour for the name or a decoration is optional.
+
+| Product | What it is |
+| --- | --- |
+| **Desk organizer** | Big name letters standing in front of a box with compartments, with an optional taller back row. Bambu Studio adds a few small snap-off supports under overhanging letter tips. |
+| **Letter shelf** | Hollow wall letters with shelves for toy cars, figures, treasures or books. One letter per plate, capped to fit the printer, with keyholes for hanging. |
+| **Pen or plant pot** | Round, hex or square cup with a raised or engraved name. Pen pots get dividers; plant pots get a drain hole and an optional saucer. |
+| **Bookends** | A pair shaped as letters, or arch, tag or house panels with a name on the outside. |
+| **Keychains** | Type a list of names to print a whole set on one plate, with outline, tag or text-only backing. |
+
+All item templates and test variants slice in Bambu Studio without errors.
 ## LED lamps (🏮 LED lamp, top bar)
 
 A table lamp for an LED puck light (made for the Bambu Lab LED Lamp Kit 001, round puck about 59 × 8 mm). It has four parts that slide together without glue or tools:
