@@ -9,7 +9,6 @@ export const LAMP_SHAPES = {
   cylinder: 'Cylinder', oval: 'Oval', box: 'Square box', rect: 'Rectangle',
   hexagon: 'Hexagon', octagon: 'Octagon', triangle: 'Triangle', flower: 'Flower',
 };
-const PRINTER_H = { a2l: 325, a1: 256, a1mini: 180, p1: 256, h2d: 325, custom: 250 };
 
 export function createLampBuilder(M, textCS) {
   const { CrossSection: CS, Manifold: MF } = M;
@@ -378,7 +377,7 @@ export function createLampBuilder(M, textCS) {
         line_width: lw, outer_wall_line_width: lw, inner_wall_line_width: lw, wall_generator: 'arachne' } });
     if (cap) pieces.push({ id: 'cap', label: L.cap.type === 'open' ? 'Top ring' : 'Top cap', solid: cap, color: capColor, flip: true, explode: [0, 0, 1.75 * H], settings: noSup });
 
-    const printH = PRINTER_H[st.fit.printer] || 250;
+    const printH = st.fit.bedH || 250;
     if (hb - plateZ + lipH > printH || H > printH) warnFix(warnings, `The sleeve is taller than your printer can print (${printH} mm).`, { label: 'Make it fit', scale: (printH - 5) / H });
 
     // ---------- plates: one filament per plate ----------

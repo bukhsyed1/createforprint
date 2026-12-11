@@ -306,9 +306,7 @@ export function itemPanels(ui) {
       res ? sec('Plates', ...ui.plateSummary(),
         hint(res.ams ? `Some pieces have ${res.ams} colours: print them with an AMS, or pause at the layer where the colour changes and swap filament.` : 'One filament per plate. Print plate by plate and change the spool in between.')) : null,
       sec('Good to know', h('ul', { class: 'hint', style: { paddingLeft: '18px', margin: 0 } }, TIPS[p].map(t => h('li', {}, t)))),
-      sec('Export', h('div', { class: 'btnrow' },
-        btn('3MF for Bambu Studio', () => ui.doExport('bambu'), 'primary'), btn('3MF (other slicers)', () => ui.doExport('generic')), btn('STL zip', () => ui.doExport('stl'))),
-        hint('The Bambu 3MF includes the plates, the printer profile and each part\'s filament colour.')),
+      ui.exportSec('The Bambu 3MF includes the plates, the printer profile and each part\'s filament colour.'),
     ];
   };
   return P;

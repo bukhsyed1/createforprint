@@ -4,7 +4,6 @@
 import { warnFix } from './build.js';
 import { MOTIFS, makeMotif } from './motifs.js';
 
-const PRINTER_H = { a2l: 325, a1: 256, a1mini: 180, p1: 256, h2d: 325, custom: 250 };
 
 // column-major 4×4 rotations (exact for multiples of 90°)
 const cs90 = deg => { const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [Math.abs(c) < 1e-12 ? 0 : c, Math.abs(s) < 1e-12 ? 0 : s]; };
@@ -804,7 +803,7 @@ export function createItemBuilder(M, textCS) {
     pieces = pieces.filter(p => p.parts.length);
 
     const bedW = st.fit.bedW, bedD = st.fit.bedD, EM = 6, gap = product === 'keychain' ? 4 : 8;
-    const printH = PRINTER_H[st.fit.printer] || 250;
+    const printH = st.fit.bedH || 250;
     let fit = Infinity;
     const items = pieces.map(pc => {
       const whole = pc.parts.length > 1 ? MF.union(pc.parts.map(p => p.solid)) : pc.parts[0].solid;

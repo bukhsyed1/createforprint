@@ -25,7 +25,7 @@ Needs [Node.js](https://nodejs.org) (LTS). Double-click **`Start CreateForPrint.
 | **Mount** | Keyhole slots, hanging holes, or magnet pockets |
 | **Stand** | Separate slotted stand with optional embossed text (e.g. a date) |
 | **Joints** | Automatically splits signs bigger than the bed into pieces with straight, dovetail or puzzle joints |
-| **Printer** | A2L / A1 / A1 mini / P1S / H2D or a custom bed, a color limit (AMS slots), fit-to-bed, export |
+| **Printer** | Bambu Lab, Prusa, Creality, Elegoo, Anycubic, QIDI, Sovol, Flashforge and Voron printers or a custom bed (width, depth, height), a color limit (AMS slots), fit-to-bed, export |
 
 **How it prints (Style tab):**
 * **Fit-together pieces** (default): every colour is its own piece on its own plate, so no AMS is needed. The letter prints face down for a smooth front and has pockets; the names and decorations press into them. Pocket depth, fit clearance and face-down are adjustable.

@@ -2,14 +2,8 @@
 import { THEMES, MOTIFS } from './geom/motifs.js';
 import { defaultItems } from './items.js';
 
-export const PRINTERS = {
-  a2l:    { label: 'Bambu Lab A2L (330×320)', w: 330, d: 320, h: 325 },
-  a1:     { label: 'Bambu Lab A1 (256×256)', w: 256, d: 256, h: 256 },
-  a1mini: { label: 'Bambu Lab A1 mini (180×180)', w: 180, d: 180, h: 180 },
-  p1:     { label: 'Bambu Lab P1S / P2S / X1 (256×256)', w: 256, d: 256, h: 256 },
-  h2d:    { label: 'Bambu Lab H2D / H2S (325×320)', w: 325, d: 320, h: 325 },
-  custom: { label: 'Custom size', w: 250, d: 250, h: 250 },
-};
+import { PRINTERS } from './printers.js';
+export { PRINTERS };
 
 // Bambu basic PLA-like swatches
 export const SWATCHES = [
@@ -87,7 +81,7 @@ export function defaultState() {
     base: { on: false, depth: 60, height: 12, slotDepth: 8, tol: 0.4, margin: 8, color: '#ffffff', text: '', textFont: 'fredoka-700', textSize: 9, textColor: '#1f4e79' },
     assembly: { mode: 'pieces', depth: 4, tol: 0.15, faceDown: false },
     joints: { mode: 'auto', cutsX: 0, cutsY: 0, type: 'dovetail', tol: 0.25 },
-    fit: { printer: 'a2l', bedW: 330, bedD: 320, maxColors: 4 },
+    fit: { printer: 'a2l', bedW: 330, bedD: 320, bedH: 325, maxColors: 4 },
     product: 'sign',
     lamp: defaultLamp(),
     ...defaultItems(),
@@ -140,5 +134,10 @@ export function migrate(s) {
   m.deco.features = (m.deco.features || []).filter(f => MOTIFS[f.type]);
   m.deco.items = (m.deco.items || []).filter(f => MOTIFS[f.type]);
   for (const k of Object.keys(m.deco.counts || {})) if (!MOTIFS[k]) delete m.deco.counts[k];
+  // a listed printer always uses its own bed; older saves had no build height
+  const pr = PRINTERS[m.fit.printer];
+  if (!pr) m.fit.printer = 'custom';
+  else if (m.fit.printer !== 'custom') Object.assign(m.fit, { bedW: pr.w, bedD: pr.d, bedH: pr.h });
+  if (m.fit.printer === 'custom' && !s?.fit?.bedH) m.fit.bedH = PRINTERS.custom.h;
   return m;
 }

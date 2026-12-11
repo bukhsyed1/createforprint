@@ -10,6 +10,7 @@ import { PATTERNS } from './geom/patterns.js';
 import { TEMPLATES } from './presets.js';
 import { Viewer } from './viewer.js';
 import { bambu3MF, generic3MF, stlZip, download, filamentSlots } from './export.js';
+import { isBambu, slicerOf } from './printers.js';
 import { LAMP_SHAPES } from './geom/lamp.js';
 import { LAMP_PATTERNS } from './geom/lamppatterns.js';
 import { LAMP_TEMPLATES } from './lamppresets.js';
@@ -339,7 +340,7 @@ function fitFactor() {
   if (isItem(state.product)) return result.itemFit ?? 1;
   if (state.product === 'lamp') {
     const L = state.lamp, tall = L.height + (L.cap.type === 'sleeve' || L.cap.type === 'none' ? 0 : L.cap.thick);
-    return Math.min(Math.min(bw, bd) / Math.max(w, d), (P.h - 5) / tall);
+    return Math.min(Math.min(bw, bd) / Math.max(w, d), ((state.fit.bedH || P.h) - 5) / tall);
   }
   return Math.max(Math.min(bw / w, bd / d), Math.min(bw / d, bd / w));
 }
@@ -347,7 +348,7 @@ function shrinkToFit(k) {
   const P = PRINTERS[state.fit.printer] || PRINTERS.custom;
   scaleTargets(sizeTargets(), k * 0.98);
   sizeSet = null; requestBuild(); pushHistory(); renderPanel();
-  toast(`Made ${Math.round((1 - k * 0.98) * 100)}% smaller so it fits the ${P.label.replace(/ \(.*\)/, '')} without being cut into pieces`);
+  toast(`Made ${Math.round((1 - k * 0.98) * 100)}% smaller so it fits the ${state.fit.printer === 'custom' ? 'printer' : P.brand + ' ' + P.model} without being cut into pieces`);
 }
 function fitPrinter() {
   if (!resultMatches() || !result.size) { toast('Wait for the preview to finish, then try again'); return; }
@@ -799,13 +800,37 @@ P.joints = () => {
   ];
 };
 
+// printer list grouped by brand
+function printerSelect() {
+  const groups = {};
+  for (const [k, v] of Object.entries(PRINTERS)) (groups[v.brand] ||= []).push(h('option', { value: k }, v.label));
+  const s = h('select', { class: 'sel' }, Object.entries(groups).map(([b, opts]) => h('optgroup', { label: b }, opts)));
+  s.value = state.fit.printer;
+  s.addEventListener('change', () => update(st => {
+    fitSoon(); st.fit.printer = s.value;
+    if (s.value !== 'custom') Object.assign(st.fit, { bedW: PRINTERS[s.value].w, bedD: PRINTERS[s.value].d, bedH: PRINTERS[s.value].h });
+  }));
+  return s;
+}
+// export buttons: Bambu printers get the Bambu Studio 3MF first, the others the 3MF for their own slicer
+function exportSec(bambuHint) {
+  const slicer = slicerOf(state.fit.printer);
+  if (isBambu(state.fit.printer)) return sec('Export', h('div', { class: 'btnrow' },
+    btn('3MF for Bambu Studio', () => doExport('bambu'), 'primary'), btn('3MF (other slicers)', () => doExport('generic')), btn('STL zip', () => doExport('stl'))),
+    hint(bambuHint));
+  return sec('Export', h('div', { class: 'btnrow' },
+    btn(`3MF for ${slicer}`, () => doExport('generic'), 'primary'), btn('STL zip', () => doExport('stl'))),
+    hint(`Open the 3MF in ${slicer}${slicer === 'OrcaSlicer' ? '' : ', OrcaSlicer'} or Cura. Every coloured part is its own object with its colour: give each one its filament in the slicer. Pieces meant for different plates sit side by side, so move them to their own plates. Settings such as fuzzy skin are not in this file: turn them on in the slicer.`));
+}
+
 P.printer = () => {
   const slots = result ? filamentSlots(result) : [];
   const itemPrinter = isItem(state.product);
-  const printerSec = sec('Printer', selectBox('fit.printer', Object.fromEntries(Object.entries(PRINTERS).map(([k, v]) => [k, v.label])), {
-    onSet: v => update(s => { fitSoon(); s.fit.printer = v; if (v !== 'custom') { s.fit.bedW = PRINTERS[v].w; s.fit.bedD = PRINTERS[v].d; } }),
-  }),
-  state.fit.printer === 'custom' ? [slider('Bed width', 'fit.bedW', 100, 600, 1), slider('Bed depth', 'fit.bedD', 100, 600, 1)] : hint(`Bed: ${state.fit.bedW} × ${state.fit.bedD} mm`));
+  const printerSec = sec('Printer', printerSelect(),
+    state.fit.printer === 'custom'
+      ? [slider('Bed width', 'fit.bedW', 100, 600, 1), slider('Bed depth', 'fit.bedD', 100, 600, 1), slider('Build height', 'fit.bedH', 100, 600, 1)]
+      : hint(`Bed: ${state.fit.bedW} × ${state.fit.bedD} mm, ${state.fit.bedH} mm tall`),
+    hint('Not listed? Pick "Custom size" and enter your bed.'));
   if (itemPrinter) return P.iprinter(printerSec);
   if (state.product === 'lamp') return [
     h('h2', {}, 'Printer & export'), h('p', { class: 'sub' }, 'Every part prints flat on the bed without supports. Each plate uses one filament.'),
@@ -816,9 +841,7 @@ P.printer = () => {
       state.lamp.glow.on ? h('li', {}, 'Stand the glow diffuser on the base, around the ring.') : null,
       h('li', {}, 'Slide the patterned sleeve down over it.'),
       state.lamp.cap.type !== 'none' ? h('li', {}, 'Press the top on. No glue or tools needed.') : null)),
-    sec('Export', h('div', { class: 'btnrow' },
-      btn('3MF for Bambu Studio', () => doExport('bambu'), 'primary'), btn('3MF (other slicers)', () => doExport('generic')), btn('STL zip', () => doExport('stl'))),
-      hint('The Bambu 3MF includes the plates, the printer profile and each plate\'s filament color.')),
+    exportSec('The Bambu 3MF includes the plates, the printer profile and each plate\'s filament color.'),
   ];
   return [
     h('h2', {}, 'Printer & export'), h('p', { class: 'sub' }, 'Your printer, how many filament colors you can use, and export.'),
@@ -831,18 +854,16 @@ P.printer = () => {
       btn('Make it fit on one plate', () => fitToBed()),
       btn('Double size', () => scaleDesign(2)), btn('Half size', () => scaleDesign(0.5))),
       hint('Scales the letter, names and decorations together.')),
-    sec('Export', h('div', { class: 'btnrow' },
-      btn('3MF for Bambu Studio', () => doExport('bambu'), 'primary'), btn('3MF (other slicers)', () => doExport('generic')), btn('STL zip', () => doExport('stl'))),
-      hint(state.assembly?.mode === 'pieces'
-        ? 'Bambu 3MF: open it in Bambu Studio → every plate is one colour. Print the plates one by one with that filament loaded, then press the pieces into the letter (a drop of glue if they are loose).'
-        : 'Bambu 3MF: open it in Bambu Studio → each part already uses the filament slot shown in the filament list. Load your AMS in that order (or re-map in the Prepare tab).')),
+    exportSec(state.assembly?.mode === 'pieces'
+      ? 'Bambu 3MF: open it in Bambu Studio → every plate is one colour. Print the plates one by one with that filament loaded, then press the pieces into the letter (a drop of glue if they are loose).'
+      : 'Bambu 3MF: open it in Bambu Studio → each part already uses the filament slot shown in the filament list. Load your AMS in that order (or re-map in the Prepare tab).'),
   ];
 };
 
 // ------------------------------------------------------------------ organizer, shelf, pot, bookend and keychain panels
 Object.assign(P, itemPanels({
   h, sec, hint, row, slider, toggle, segmented, selectBox, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg,
-  set, update, get, state: () => state, result: () => (resultMatches() ? result : null), overallSize, plateSummary, doExport, filamentSlots,
+  set, update, get, state: () => state, result: () => (resultMatches() ? result : null), overallSize, plateSummary, doExport, filamentSlots, exportSec,
 }));
 
 // ------------------------------------------------------------------ lamp panels
