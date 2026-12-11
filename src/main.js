@@ -567,9 +567,17 @@ P.style = () => [
   sec('Decoration theme', themeCards()),
   sec('Names', segmented('nameCount', { 1: 'One name', 2: 'Two names', 3: 'Three names' })),
   sec('Main colors',
-    row('Letter / shape', colorPicker('letter.color')),
+    row(state.style === 'giftbox' ? 'Box' : 'Letter / shape', colorPicker('letter.color')),
+    // the style's own second part (lid, diffuser, backing, face, floor or inside)
+    ...secondColorRow(),
     ...[0, 1, 2].slice(0, state.nameCount).map(i => row(`Name ${i + 1}`, colorPicker(`names.${i}.color`)))),
 ];
+function secondColorRow() {
+  const st = state.style, so = state.styleOpts;
+  const label = { giftbox: 'Lid', led: 'Diffuser', layered: 'Backing', framed: 'Face', shadowbox: 'Inside', pattern: 'Floor', outline: 'Floor' }[st];
+  if (!label || (st === 'pattern' && so.through) || (st === 'outline' && !so.floor)) return [];
+  return [row(label, colorPicker(st === 'giftbox' || st === 'led' ? 'styleOpts.lidColor' : 'styleOpts.secondColor'))];
+}
 // Two-tone: the inner face must contrast with the names on it, or they disappear into it
 function pickStyle(id) {
   fitSoon();
