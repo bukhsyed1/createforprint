@@ -45,7 +45,9 @@ export function itemPanels(ui) {
         row(bodyLabel, colorPicker(`${p}.color`)),
         textLabel ? row(textLabel, colorPicker(`${p}.${p === 'organizer' ? 'nameColor' : 'textColor'}`, { allowNone: true, noneLabel: 'Same' })) : null,
         ...extra,
-        textLabel ? hint(AMS_HINT) : null),
+        textLabel ? hint(p === 'organizer' || p === 'bookend'
+          ? (amsOn(p) ? '"Same" keeps it all one colour. Another colour prints in the same go, with the AMS.' : '"Same" keeps the name part of the box. Pick another colour and the name becomes its own piece on its own plate, to glue on: no AMS needed.')
+          : AMS_HINT) : null),
       sec('Decoration',
         cards(`${p}.deco.type`, { none: 'None', ...Object.fromEntries(DECOS.map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])) },
           id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),

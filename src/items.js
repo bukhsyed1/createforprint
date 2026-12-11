@@ -84,9 +84,9 @@ export const SHELF_USES = {
 // Templates for the new products, shown in the Templates window next to the signs and lamps.
 const T = (product, label, emo, desc, patch) => ({ product, label, emo, desc, make: () => ({ product, [product]: { ...defaultItems()[product], ...patch } }) });
 export const ITEM_TEMPLATES = [
-  T('organizer', 'Vanity organizer', '💄', 'Tall name letters in front of three compartments.', {}),
-  T('organizer', 'Two-tier desk caddy', '🖊️', 'A taller back row for pens, a low front row for clips.', { text: 'Noah', font: 'bowlby-one', color: '#1f4e79', backRow: true, letterH: 60, boxH: 52, cells: 4 }),
-  T('organizer', 'Teacher desk tidy', '🍎', 'Raised name on the front of a four-part box.', { text: 'Ms Lopez', caps: false, font: 'fredoka-700', nameStyle: 'raised', boxH: 80, cells: 4, color: '#e8505b', letterH: 34, deco: { type: 'heart', size: 1, color: '', where: 'both' } }),
+  T('organizer', 'Vanity organizer', '💄', 'Tall name letters in front of three compartments.', { nameColor: '#ffffff' }),
+  T('organizer', 'Two-tier desk caddy', '🖊️', 'A taller back row for pens, a low front row for clips.', { text: 'Noah', font: 'bowlby-one', color: '#1f4e79', nameColor: '#f2c230', backRow: true, letterH: 60, boxH: 52, cells: 4 }),
+  T('organizer', 'Teacher desk tidy', '🍎', 'Raised name on the front of a four-part box.', { text: 'Ms Lopez', caps: false, font: 'fredoka-700', nameStyle: 'raised', boxH: 80, cells: 4, color: '#e8505b', nameColor: '#ffffff', letterH: 34, deco: { type: 'heart', size: 1, color: '', where: 'both' } }),
   T('shelf', 'Toy car letters', '🏎️', 'One colour per letter, with shelves for 1:64 cars.', {}),
   T('shelf', 'Figure shelf', '🦸', 'Deeper shelves spaced for small figures.', { text: 'Max', use: 'figures', spacing: 78, depth: 55, perLetter: false, color: '#1f4e79' }),
   T('pot', 'Name pen cup', '✏️', 'A round pen cup with a script name.', {}),
@@ -99,7 +99,7 @@ export const ITEM_TEMPLATES = [
   // ---- styled designs
   T('organizer', 'Scalloped vanity caddy', '🐚', 'Scalloped top, a white outline round tall letters.', { text: 'Bella', font: 'titan-one', top: 'scallop', outline: 3, outlineColor: '#ffffff', color: '#f49ac1', letterH: 60, boxH: 50, boxD: 70, cells: 3 }),
   T('organizer', 'Ribbed makeup organizer', '💅', 'Ribbed walls and a gentle arch, like a store-bought caddy.', { text: 'Chloe', caps: false, font: 'pacifico', surface: 'ribs', top: 'arch', color: '#f5f0e6', nameColor: '#c9a227', letterH: 70, boxH: 70, cells: 3, bold: 0.6 }),
-  T('organizer', 'Wavy craft caddy', '🌊', 'A wavy top edge and grooved walls.', { text: 'Leo', font: 'bowlby-one', top: 'wave', surface: 'grooves', color: '#4fa3e0', letterH: 70, boxH: 60, cells: 3, wall: 2.6 }),
+  T('organizer', 'Wavy craft caddy', '🌊', 'A wavy top edge and grooved walls.', { text: 'Leo', font: 'bowlby-one', top: 'wave', surface: 'grooves', color: '#4fa3e0', nameColor: '#ffffff', letterH: 70, boxH: 60, cells: 3, wall: 2.6 }),
   T('organizer', 'Stepped desk tidy', '📐', 'Compartments that step up in the middle, with a back row.', { text: 'Ethan', font: 'anton', top: 'steps', cells: 5, backRow: true, backCells: 3, color: '#2f3640', nameColor: '#f28c38', letterH: 64, boxH: 56 }),
   T('organizer', 'Sticker-style name caddy', '🏷️', 'Letters with a thick contrasting outline, like a sticker.', { text: 'Zoe', font: 'titan-one', outline: 4.5, outlineColor: '#9b6dd6', color: '#ffffff', letterH: 64, boxH: 50, cells: 2, deco: { type: 'star', size: 0.7, color: '', where: 'both' } }),
   T('shelf', 'Cubby letters', '🧱', 'Shelves and upright dividers: one box per toy car.', { text: 'Sam', layout: 'cubbies', cubbyW: 78, bevel: 1.2, letterH: 250 }),
