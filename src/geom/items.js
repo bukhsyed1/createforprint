@@ -19,6 +19,8 @@ function mul(A, B) { // A·B, column-major
 }
 // Stand a flat outline up: (u, v) on the outline -> (x = u, z = v); the thickness goes towards the front (-Y).
 const STAND = Rx(90);
+// Lay a side profile along X: (u, v, w) -> (x = w, y = u, z = v).
+const ALONG_X = [0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1];
 // Bookend face: (u, v, w) -> (x = -w, y = -u, z = v), so it reads correctly from the left end of the row.
 const SIDE = [0, -1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0, 1];
 
@@ -138,8 +140,9 @@ export function createItemBuilder(M, textCS) {
     const str = (O.caps ? O.text.toUpperCase() : O.text).trim();
     const nameCol = O.nameColor || O.color, decoCol = O.deco.color || nameCol;
     const wall = O.wall, raised = O.nameStyle === 'raised', front = O.nameStyle === 'front';
+    const frontH = O.top === 'slant' ? O.boxH * 0.55 : O.boxH; // how tall the front wall is
     let h = O.letterH;
-    if (raised && h > O.boxH - 10) { h = O.boxH - 10; warnFix(W, 'The name is taller than the front of the box, so it was made smaller.', { label: 'Use that size', set: { 'organizer.letterH': Math.max(10, Math.floor(h)) } }); }
+    if (raised && h > frontH - 10) { h = frontH - 10; warnFix(W, 'The name is taller than the front of the box, so it was made smaller.', { label: 'Use that size', set: { 'organizer.letterH': Math.max(10, Math.floor(h)) } }); }
     let name = O.nameStyle !== 'none' ? (front ? standingText(O.font, str, h, O.spacing, O.bold) : txt(O.font, str, h, O.spacing, O.bold)) : EMPTY();
     let deco = O.nameStyle !== 'none' ? decoBeside(name, O.deco, h, front) : EMPTY();
     [name, deco] = centre(name, deco);
@@ -173,7 +176,7 @@ export function createItemBuilder(M, textCS) {
       return pts;
     };
     // the top edge of a row of compartments, as an outline in (x, height); every shape only rises, so no overhangs
-    const topEdge = (w, H, n) => {
+    const topEdge = (w, H, n, spans) => {
       const kind = O.top || 'flat', x0 = -w / 2 - 5, x1 = w / 2 + 5;
       if (kind === 'scallop') {
         const m = Math.max(2, Math.round(w / 20)), r = w / (2 * m);
@@ -190,17 +193,17 @@ export function createItemBuilder(M, textCS) {
         return CS.nonZero([pts]);
       }
       if (kind === 'steps' && n > 1) {
-        const iw = w - 2 * wall, cw = (iw - (n - 1) * wall) / n, c = [];
+        const c = [];
         for (let i = 0; i < n; i++) {
           const lv = 1 - Math.abs(i - (n - 1) / 2) / ((n - 1) / 2) * 0.32;
-          const xa = i === 0 ? x0 : -iw / 2 + i * (cw + wall) - wall / 2, xb = i === n - 1 ? x1 : -iw / 2 + (i + 1) * (cw + wall) - wall / 2;
+          const xa = i === 0 ? x0 : spans[i][0] - wall / 2, xb = i === n - 1 ? x1 : spans[i][1] + wall / 2;
           c.push(CS.square([xb - xa + 0.02, H * lv]).translate([xa - 0.01, 0]));
         }
         return CS.union(c);
       }
       return null;
     };
-    const box = (w, d, y0, H, n) => {
+    const box = (w, d, y0, H, n, isFront) => {
       let outer = roundRect(w, d, O.corner).translate([0, y0 + d / 2]);
       if (surface !== 'plain') { // ribs stand out from the walls; grooves are cut into them
         const pts = pointsAlong(outer, surface === 'ribs' ? 6 : 6.5);
@@ -208,16 +211,43 @@ export function createItemBuilder(M, textCS) {
         outer = surface === 'ribs' ? outer.add(circ(1.6)) : outer.subtract(circ(Math.min(1.3, wall - 1)));
       }
       let solid = outer.extrude(H);
-      const iw = w - 2 * wall, cw = (iw - (n - 1) * wall) / n;
-      const cells = [];
-      for (let i = 0; i < n; i++) cells.push(roundRect(cw, d - 2 * wall, Math.max(0.5, O.corner - wall)).translate([-iw / 2 + cw / 2 + i * (cw + wall), y0 + d / 2]));
+      // compartment widths: all the same, a wide one in the middle, or a wide one at the end for a note pad
+      const iw = w - 2 * wall, plan = isFront ? O.cellPlan || 'equal' : 'equal';
+      const wt = [...Array(n).keys()].map(i => plan === 'wide' && n >= 3 && (n % 2 ? i === (n - 1) / 2 : i === n / 2 - 1 || i === n / 2) ? (n % 2 ? 2 : 1.5)
+        : plan === 'notes' && n > 1 && i === n - 1 ? 2.2 : 1);
+      const sum = wt.reduce((a, b) => a + b, 0), avail = iw - (n - 1) * wall, spans = [];
+      let x = -iw / 2;
+      for (const k of wt) { const cw = avail * k / sum; spans.push([x, x + cw]); x += cw + wall; }
+      const cells = [], rr = Math.max(0.5, O.corner - wall), dd = d - 2 * wall;
+      const rows = plan === 'grid' && dd > 2 * 18 + wall ? 2 : 1, rd = (dd - (rows - 1) * wall) / rows;
+      for (const [a, b] of spans) for (let j = 0; j < rows; j++) cells.push(roundRect(b - a, rd, rr).translate([(a + b) / 2, y0 + wall + rd / 2 + j * (rd + wall)]));
       solid = solid.subtract(CS.union(cells).extrude(H).translate([0, 0, O.floor]));
-      const edge = topEdge(w, H, n);
+      const edge = topEdge(w, H, n, spans);
       if (edge) solid = solid.intersect(edge.extrude(d + 20).transform(STAND).translate([0, y0 + d + 10, 0]));
+      if (isFront && O.top === 'slant') { // lower at the front, rising to the back
+        const fh = H * 0.55, prof = CS.nonZero([[[y0 - 10, -1], [y0 + d + 10, -1], [y0 + d + 10, H + 1], [y0 + d, H], [y0, fh]]]);
+        solid = solid.intersect(prof.extrude(w + 40).transform(ALONG_X).translate([-w / 2 - 20, 0, 0]));
+      }
       return solid;
     };
-    let body = box(BW, O.boxD, 0, O.boxH, O.cells);
-    if (O.backRow) body = body.add(box(BW, O.backD + wall, O.boxD - wall, Math.max(O.backH, O.boxH + 10), O.backCells));
+    let body = box(BW, O.boxD, 0, O.boxH, O.cells, true);
+    if (O.backRow) {
+      const bH = Math.max(O.backH, O.boxH + 10), bs = O.backStyle || 'box';
+      if (bs === 'box') body = body.add(box(BW, O.backD + wall, O.boxD - wall, bH, O.backCells));
+      else { // a row of pen cups behind the box, the middle ones tallest; neighbours share a wall
+        const n = Math.max(1, O.backCells), hex = bs === 'hex';
+        let r = Math.min(45, Math.max(14, (O.backD + wall) / 2 + 6));
+        const step = c => (hex ? c * Math.sqrt(3) : 2 * c) - wall;
+        if (n * step(r) + wall > BW) r = Math.max(12, (BW - wall) / n + wall) / (hex ? Math.sqrt(3) : 2);
+        const sp = step(r), cups = [], holes = [];
+        for (let i = 0; i < n; i++) {
+          const x = (i - (n - 1) / 2) * sp, y = O.boxD - wall + r, hh = Math.max(O.boxH + 8, bH * (n > 1 ? 1 - 0.2 * Math.abs(i - (n - 1) / 2) / ((n - 1) / 2) : 1));
+          const out = hex ? CS.circle(r, 6).rotate(30) : CS.circle(r, 96), inn = out.offset(-wall, 'Round');
+          cups.push(out.translate([x, y]).extrude(hh)); holes.push(inn.translate([x, y]).extrude(hh).translate([0, 0, O.floor]));
+        }
+        body = body.add(MF.union(cups).subtract(MF.union(holes)));
+      }
+    }
 
     // name: standing in front of the box (fused to its front) or raised on the front wall
     const sink = front ? Math.min(wall, 1.2) : 0.4;
@@ -226,7 +256,7 @@ export function createItemBuilder(M, textCS) {
     const place = (cs, dd = depth) => {
       if (isEmpty(cs)) return null;
       let s = cs.extrude(dd + sink).transform(STAND).translate([0, sink, 0]);
-      if (raised) s = s.translate([0, 0, (O.boxH - h) / 2]);
+      if (raised) s = s.translate([0, 0, (frontH - h) / 2]);
       return s;
     };
     const parts = colourParts([
@@ -238,7 +268,7 @@ export function createItemBuilder(M, textCS) {
     // Letters stand upright, so a few spots can overhang: the top of an S, the bottom of an O, where two
     // letters touch. Bambu Studio adds small snap-off supports under just those spots (none under the
     // crossbars of A and H, which bridge fine). Nothing else on the organizer needs support.
-    return [{ id: 'organizer', label: 'Organizer', parts, R: I4, explode: [0, 0, 0], settings: front && !isEmpty(group) ? { enable_support: '1', support_type: 'normal(auto)', bridge_no_support: '1' } : null }];
+    return [{ id: 'organizer', label: 'Organizer', parts, R: I4, explode: [0, 0, 0], settings: front && !isEmpty(group) ? { enable_support: '1', support_type: 'normal(auto)', bridge_no_support: '1', ...(O.fuzzy ? FUZZY : {}) } : O.fuzzy ? FUZZY : null }];
   }
   // ---------------------------------------------------------------- letter shelf
   function shelf(S, st, W) {
@@ -386,38 +416,124 @@ export function createItemBuilder(M, textCS) {
     diamonds: (a, z, N, H, pitch) => 1 - (Math.abs(fract(N * a / (2 * Math.PI)) - 0.5) + Math.abs(fract(z / pitch) - 0.5)),
     quilted:  (a, z, N, H, pitch) => 0.5 + 0.5 * Math.cos(N * a) * Math.cos(2 * Math.PI * z / pitch),
     rings:    (a, z) => 0.5 + 0.5 * Math.cos(2 * Math.PI * z / 7),
+    // a raised criss-cross mesh, like a woven basket
+    lattice:  (a, z, N, H, pitch) => { const u = N * a / (2 * Math.PI); return Math.max(line(u + z / pitch, 0.24), line(u - z / pitch, 0.24)); },
+    // columns of knitted V stitches
+    knit:     (a, z, N, H, pitch) => { const c = fract(N * a / (2 * Math.PI)); return Math.pow(Math.sin(Math.PI * c), 0.6) * (0.45 + 0.55 * (0.5 + 0.5 * Math.cos(2 * Math.PI * (z / (pitch * 0.9) + 1.1 * Math.abs(c - 0.5))))); },
+    // irregular raised stones with grooves between them
+    stones:   (a, z, N, H, pitch) => stoneCells(a, z, Math.max(4, Math.round(N / 1.6)), pitch * N / Math.max(4, Math.round(N / 1.6))),
+    // raised hexagons with grooves between them
+    honeycomb:(a, z, N, H, pitch) => hexCells(N * a / (2 * Math.PI), z / pitch),
+    // rounded canes with a node every few centimetres
+    bamboo:   (a, z, N) => { const u = N * a / (2 * Math.PI), c = fract(u + 0.5) - 0.5, i = ((Math.round(u) % N) + N) % N, col = Math.sqrt(Math.max(0, 1 - 4 * c * c)); const zz = (fract(z / 42 + hash2(i, 7)) - 0.5) * 42; return Math.min(1, 0.85 * col + 0.3 * Math.exp(-((zz / 1.1) ** 2)) * Math.sqrt(col)); },
+    // soft rounded ribs that sweep round the pot
+    swirl:    (a, z, N, H) => Math.sqrt(Math.abs(Math.cos(N * (a + 2.2 * z / H * Math.min(1, 50 / Math.max(20, H)) ) / 2))),
+    // uneven horizontal ripples, like thrown pottery
+    ripples:  (a, z, N, H) => { const p = H / Math.max(4, Math.round(N / 2)); return 0.5 + 0.5 * Math.cos(2 * Math.PI * (z + 2.2 * Math.sin(3 * a) + 1.4 * Math.sin(5 * a + 1.3) + Math.sin(2 * a + z / 23)) / p); },
+    // overlapping scales, rows offset like a fish or a pine cone
+    scales:   (a, z, N, H, pitch) => { const ps = pitch * 0.85, row = Math.floor(z / ps), cx = fract(N * a / (2 * Math.PI) + (row % 2 ? 0.5 : 0)) - 0.5, cz = fract(z / ps); const r = Math.hypot(2 * cx, 1 - cz); return 0.25 + 0.75 * smooth01((1 - r) / 0.35); },
   };
+  // pot silhouettes: how wide the pot is at height z, as a share of its width (before the top-width taper)
+  const POT_PROFILE = {
+    straight: () => 1,
+    rounded:  (u, R, H) => { const c = Math.min(R * 0.14, 9), h = Math.min(2.4 * c, H / 3), z = u * H; const g = z < h ? (1 - z / h) ** 2 : z > H - h ? ((z - (H - h)) / h) ** 2 : 0; return 1 - c * g / R; },
+    barrel:   u => 1 - 0.13 * (2 * u - 1) ** 2,
+    bowl:     u => 1 - 0.3 * ((u - 0.48) / 0.52) ** 2,
+    tulip:    u => 0.8 + 0.2 * smooth01(u * 1.15),
+    cauldron: u => 1 - 0.26 * ((u - 0.38) / 0.62) ** 2,
+  };
+  function smooth01(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  function line(x, w) { return smooth01(1 - Math.abs(fract(x + 0.5) - 0.5) / w); }
+  const hash2 = (i, j) => fract(Math.sin(i * 127.1 + j * 311.7) * 43758.5453);
+  function stoneCells(a, z, nx, cell) { // Voronoi cells on the unrolled pot; nx cells round it, wrapping
+    const x = (a / (2 * Math.PI) + 0.5) * nx, y = z / cell, i0 = Math.floor(x), j0 = Math.floor(y);
+    let d1 = 9, d2 = 9;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const i = i0 + di, j = j0 + dj, iw = ((i % nx) + nx) % nx;
+      const px = i + 0.15 + 0.7 * hash2(iw, j), py = j + 0.15 + 0.7 * hash2(iw + 57, j + 13);
+      const d = Math.hypot(x - px, y - py);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    return smooth01((d2 - d1) / 0.22) * (0.88 + 0.12 * (1 - Math.min(1, d1)));
+  }
+  function hexCells(x, y) { // pointy-top hexagons, flat-to-flat 1, edge grooves
+    const rx = 1, ry = Math.sqrt(3), m = (v, p) => v - p * Math.floor(v / p);
+    const ax = m(x, rx) - 0.5, ay = m(y, ry) - ry / 2, bx = m(x - 0.5, rx) - 0.5, by = m(y - ry / 2, ry) - ry / 2;
+    const [gx, gy] = ax * ax + ay * ay < bx * bx + by * by ? [ax, ay] : [bx, by];
+    const hd = Math.max(Math.abs(gx), (Math.abs(gx) * 0.5 + Math.abs(gy) * Math.sqrt(3) / 2));
+    return smooth01((0.5 - hd) / 0.1);
+  }
+  // Little faces for pots: eyes and a mouth, as one outline about h tall, centred on x, sitting on y = 0.
+  function faceCS(kind, h) {
+    const sw = Math.max(1.4, h * 0.075), ex = 0.27 * h, out = [];
+    const dot = (x, y) => CS.circle(Math.max(1.6, h * 0.085), 32).translate([x, y]);
+    const arc = (x, y, r, up) => { // half a ring, with round ends
+      const ring = CS.circle(r + sw / 2, 48).subtract(CS.circle(r - sw / 2, 48)).intersect(CS.square([2 * r + 2 * sw, r + sw]).translate([-r - sw, up ? 0 : -r - sw]));
+      return ring.add(CS.circle(sw / 2, 16).translate([-r, 0])).add(CS.circle(sw / 2, 16).translate([r, 0])).translate([x, y]);
+    };
+    if (kind === 'happy') out.push(arc(-ex, 0.6 * h, 0.1 * h, true), arc(ex, 0.6 * h, 0.1 * h, true));
+    else if (kind === 'sleepy') out.push(arc(-ex, 0.66 * h, 0.1 * h, false), arc(ex, 0.66 * h, 0.1 * h, false));
+    else if (kind === 'wink') out.push(dot(-ex, 0.64 * h), arc(ex, 0.6 * h, 0.1 * h, true));
+    else out.push(dot(-ex, 0.64 * h), dot(ex, 0.64 * h));
+    if (kind === 'cat') {
+      out.push(CS.nonZero([[[-0.07 * h, 0.47 * h], [0, 0.39 * h], [0.07 * h, 0.47 * h]]]));
+      out.push(arc(-0.065 * h, 0.36 * h, 0.065 * h, false), arc(0.065 * h, 0.36 * h, 0.065 * h, false));
+      for (const s of [-1, 1]) for (const ang of [-12, 0, 12]) out.push(roundRect(0.26 * h, sw * 0.8, sw * 0.4).rotate(s * ang).translate([s * 0.42 * h, 0.4 * h + ang * 0.004 * h * s * s]));
+    } else out.push(arc(0, 0.38 * h, kind === 'sleepy' ? 0.1 * h : 0.17 * h, false));
+    const cs = CS.union(out), b = cs.bounds();
+    return cs.translate([-(b.min[0] + b.max[0]) / 2, -b.min[1]]);
+  }
   function pot(P, W) {
     const R = P.dia / 2, H = P.height, t = P.taper, plant = P.use === 'plant';
     const tex = POT_TEX[P.texture] ? P.texture : 'smooth', A = tex === 'smooth' ? 0 : P.texDepth ?? 1.6, N = Math.round(P.texN || 24);
     const bands = P.bands || 'none', rim = bands === 'rim' || bands === 'both', foot = bands === 'foot' || bands === 'both';
+    const baseH = Math.max(0, Math.min(P.baseH || 0, H * 0.6)), Ab = A + 1.2; // the two-tone band round the bottom
+    // the silhouette, softened if it would make walls slope more than about 40°
+    const profFn = POT_PROFILE[P.profile] || POT_PROFILE.straight;
+    let amt = 1;
+    if (P.profile && P.profile !== 'straight') {
+      let worst = 0;
+      for (let i = 0; i < 100; i++) worst = Math.max(worst, Math.abs(profFn((i + 1) / 100, R, H) - profFn(i / 100, R, H)) * R / (H / 100));
+      if (worst > 0.85) amt = 0.85 / worst;
+    }
+    const prof = z => 1 + (profFn(Math.max(0, Math.min(1, z / H)), R, H) - 1) * amt;
+    const curved = P.profile && P.profile !== 'straight';
     let shape, face; // face: distance from the centre to the front, where the name goes
     if (P.shape === 'hex') { shape = rounded(CS.circle(R, 6), Math.min(P.corner, R * 0.3)); face = R * Math.cos(Math.PI / 6); }
     else if (P.shape === 'octagon') { shape = rounded(CS.circle(R, 8).rotate(22.5), Math.min(P.corner, R * 0.2)); face = R * Math.cos(Math.PI / 8); }
     else if (P.shape === 'square') { shape = roundRect(2 * R, 2 * R, Math.min(P.corner, R * 0.6)); face = R; }
-    else { shape = CS.circle(R, A || rim || foot ? 360 : 128); face = R; }
-    const at = z => 1 + (t - 1) * z / H; // how much wider (or narrower) the pot is at height z
-    const warpOuter = A > 0 || rim || foot;
-    let body = warpOuter ? (P.shape === 'round' ? shape : densify(shape, 1.2)).extrude(H, Math.max(1, Math.ceil(H / 1.2)), 0, [t, t]) : shape.extrude(H, 0, 0, [t, t]);
+    else { shape = CS.circle(R, A || rim || foot || baseH || curved ? 360 : 128); face = R; }
+    const at = z => (1 + (t - 1) * z / H) * prof(z); // how much wider (or narrower) the pot is at height z
+    const warpOuter = A > 0 || rim || foot || baseH > 0 || curved;
+    let body = warpOuter ? (P.shape === 'round' ? shape : densify(shape, 1.2)).extrude(H, Math.max(1, Math.ceil(H / 1.2))) : shape.extrude(H, 0, 0, [t, t]);
     let label = null; // where the name sits, kept smooth: [half width (mm along the surface), bottom, top]
-    // the name: its size and height on the pot are worked out first, so the texture can leave room for it
+    // the name (and a face above it): its size and height on the pot are worked out first, so the texture can leave room
     let name = txt(P.font, P.text, P.textH, 0, P.bold), deco = decoBeside(name, P.deco, P.textH, false);
+    if (P.face && P.face !== 'none') {
+      const f = faceCS(P.face, Math.min(H, 2 * R) * 0.6 * (P.faceSize || 1));
+      if (isEmpty(name)) name = f;
+      else { const top = CS.union([name, deco].filter(c => !isEmpty(c))).bounds().max[1]; name = name.add(f.translate([0, top + Math.max(3, P.textH * 0.25)])); }
+    }
     [name, deco] = centre(name, deco);
     const grp = CS.union([name, deco].filter(c => !isEmpty(c)));
     let nb = null, k = 1, zc = 0, gh = 0;
     if (!isEmpty(grp)) {
       nb = grp.bounds(); const gw = nb.max[0] - nb.min[0]; gh = nb.max[1] - nb.min[1];
-      const room = P.shape === 'round' ? Math.PI * R * Math.min(1, t) * 0.9
+      const tMin = Math.min(at(0), at(H / 2), at(H));
+      const room = P.shape === 'round' ? Math.PI * R * tMin * 0.9
         : P.shape === 'hex' ? R - 1.2 * Math.min(P.corner, R * 0.3) - 4
         : P.shape === 'octagon' ? 2 * R * Math.sin(Math.PI / 8) - 0.8 * Math.min(P.corner, R * 0.2) - 4
         : 2 * R - 2 * Math.min(P.corner, R * 0.6) - 6;
-      if (gw > room) { k = room / gw; warnFix(W, 'The name is wider than the front of the pot, so it was made smaller.', { label: 'Use that size', set: { 'pot.textH': Math.max(5, Math.floor(P.textH * k)) } }); }
-      const lo = P.floor + 4 + (foot ? 7 : 0), hi = H - 4 - (rim ? 8 : 0) - gh * k;
-      zc = lo + Math.max(0, hi - lo) * P.pos;
+      const lo = P.floor + 4 + (foot ? 7 : 0) + (baseH ? baseH + Ab : 0), top = H - 4 - (rim ? 8 : 0);
+      if (gw > room) k = room / gw;
+      if (gh * k > top - lo) k = Math.max(0.05, (top - lo) / gh);
+      if (k < 1) warnFix(W, 'The name is too big for the front of the pot, so it was made smaller.', { label: 'Use that size', set: { 'pot.textH': Math.max(5, Math.floor(P.textH * k)) } });
+      zc = lo + Math.max(0, top - gh * k - lo) * P.pos;
       label = [gw * k / 2 + 4, zc - 3, zc + gh * k + 3];
     }
+    const RA = Math.max(1.2, A * 0.9);
     if (warpOuter) {
-      const R0 = face * at(zc + gh * k / 2), pitch = 2 * Math.PI * R / Math.max(3, N), RA = Math.max(1.2, A * 0.9);
+      const R0 = face * at(zc + gh * k / 2), pitch = 2 * Math.PI * R / Math.max(3, N);
       const fn = POT_TEX[tex];
       body = body.warp(v => {
         const r = Math.hypot(v[0], v[1]); if (r < 1e-6) return;
@@ -434,25 +550,38 @@ export function createItemBuilder(M, textCS) {
         // a rim round the top and a foot round the bottom; the rim's underside is a 45° slope
         if (rim) d = Math.max(d, z > H - 6 ? A + RA : z > H - 6 - (A + RA) ? z - (H - 6 - (A + RA)) : 0);
         if (foot) d = Math.max(d, z < 5 ? A + RA : z < 5 + (A + RA) ? 5 + (A + RA) - z : 0);
-        const s = (r + d) / r; v[0] *= s; v[1] *= s;
+        // a smooth band round the bottom, for a second colour
+        if (baseH) d = Math.max(d, z < baseH ? Ab : z < baseH + Ab ? baseH + Ab - z : 0);
+        const s = (r * at(z) + d) / r; v[0] *= s; v[1] *= s;
       });
     }
-    // hollow inside, same slope as the outside
-    const iz0 = P.floor, s0 = at(iz0), s1 = at(H + 1);
-    const inCS = shape.offset(-P.wall / Math.max(0.5, s0), 'Round');
-    const hollow = inCS.scale([s0, s0]).extrude(H + 1 - iz0, 0, 0, [s1 / s0, s1 / s0]).translate([0, 0, iz0]);
+    const outer = body;
+    // hollow inside, following the outside
+    const iz0 = P.floor;
+    let hollow;
+    if (!curved) {
+      const s0 = at(iz0), s1 = at(H + 1);
+      hollow = shape.offset(-P.wall / Math.max(0.5, s0), 'Round').scale([s0, s0]).extrude(H + 1 - iz0, 0, 0, [s1 / s0, s1 / s0]).translate([0, 0, iz0]);
+    } else {
+      const inCS = shape.offset(-P.wall, 'Round');
+      hollow = (P.shape === 'round' ? inCS : densify(inCS, 1.5)).extrude(H + 1 - iz0, Math.max(1, Math.ceil((H + 1 - iz0) / 1.2))).translate([0, 0, iz0]).warp(v => {
+        const r = Math.hypot(v[0], v[1]); if (r < 1e-6) return;
+        const s = at(Math.min(H, v[2])), f = (r * s + P.wall * (s - 1)) / r; v[0] *= f; v[1] *= f;
+      });
+    }
     body = body.subtract(hollow);
     if (P.inside !== 'open' && !plant) {
-      const dh = Math.max(10, H * 0.6), bars = [CS.square([2 * R * 1.2, P.wall], true)];
-      if (P.inside === 'cross') bars.push(CS.square([P.wall, 2 * R * 1.2], true));
-      body = body.add(CS.union(bars).extrude(dh).translate([0, 0, iz0 - 0.2]).intersect(shape.extrude(H)));
+      const dh = Math.max(10, H * 0.6), bars = [CS.square([2 * R * 1.4, P.wall], true)];
+      if (P.inside === 'cross') bars.push(CS.square([P.wall, 2 * R * 1.4], true));
+      body = body.add(CS.union(bars).extrude(dh).translate([0, 0, iz0 - 0.2]).intersect(outer));
     }
     if (plant && P.drain) body = body.subtract(CS.circle(5, 32).extrude(P.floor + 2).translate([0, 0, -1]));
 
     // the name, on the front
+    let n = null, d = null;
+    const engr = P.style === 'engraved';
     if (nb) {
       const b = nb;
-      const engr = P.style === 'engraved';
       const sinkIn = engr ? 1 : 0.6, out = engr ? 1 : P.raise;
       const wrap = cs => {
         if (isEmpty(cs)) return null;
@@ -466,29 +595,30 @@ export function createItemBuilder(M, textCS) {
           v[2] = z;
         });
       };
-      const n = wrap(name), d = wrap(deco);
-      if (engr) { body = body.subtract(MF.union([n, d].filter(Boolean))); }
-      else {
-        const parts = colourParts([
-          { label: 'Pot', color: P.color, solid: body },
-          { label: 'Name', color: P.textColor || P.color, solid: n },
-          { label: 'Decoration', color: P.deco.color || P.textColor || P.color, solid: d },
-        ]);
-        return potPieces(P, shape, parts);
-      }
+      n = wrap(name); d = wrap(deco);
+      if (engr) { body = body.subtract(MF.union([n, d].filter(Boolean))); n = d = null; }
     }
-    return potPieces(P, shape, [{ label: 'Pot', color: P.color, solid: body }]);
+    const baseCol = P.baseColor || P.color;
+    const parts = colourParts([
+      { label: 'Pot', color: P.color, solid: body },
+      { label: 'Base', color: baseCol, solid: baseH && baseCol.toLowerCase() !== P.color.toLowerCase() ? body.intersect(CS.square([4 * R + 40, 4 * R + 40], true).extrude(baseH)) : null },
+      { label: 'Name', color: P.textColor || P.color, solid: n },
+      { label: 'Decoration', color: P.deco.color || P.textColor || P.color, solid: d },
+    ]);
+    // the saucer goes round the foot of the pot, past anything that stands out there
+    const ext = Math.max(A + (bands !== 'none' ? RA : 0), baseH ? Ab : 0), s0 = at(0);
+    return potPieces(P, (s0 === 1 ? shape : shape.scale([s0, s0])).offset(6 + ext, 'Round'), parts);
   }
-  function potPieces(P, shape, parts) {
+  // Bambu Studio's fuzzy skin: a matte, slightly rough outside wall that hides layer lines
+  const FUZZY = { fuzzy_skin: 'external', fuzzy_skin_thickness: '0.2', fuzzy_skin_point_distance: '0.5' };
+  function potPieces(P, sc, parts) {
     const plant = P.use === 'plant', lift = plant && P.saucer ? 3.6 : 0;
-    const pieces = [{ id: 'pot', label: plant ? 'Plant pot' : 'Pen pot', parts: parts.map(p => ({ ...p, solid: lift ? p.solid.translate([0, 0, lift]) : p.solid })), R: I4, explode: [0, 0, lift ? 60 : 0] }];
+    const pieces = [{ id: 'pot', label: plant ? 'Plant pot' : 'Pen pot', parts: parts.map(p => ({ ...p, solid: lift ? p.solid.translate([0, 0, lift]) : p.solid })), R: I4, explode: [0, 0, lift ? 60 : 0], settings: P.fuzzy ? FUZZY : null }];
     if (plant && P.saucer) {
-      const bands = P.bands || 'none', A = P.texture && P.texture !== 'smooth' ? P.texDepth ?? 1.6 : 0;
-      const sc = shape.offset(6 + A + (bands !== 'none' ? Math.max(1.2, A * 0.9) : 0), 'Round');
       let s = sc.extrude(12).subtract(sc.offset(-2, 'Round').extrude(20).translate([0, 0, 2]));
-      const rib = CS.union([0, 60, 120].map(a => CS.square([P.dia * 1.2, 2.4], true).rotate(a))).intersect(sc.offset(-2.5));
+      const rib = CS.union([0, 60, 120].map(a => CS.square([P.dia * 1.4, 2.4], true).rotate(a))).intersect(sc.offset(-2.5));
       s = s.add(rib.extrude(1.6).translate([0, 0, 2]));
-      pieces.push({ id: 'saucer', label: 'Saucer', parts: [{ label: 'Saucer', color: P.saucerColor || P.color, solid: s }], R: I4, explode: [0, 0, 0] });
+      pieces.push({ id: 'saucer', label: 'Saucer', parts: [{ label: 'Saucer', color: P.saucerColor || P.color, solid: s }], R: I4, explode: [0, 0, 0], settings: P.fuzzy ? FUZZY : null });
     }
     return pieces;
   }

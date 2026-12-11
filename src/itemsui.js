@@ -56,6 +56,14 @@ export function itemPanels(ui) {
       diamonds: L('M10 19 L17 12 L31 26 L38 19 M10 33 L31 12 M17 40 L38 19 M10 19 L31 40 M24 40 L38 26', 1.4),
       quilted: L('M10 12 L38 40 M10 26 L24 40 M24 12 L38 26 M38 12 L10 40 M24 12 L10 26 M38 26 L24 40', 1.4),
       rings: [16, 22, 28, 34].map(y => L(`M10 ${y} H38`)).join(''),
+      lattice: L('M10 16 L24 40 M17 12 L31 40 M24 12 L38 36 M38 16 L24 40 M31 12 L17 40 M24 12 L10 36', 1.6),
+      knit: [12, 20, 28].map(x => [16, 24, 32].map(y => L(`M${x} ${y} L${x + 4} ${y + 6} L${x + 8} ${y}`, 1.5)).join('')).join(''),
+      stones: L('M10 22 L18 20 L22 12 M18 20 L20 30 L10 32 M20 30 L30 28 L38 30 M30 28 L28 19 L38 18 M28 19 L22 12 M20 30 L24 42', 1.4),
+      honeycomb: [[16, 18], [32, 18], [24, 30], [16, 42], [32, 42], [40, 30], [8, 30]].map(([x, y]) => L(`M${x - 5} ${y - 3} L${x} ${y - 6} L${x + 5} ${y - 3} L${x + 5} ${y + 3} L${x} ${y + 6} L${x - 5} ${y + 3}Z`, 1.3)).join(''),
+      bamboo: cols(4).map(x => L(`M${x} 12 V40`, 4)).join('') + [20, 33].map(y => L(`M10 ${y} H38`, 1.2)).join(''),
+      swirl: cols(5).map(x => L(`M${x - 8} 40 Q${x} 26 ${x + 8} 12`, 2.4)).join(''),
+      ripples: [16, 23, 30, 37].map(y => L(`M10 ${y} Q17 ${y - 3} 24 ${y} T38 ${y}`, 1.6)).join(''),
+      scales: [14, 22, 30].map((y, r) => [0, 1, 2, 3].map(i => L(`M${10 + i * 8 + (r % 2) * 4 - 4} ${y} A4 4 0 0 0 ${10 + i * 8 + (r % 2) * 4 + 4} ${y}`, 1.3)).join('')).join(''),
     }[id];
     return svg('0 0 48 48', `<rect x="9" y="10" width="30" height="32" rx="4" fill="${c}"/>${lines}`);
   }
@@ -74,9 +82,17 @@ export function itemPanels(ui) {
       ui.overallSize(),
       sec('Compartments',
         slider('How many', 'organizer.cells', 1, 6, 1, ''),
+        cards('organizer.cellPlan', { equal: 'All the same', wide: 'Wide middle', notes: 'Note-pad well', grid: 'Two rows' }, id => shapeIcon({
+          equal: '<path d="M6 12 H42 V38 H6Z M9 15 V35 H17 V15Z M20 15 V35 H28 V15Z M31 15 V35 H39 V15Z" fill="FILL" fill-rule="evenodd"/>',
+          wide: '<path d="M6 12 H42 V38 H6Z M9 15 V35 H14 V15Z M17 15 V35 H31 V15Z M34 15 V35 H39 V15Z" fill="FILL" fill-rule="evenodd"/>',
+          notes: '<path d="M6 12 H42 V38 H6Z M9 15 V35 H14 V15Z M17 15 V35 H22 V15Z M25 15 V35 H39 V15Z" fill="FILL" fill-rule="evenodd"/>',
+          grid: '<path d="M6 12 H42 V38 H6Z M9 15 V23.5 H17 V15Z M20 15 V23.5 H28 V15Z M31 15 V23.5 H39 V15Z M9 26.5 V35 H17 V26.5Z M20 26.5 V35 H28 V26.5Z M31 26.5 V35 H39 V26.5Z" fill="FILL" fill-rule="evenodd"/>',
+        }[id], O.color)),
+        O.cellPlan === 'notes' ? hint('Sticky notes are 76 mm square: make the box at least 90 mm deep and add width until the end compartment is 80 mm wide.') : null,
         slider('Box height', 'organizer.boxH', 20, 220, 1), slider('Box depth (front to back)', 'organizer.boxD', 30, 200, 1),
         slider('Extra width', 'organizer.extraW', 0, 160, 1, 'mm', { hint: 'The box is as wide as the name. Add width for more room.' })),
-      sec('Top edge', cards('organizer.top', { flat: 'Straight', scallop: 'Scalloped', wave: 'Wavy', arch: 'Arched', steps: 'Stepped' }, id => shapeIcon({
+      sec('Top edge', cards('organizer.top', { flat: 'Straight', scallop: 'Scalloped', wave: 'Wavy', arch: 'Arched', steps: 'Stepped', slant: 'Sloped (side view)' }, id => shapeIcon({
+        slant: '<path d="M6 40 V26 L42 10 V40Z" fill="FILL"/>',
         flat: '<path d="M6 14 H42 V40 H6Z" fill="FILL"/>',
         scallop: '<path d="M6 40 V18 A6 6 0 0 1 18 18 A6 6 0 0 1 30 18 A6 6 0 0 1 42 18 V40Z" fill="FILL"/>',
         wave: '<path d="M6 40 V18 Q15 10 24 18 T42 18 V40Z" fill="FILL"/>',
@@ -85,8 +101,17 @@ export function itemPanels(ui) {
       }[id], O.color))),
       sec('Walls', segmented('organizer.surface', { plain: 'Smooth', ribs: 'Ribbed', grooves: 'Grooved' }), hint('Ribs stand out from the walls; grooves are cut in, like fluted pottery.')),
       sec('Back row', toggle('Add a taller row at the back', 'organizer.backRow', { hint: 'A second, taller row behind the first: pens at the back, small things at the front.' }),
-        O.backRow ? [slider('Back row height', 'organizer.backH', 30, 260, 1), slider('Back row depth', 'organizer.backD', 20, 150, 1), slider('Back compartments', 'organizer.backCells', 1, 6, 1, '')] : null),
-      sec('Build', slider('Walls', 'organizer.wall', 1.6, 4, 0.1), slider('Floor', 'organizer.floor', 1.6, 5, 0.1), slider('Corner rounding', 'organizer.corner', 0, 15, 0.5)),
+        O.backRow ? [
+          cards('organizer.backStyle', { box: 'Box', cups: 'Round pen cups', hex: 'Hexagon cups' }, id => shapeIcon({
+            box: '<path d="M6 10 H42 V38 H6Z M9 13 V35 H22.5 V13Z M25.5 13 V35 H39 V13Z" fill="FILL" fill-rule="evenodd"/>',
+            cups: '<circle cx="12" cy="24" r="7" fill="FILL"/><circle cx="24" cy="24" r="7" fill="FILL"/><circle cx="36" cy="24" r="7" fill="FILL"/>',
+            hex: '<path d="M6 20 L12 16 L18 20 V28 L12 32 L6 28Z M18 20 L24 16 L30 20 V28 L24 32 L18 28Z M30 20 L36 16 L42 20 V28 L36 32 L30 28Z" fill="FILL"/>',
+          }[id], O.color)),
+          slider('Back row height', 'organizer.backH', 30, 260, 1), slider('Back row depth', 'organizer.backD', 20, 150, 1),
+          slider(O.backStyle === 'box' || !O.backStyle ? 'Back compartments' : 'How many cups', 'organizer.backCells', 1, 6, 1, ''),
+          O.backStyle && O.backStyle !== 'box' ? hint('The middle cups are tallest. Their width follows the depth, and they shrink to fit behind the box.') : null] : null),
+      sec('Build', slider('Walls', 'organizer.wall', 1.6, 4, 0.1), slider('Floor', 'organizer.floor', 1.6, 5, 0.1), slider('Corner rounding', 'organizer.corner', 0, 15, 0.5),
+        toggle('Fuzzy skin (matte, stone-like)', 'organizer.fuzzy', { hint: 'Bambu Studio roughens the outside walls slightly, which hides layer lines.' })),
     ];
   };
   P.o_name = () => {
@@ -164,12 +189,22 @@ export function itemPanels(ui) {
         hex: '<path d="M14 8 H34 L43 24 L34 40 H14 L5 24Z" fill="FILL"/>',
         square: '<rect x="7" y="7" width="34" height="34" rx="7" fill="FILL"/>',
       }[id], c))),
-      sec('Surface', cards('pot.texture', { smooth: 'Smooth', ribs: 'Ribbed', flutes: 'Fluted', scallop: 'Scalloped', twist: 'Spiral', waves: 'Wavy', diamonds: 'Diamonds', quilted: 'Quilted', rings: 'Rings' }, id => texIcon(id, c), 'four'),
+      sec('Silhouette', cards('pot.profile', { straight: 'Straight', rounded: 'Soft edges', barrel: 'Barrel', bowl: 'Round bowl', tulip: 'Tulip', cauldron: 'Cauldron' }, id => shapeIcon({
+        straight: '<path d="M12 8 H36 V42 H12Z" fill="FILL"/>',
+        rounded: '<path d="M18 8 H30 Q38 8 38 16 V34 Q38 42 30 42 H18 Q10 42 10 34 V16 Q10 8 18 8Z" fill="FILL"/>',
+        barrel: '<path d="M14 8 H34 Q42 25 34 42 H14 Q6 25 14 8Z" fill="FILL"/>',
+        bowl: '<path d="M15 8 H33 Q46 22 33 42 H15 Q2 22 15 8Z" fill="FILL"/>',
+        tulip: '<path d="M8 8 H40 Q34 30 32 42 H16 Q14 30 8 8Z" fill="FILL"/>',
+        cauldron: '<path d="M15 8 H33 Q44 26 34 42 H14 Q4 26 15 8Z" fill="FILL"/>',
+      }[id], c)), hint('Curves are kept gentle enough to print without supports.')),
+      sec('Surface', cards('pot.texture', { smooth: 'Smooth', ribs: 'Ribbed', flutes: 'Fluted', scallop: 'Scalloped', twist: 'Spiral', swirl: 'Swirl', waves: 'Wavy', ripples: 'Ripples', diamonds: 'Diamonds', quilted: 'Quilted', lattice: 'Lattice', knit: 'Knit', stones: 'Stones', honeycomb: 'Honeycomb', bamboo: 'Bamboo', scales: 'Scales', rings: 'Rings' }, id => texIcon(id, c), 'four'),
         Pt.texture && Pt.texture !== 'smooth' ? [
-          Pt.texture !== 'rings' ? slider('How many', 'pot.texN', 6, 48, 1, '') : null,
+          Pt.texture !== 'rings' ? slider(Pt.texture === 'ripples' ? 'Ripples' : 'How many', 'pot.texN', 6, 90, 1, '') : null,
           slider('Depth', 'pot.texDepth', 0.6, 3.5, 0.1, 'mm'),
           hint('The texture stays clear of the name, so the name sits on a smooth patch.')] : null),
-      sec('Bands', segmented('pot.bands', { none: 'None', rim: 'Rim on top', foot: 'Foot', both: 'Both' })),
+      sec('Bands', segmented('pot.bands', { none: 'None', rim: 'Rim on top', foot: 'Foot', both: 'Both' }),
+        slider('Two-colour base', 'pot.baseH', 0, 60, 1, 'mm', { hint: '0 = off. A smooth band round the bottom. Give it its own colour in Colours & decor.' })),
+      sec('Finish', toggle('Fuzzy skin (matte, stone-like)', 'pot.fuzzy', { hint: 'Bambu Studio roughens the outside wall slightly, which hides layer lines. Set in the file, nothing to change by hand.' })),
       sec('Size', slider('Width', 'pot.dia', 40, 200, 1), slider('Height', 'pot.height', 30, 250, 1),
         slider('Top width', 'pot.taper', 0.7, 1.4, 0.01, '×', { hint: 'Above 1 the pot gets wider towards the top, like a flower pot.' }),
         Pt.shape !== 'round' ? slider('Corner rounding', 'pot.corner', 0, 40, 0.5) : null,
@@ -186,13 +221,17 @@ export function itemPanels(ui) {
       sec('Style', segmented('pot.style', { raised: 'Raised', engraved: 'Engraved' }),
         slider('Letter height', 'pot.textH', 6, 120, 0.5), slider('Height on the pot', 'pot.pos', 0, 1, 0.01, '', { hint: '0 = bottom, 1 = top' }),
         Pt.style === 'raised' ? slider('Raised by', 'pot.raise', 0.6, 3, 0.1) : null, slider('Boldness', 'pot.bold', 0, 2, 0.1)),
+      sec('Face', cards('pot.face', { none: 'None', smile: 'Smile', happy: 'Happy', sleepy: 'Sleepy', wink: 'Wink', cat: 'Cat' },
+        id => emojiIcon({ none: '∅', smile: '🙂', happy: '😊', sleepy: '😴', wink: '😉', cat: '🐱' }[id]), 'four'),
+        Pt.face && Pt.face !== 'none' ? slider('Face size', 'pot.faceSize', 0.5, 1.8, 0.05, '×', { hint: 'The face sits above the name, in the name\'s colour. Clear the name for a face on its own.' }) : null),
     ];
   };
   P.p_colors = () => {
     const Pt = S().pot;
     return [...head('Colours & decor', 'One colour by default.'),
-      ...colours('pot', 'Pot', Pt.style === 'raised' ? 'Name' : null,
-        Pt.use === 'plant' && Pt.saucer ? [row('Saucer', colorPicker('pot.saucerColor', { allowNone: true, noneLabel: 'Same' }))] : [])];
+      ...colours('pot', 'Pot', Pt.style === 'raised' ? 'Name' : null, [
+        Pt.baseH > 0 ? row('Base band', colorPicker('pot.baseColor', { allowNone: true, noneLabel: 'Same' })) : null,
+        Pt.use === 'plant' && Pt.saucer ? row('Saucer', colorPicker('pot.saucerColor', { allowNone: true, noneLabel: 'Same' })) : null])];
   };
 
   // ---------------- bookends

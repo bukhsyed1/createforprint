@@ -34,7 +34,7 @@ export function defaultItems() {
       nameStyle: 'front', raise: 2,
       boxH: 66, boxD: 78, cells: 3, wall: 2.4, floor: 2.4, corner: 3, extraW: 0,
       backRow: false, backH: 100, backD: 42, backCells: 2,
-      top: 'flat', surface: 'plain', outline: 0, outlineColor: '',
+      top: 'flat', surface: 'plain', outline: 0, outlineColor: '', cellPlan: 'equal', backStyle: 'box', fuzzy: false,
       color: '#f49ac1', nameColor: '', deco: deco(),
     },
     shelf: {
@@ -46,7 +46,8 @@ export function defaultItems() {
     pot: {
       use: 'pen', shape: 'round', dia: 80, height: 100, taper: 1, wall: 2.4, floor: 3, corner: 10, inside: 'open',
       text: 'Ava', font: 'pacifico', textH: 30, style: 'raised', raise: 1.6, pos: 0.5, bold: 0.4,
-      texture: 'smooth', texN: 24, texDepth: 1.6, bands: 'none',
+      texture: 'smooth', texN: 24, texDepth: 1.6, bands: 'none', profile: 'straight', baseH: 0, baseColor: '',
+      face: 'none', faceSize: 1, fuzzy: false,
       drain: true, saucer: true, color: '#7ec850', textColor: '', saucerColor: '', deco: deco(),
     },
     bookend: {
@@ -88,7 +89,7 @@ export const ITEM_TEMPLATES = [
   T('shelf', 'Toy car letters', '🏎️', 'One colour per letter, with shelves for 1:64 cars.', {}),
   T('shelf', 'Figure shelf', '🦸', 'Deeper shelves spaced for small figures.', { text: 'Max', use: 'figures', spacing: 78, depth: 55, perLetter: false, color: '#1f4e79' }),
   T('pot', 'Name pen cup', '✏️', 'A round pen cup with a script name.', {}),
-  T('pot', 'Hexagon plant pot', '🌵', 'Six-sided pot with a drain hole and a saucer.', { use: 'plant', shape: 'hex', text: 'Mia', font: 'fredoka-700', color: '#f5f0e6', dia: 110, height: 95, textH: 20 }),
+  T('pot', 'Hexagon plant pot', '🌵', 'Six-sided pot with a drain hole and a saucer.', { use: 'plant', shape: 'hex', text: 'Mia', font: 'fredoka-700', color: '#f5f0e6', dia: 110, height: 95, textH: 16 }),
   T('bookend', 'Initial bookends', '🔠', 'Two big letters that hold up the books.', {}),
   T('bookend', 'Arch bookends', '🌈', 'Arch panels with a raised name on the outside.', { shape: 'arch', left: 'Olivia', right: 'Books', caps: false, font: 'pacifico', textH: 26, color: '#9b6dd6', deco: { type: 'star', size: 1, color: '', where: 'end' } }),
   T('keychain', 'Party favour set', '🎉', 'A list of names, each on its own keychain.', {}),
@@ -125,4 +126,30 @@ export const ITEM_TEMPLATES = [
   T('keychain', 'Heart badges', '💗', 'Each name on a heart.', { names: 'Amelia\nEva', style: 'heart', font: 'pacifico', color: '#e8505b', textColor: '#ffffff', textH: 8 }),
   T('keychain', 'Round badges', '🔘', 'A round badge with the name across it.', { names: 'Leo\nMia', style: 'circle', font: 'bowlby-one', color: '#f2c230', textColor: '#2f3640', textH: 9 }),
   T('keychain', 'Framed tags', '🖼️', 'A rounded tag with a raised frame.', { names: 'Oliver', style: 'frame', font: 'fredoka-700', color: '#2f3640', textColor: '#ffffff', textH: 10 }),
+
+  // ---- modern planters and pen cups
+  T('pot', 'Pleated planter', '🤍', 'Soft rounded edges and fine pleats all round.', { use: 'plant', profile: 'rounded', texture: 'ribs', texN: 72, texDepth: 1.2, text: 'Ivy', font: 'great-vibes', color: '#f5f0e6', dia: 120, height: 85, textH: 24, bold: 0.6 }),
+  T('pot', 'Lattice planter on a base', '🕸️', 'A woven lattice above a smooth base in a second colour.', { use: 'plant', profile: 'barrel', texture: 'lattice', texN: 30, texDepth: 1.4, baseH: 24, baseColor: '#8a8f98', text: 'Monty', font: 'fredoka-700', color: '#3b3f46', textColor: '#8a8f98', dia: 120, height: 100, textH: 16 }),
+  T('pot', 'Swirl planter on a base', '🌪️', 'Rounded ribs that sweep round, on a contrasting base.', { use: 'plant', texture: 'swirl', texN: 22, texDepth: 2, baseH: 26, baseColor: '#8a8f98', text: 'Basil', font: 'pacifico', color: '#ffffff', dia: 115, height: 100, textH: 20 }),
+  T('pot', 'Knit pot', '🧶', 'Looks like a chunky knitted sweater.', { use: 'plant', texture: 'knit', texN: 16, texDepth: 2.2, text: 'Cosy', font: 'pacifico', color: '#e8505b', textColor: '#ffffff', dia: 110, height: 100, textH: 20 }),
+  T('pot', 'Stone planter', '🪨', 'Cracked-stone cells, like a pot made of pebbles.', { use: 'plant', texture: 'stones', texN: 26, texDepth: 1.6, text: 'Terra', font: 'anton', color: '#d9d4c7', dia: 115, height: 95, taper: 1.12, textH: 14, fuzzy: true }),
+  T('pot', 'Honeycomb pen cup', '🐝', 'Raised hexagons all round, honey yellow.', { texture: 'honeycomb', texN: 22, texDepth: 1.4, text: 'Honey', font: 'lobster', color: '#f2c230', textColor: '#2f3640', textH: 18 }),
+  T('pot', 'Bamboo planter', '🎋', 'Rounded canes with nodes, like a bundle of bamboo.', { use: 'plant', texture: 'bamboo', texN: 20, texDepth: 3, text: 'Zen', font: 'bowlby-one', color: '#a3b18a', dia: 105, height: 115, textH: 14 }),
+  T('pot', 'Wabi-sabi bowl', '🍵', 'A round bowl with uneven ripples, like thrown pottery.', { use: 'plant', profile: 'bowl', texture: 'ripples', texN: 22, texDepth: 1.6, text: 'Moss', font: 'great-vibes', color: '#3b3f46', textColor: '#d9d4c7', dia: 125, height: 90, textH: 22, bold: 0.6, fuzzy: true }),
+  T('pot', 'Mesh sphere planter', '🔮', 'A round pot covered in a fine mesh.', { use: 'plant', profile: 'bowl', texture: 'lattice', texN: 40, texDepth: 1.2, text: 'Luna', font: 'fredoka-700', color: '#2f3640', textColor: '#ffffff', dia: 120, height: 100, textH: 14 }),
+  T('pot', 'Happy face planter', '😊', 'A smiling cauldron pot with a name under the smile.', { use: 'plant', profile: 'cauldron', face: 'happy', text: 'Sunny', font: 'fredoka-700', color: '#e9dcc7', textColor: '#5b4636', dia: 110, height: 95, textH: 12 }),
+  T('pot', 'Sleepy cat pot', '🐱', 'A cat face that dozes on your desk.', { profile: 'rounded', face: 'cat', text: 'Miso', font: 'fredoka-700', color: '#8a8f98', textColor: '#ffffff', dia: 85, height: 90, textH: 12 }),
+  T('pot', 'Winking succulent pot', '😉', 'A little barrel pot with a wink.', { use: 'plant', profile: 'barrel', face: 'wink', texture: 'flutes', texN: 28, texDepth: 1.2, text: '', color: '#f49ac1', textColor: '#ffffff', dia: 80, height: 70, textH: 14, faceSize: 1.2, pos: 0.6 }),
+  T('pot', 'Ribbed barrel planter', '🛢️', 'A wide barrel with crisp ribs.', { use: 'plant', profile: 'barrel', texture: 'ribs', texN: 44, texDepth: 1.5, text: 'Olive', font: 'anton', color: '#6b8f71', dia: 125, height: 105, textH: 13 }),
+  T('pot', 'Fish-scale pot', '🐟', 'Overlapping scales from top to bottom.', { texture: 'scales', texN: 18, texDepth: 1.4, text: 'Finn', font: 'lobster', color: '#00a5a8', textColor: '#ffffff', textH: 20 }),
+  T('pot', 'Tulip vase cup', '🌷', 'Narrow at the foot, opening out like a tulip.', { profile: 'tulip', texture: 'flutes', texN: 24, texDepth: 1.4, bands: 'rim', text: 'Rose', font: 'great-vibes', color: '#f49ac1', dia: 85, height: 110, textH: 24, bold: 0.6 }),
+
+  // ---- desk organizers with mixed compartments
+  T('organizer', 'Pen cup trio', '🖊️', 'Three tall round pen cups behind a low front tray.', { text: 'Mia', font: 'titan-one', backRow: true, backStyle: 'cups', backCells: 3, backH: 105, backD: 46, cells: 2, cellPlan: 'equal', letterH: 60, boxH: 45, color: '#a3b18a', nameColor: '#ffffff', outline: 0 }),
+  T('organizer', 'Honeycomb desk tidy', '🐝', 'Hexagon pen cups and a front tray, like a honeycomb.', { text: 'Leo', font: 'bowlby-one', backRow: true, backStyle: 'hex', backCells: 4, backH: 110, backD: 40, cells: 3, letterH: 62, boxH: 48, color: '#f2c230', nameColor: '#2f3640' }),
+  T('organizer', 'Sticky-note caddy', '🗒️', 'A wide well for sticky notes beside the pen slots.', { text: 'Ava', font: 'fredoka-700', cellPlan: 'notes', cells: 3, boxD: 86, boxH: 55, extraW: 60, letterH: 70, color: '#ffffff', nameColor: '#4fa3e0' }),
+  T('organizer', 'Angled office caddy', '📎', 'A sloped top, ribbed walls and two rows of compartments.', { text: 'Office', font: 'anton', top: 'slant', surface: 'ribs', cellPlan: 'grid', cells: 3, boxD: 96, boxH: 80, letterH: 56, color: '#2f3640', nameColor: '#f28c38' }),
+  T('organizer', 'Makeup station', '💄', 'A wide middle for palettes, with brush cups behind.', { text: 'Bella', caps: false, font: 'pacifico', cellPlan: 'wide', cells: 3, backRow: true, backStyle: 'cups', backCells: 3, backH: 120, backD: 44, letterH: 70, boxH: 52, extraW: 40, color: '#f5d5dc', nameColor: '#c9a227', bold: 0.6 }),
+  T('organizer', 'Matte stone caddy', '🪨', 'Fuzzy-skin finish that hides layer lines, with two rows.', { text: 'Noah', font: 'titan-one', cellPlan: 'grid', cells: 2, boxD: 90, boxH: 60, letterH: 70, fuzzy: true, color: '#b8b4ab', nameColor: '#3b3f46' }),
+  T('organizer', 'Japandi caddy', '🍃', 'Calm sage green, grooved walls and a sloped top.', { text: 'Kai', font: 'bowlby-one', top: 'slant', surface: 'grooves', cells: 4, letterH: 70, boxH: 66, color: '#a3b18a', nameColor: '#f5f0e6', wall: 2.8, deco: { type: 'leaf', size: 0.8, color: '', where: 'end' } }),
 ];
