@@ -1,0 +1,60 @@
+// One page per product: its address, and the words search engines and link previews show.
+// Pure data, used by the home page, the designer and scripts/pages.mjs (which writes the HTML pages).
+export const SITE = 'https://createforprint.com';
+
+export const PAGES = {
+  sign: {
+    slug: 'name-sign', label: 'Name sign',
+    title: 'Free 3D printable name sign designer — CreateForPrint',
+    description: 'Design a 3D-printable name sign in your browser: a big letter or shape with names, fonts and decorations. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'A big letter or shape with names and decorations, for the wall, a desk or a door.',
+  },
+  lamp: {
+    slug: 'lamp', label: 'LED lamp',
+    title: 'Free 3D printable LED table lamp designer — CreateForPrint',
+    description: 'Design a patterned 3D-printable table lamp for the Bambu Lab LED Lamp Kit, with your own text and shape. Free, no account. Download print-ready 3MF files.',
+    blurb: 'A patterned table lamp for the Bambu Lab LED lamp kit, with your own text.',
+  },
+  organizer: {
+    slug: 'desk-organizer', label: 'Desk organizer',
+    title: 'Free 3D printable name desk organizer designer — CreateForPrint',
+    description: 'Design a 3D-printable desk organizer with big name letters, compartments and pen cups. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'Big name letters in front of a box with compartments for pens, makeup or remotes.',
+  },
+  shelf: {
+    slug: 'letter-shelf', label: 'Letter shelf',
+    title: '3D printable letter shelves for toy cars and figures — CreateForPrint',
+    description: 'Design hollow name letters with shelves for toy cars, figures or treasures, ready to 3D print. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'Hollow wall letters with shelves for toy cars, figures or treasures.',
+  },
+  pot: {
+    slug: 'pot', label: 'Pen or plant pot',
+    title: 'Free 3D printable name pen cup and plant pot designer — CreateForPrint',
+    description: 'Design a 3D-printable pen cup or plant pot with a name, 17 surface textures, faces and a saucer. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'A pen cup or planter with a name, in many shapes and surface textures.',
+  },
+  bookend: {
+    slug: 'bookends', label: 'Bookends',
+    title: '3D printable name bookends designer — CreateForPrint',
+    description: 'Design a pair of 3D-printable bookends shaped as letters, or panels with a name. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'A pair of bookends shaped as letters, or panels with a name on the outside.',
+  },
+  keychain: {
+    slug: 'keychains', label: 'Keychains',
+    title: 'Free 3D printable name keychain maker — CreateForPrint',
+    description: 'Make 3D-printable name keychains: type a list of names to get a whole set on one plate. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'Name keychains. Type a list of names to make a whole set on one plate.',
+  },
+};
+
+export const pageUrl = product => `/${PAGES[product]?.slug || PAGES.sign.slug}/`;
+
+// Browser storage: each product page keeps its own design, so two tabs never overwrite each other.
+// The printer and colour limit are shared by every page.
+export const LS = {
+  legacy: 'signstudio.design.v1', // before the product pages: one design for every product
+  design: p => `signstudio.design.v1.${p}`,
+  thumb: p => `signstudio.thumb.v1.${p}`,
+  recent: 'signstudio.recent.v1', // { product: last-edited time }
+  fit: 'signstudio.fit.v1',
+};

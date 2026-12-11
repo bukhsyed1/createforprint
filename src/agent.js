@@ -2,11 +2,15 @@
 // They are registered as soon as the page loads, before the 3D engine starts, and call into the app
 // through window.createForPrint once it is ready. Every change can be undone like a change in the panels.
 import { PRODUCTS, ITEM_IDS } from './items.js';
+import { pageUrl } from './pages.js';
+
+// the product this page designs (none on the home page)
+const PAGE_PRODUCT = document.body?.dataset.product || null;
 
 const PRODUCT_IDS = Object.keys(PRODUCTS);
 const app = () => window.createForPrint;
 const reply = obj => ({ content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1) }] });
-const notReady = () => reply({ error: 'The designer is still loading. Try again in a moment.' });
+const notReady = () => reply({ error: PAGE_PRODUCT ? 'The designer is still loading. Try again in a moment.' : 'This is the home page. Open a product first with choose_product.' });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // wait (up to ~8 s) until the preview has caught up with the last change
 async function settled() {
@@ -34,23 +38,24 @@ const TOOLS = [
     description: 'List the kinds of 3D print CreateForPrint can design (name sign, LED lamp, desk organizer, letter shelf, pen or plant pot, bookends, keychains), with the one currently open.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
-    execute: async () => reply({ current: app()?.state.product ?? null, products: PRODUCT_IDS.map(id => ({ id, label: PRODUCTS[id].label, description: PRODUCTS[id].desc })) }),
+    execute: async () => reply({ current: PAGE_PRODUCT, pages: Object.fromEntries(PRODUCT_IDS.map(id => [id, pageUrl(id)])), products: PRODUCT_IDS.map(id => ({ id, label: PRODUCTS[id].label, description: PRODUCTS[id].desc })) }),
   },
   {
     name: 'list_templates',
-    description: 'List the ready-made design templates, optionally for one product. Load one with load_template.',
+    description: 'List the ready-made design templates, optionally for one product. Load one with load_template. Only available on a product page (not the home page).',
     inputSchema: { type: 'object', properties: { product: { type: 'string', enum: PRODUCT_IDS, description: 'Only templates for this product' } } },
     annotations: { readOnlyHint: true },
     execute: async ({ product } = {}) => { if (!app()) return notReady(); return reply(app().templates().filter(t => !product || t.product === product)); },
   },
   {
     name: 'choose_product',
-    description: 'Switch the designer to another kind of print. Each product keeps its own design, so nothing is lost.',
+    description: 'Open the designer for a kind of print. Every product has its own page and keeps its own design, so nothing is lost. This loads a new page: call the tools again once it has loaded.',
     inputSchema: { type: 'object', properties: { product: { type: 'string', enum: PRODUCT_IDS } }, required: ['product'] },
     execute: async ({ product }) => {
-      if (!app()) return notReady();
       if (!PRODUCTS[product]) return reply({ error: `Unknown product. Use one of: ${PRODUCT_IDS.join(', ')}` });
-      app().switchProduct(product); await settled(); return reply(summary());
+      if (product === PAGE_PRODUCT) return app() ? reply(summary()) : notReady();
+      setTimeout(() => (app() ? app().switchProduct(product) : (location.href = pageUrl(product))), 50);
+      return reply({ opening: pageUrl(product), note: 'A new page is loading. Call get_design once it has loaded.' });
     },
   },
   {
@@ -59,7 +64,9 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { label: { type: 'string', description: 'The template label, e.g. "Fluted pen cup"' } }, required: ['label'] },
     execute: async ({ label }) => {
       if (!app()) return notReady();
-      if (!app().loadTemplate(label)) return reply({ error: `No template called "${label}". Call list_templates to see them.` });
+      const ok = app().loadTemplate(label);
+      if (!ok) return reply({ error: `No template called "${label}". Call list_templates to see them.` });
+      if (ok === 'navigating') return reply({ note: 'That template is for another product, so its page is loading. Call get_design once it has loaded.' });
       await settled(); return reply(summary());
     },
   },

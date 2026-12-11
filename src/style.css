@@ -326,7 +326,8 @@ textarea.txt { resize: vertical; font: inherit; font-size: 15px; line-height: 1.
 @media (max-width: 600px) { .product-btn > span:not(.emo) { display: none; } }
 
 /* the page heading is the brand; keep it looking like the logo */
-h1.brand { margin: 0; font-size: inherit; font-weight: inherit; }
+h1.brand, .brand-h { margin: 0; font-size: inherit; font-weight: inherit; display: flex; flex: none; }
+a.tpl { display: block; text-decoration: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .side { grid-template-rows: auto minmax(0, 1fr) auto; }
 .side-foot { display: flex; gap: 14px; justify-content: center; padding: 7px 10px; border-top: 1px solid var(--edge); font-size: 12px; }

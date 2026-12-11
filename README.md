@@ -110,6 +110,10 @@ To check the built site locally: `npm run preview` and open http://localhost:417
 
 ## Developer notes
 
+* Pages: `index.html` is the home page (product cards and "Continue where you left off"; `src/home.js`, `src/home.css`, no 3D engine). Each product has its own designer page: `name-sign/`, `lamp/`, `desk-organizer/`, `letter-shelf/`, `pot/`, `bookends/`, `keychains/`. These HTML files are made by `npm run pages` (`scripts/pages.mjs`) from `scripts/home.html` and `scripts/studio.html`, using the titles in `src/pages.js`; `npm run build` runs it first. Edit the templates, not the generated files.
+* Each designer page saves its own design in the browser (`signstudio.design.v1.<product>`), plus a small picture for the home page; the printer is shared (`signstudio.fit.v1`). Designs from before the product pages (`signstudio.design.v1`) still open on any page until it is changed.
+* Card pictures: `public/products/<product>.webp` (640 × 480, transparent), captured from a template in the app.
+
 * `src/geom/lamp.js` + `src/geom/lamppatterns.js`: the lamp engine and its patterns. `src/lamppresets.js`: lamp templates.
 * `src/geom/build.js`: geometry engine (Manifold CSG in a Web Worker). `src/main.js`: the GUI. `src/export.js`: 3MF/STL.
 * Brand: `public/favicon.svg` is the logo mark. `design/brand.html` lays out the wide logo, the social share image and the app icons; `powershell -File design\render-brand.ps1` renders them into `public/`.

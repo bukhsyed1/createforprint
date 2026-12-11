@@ -16,10 +16,49 @@ import { LAMP_PATTERNS } from './geom/lamppatterns.js';
 import { LAMP_TEMPLATES } from './lamppresets.js';
 import { PRODUCTS, ITEM_IDS, isItem, ITEM_SIZE, ITEM_TEMPLATES, itemTitle } from './items.js';
 import { itemTabs, itemPanels } from './itemsui.js';
+import { PAGES, pageUrl, LS } from './pages.js';
 
 // ------------------------------------------------------------------ state + history
-const LS_KEY = 'signstudio.design.v1', LS_FONTS = 'signstudio.fonts.v1';
-let state = (() => { try { const s = localStorage.getItem(LS_KEY); return s ? migrate(JSON.parse(s)) : defaultState(); } catch { return defaultState(); } })();
+// Every product has its own page (name-sign/, pot/, …), and each page keeps its own design in the
+// browser, so two pages open side by side never overwrite each other. The printer is shared.
+const PAGE = PAGES[document.body.dataset.product] ? document.body.dataset.product : 'sign';
+const LS_FONTS = 'signstudio.fonts.v1';
+let state = (() => {
+  let s;
+  try {
+    const own = localStorage.getItem(LS.design(PAGE)), old = localStorage.getItem(LS.legacy); // designs made before the product pages
+    s = own || old ? migrate(JSON.parse(own || old)) : defaultState();
+    const fit = localStorage.getItem(LS.fit);
+    if (fit) s = migrate({ ...s, fit: JSON.parse(fit) });
+  } catch { s = defaultState(); }
+  s.product = PAGE;
+  return s;
+})();
+// A small picture of the design for "Continue where you left off" on the home page. Only once the
+// design has been changed (or a template loaded) on this page, so an untouched default is not shown.
+let thumbTimer = 0, touched = false;
+function saveThumbSoon() {
+  if (!touched) return;
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(() => {
+    try {
+      viewer.renderer.render(viewer.scene, viewer.camera);
+      const src = viewer.renderer.domElement, k = Math.min(1, 360 / Math.max(src.width, src.height));
+      const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      localStorage.setItem(LS.thumb(PAGE), c.toDataURL('image/webp', 0.8));
+    } catch { /* no picture */ }
+  }, 1200);
+}
+function saveLocal(j) {
+  touched = true;
+  try {
+    localStorage.setItem(LS.design(PAGE), j);
+    localStorage.setItem(LS.fit, JSON.stringify(state.fit));
+    const recent = JSON.parse(localStorage.getItem(LS.recent) || '{}');
+    recent[PAGE] = Date.now(); localStorage.setItem(LS.recent, JSON.stringify(recent));
+  } catch { /* storage full or blocked */ }
+}
 let history = [JSON.stringify(state)], hIdx = 0;
 let tab = 'style', icons = {}, lampIcons = {}, result = null, selected = -1, buildId = 0;
 let customFonts = [];
@@ -39,10 +78,10 @@ function pushHistory() {
   history = history.slice(0, hIdx + 1); history.push(j);
   if (history.length > 150) history.shift();
   hIdx = history.length - 1;
-  try { localStorage.setItem(LS_KEY, j); } catch { /* full */ }
+  if (hIdx > 0) saveLocal(j); // the first entry is just the page opening: nothing to save yet
   updateUndo();
 }
-function restore(j) { state = migrate(JSON.parse(j)); selected = -1; requestBuild(); syncProduct(); renderPanel(); updateUndo(); try { localStorage.setItem(LS_KEY, j); } catch { /* ignore */ } }
+function restore(j) { state = migrate(JSON.parse(j)); state.product = PAGE; selected = -1; requestBuild(); syncProduct(); renderPanel(); updateUndo(); saveLocal(JSON.stringify(state)); }
 function undo() { if (hIdx > 0) restore(history[--hIdx]); }
 function redo() { if (hIdx < history.length - 1) restore(history[++hIdx]); }
 function updateUndo() { $('#btn-undo').disabled = hIdx <= 0; $('#btn-redo').disabled = hIdx >= history.length - 1; }
@@ -67,6 +106,12 @@ function withPart(src, product) {
   return { ...clone(state), product, [product]: n[product] };
 }
 async function loadPart(src, product, what) {
+  if (product !== PAGE) { // another product's design: it opens on that product's own page
+    if (!(await ask(`Open it in the ${nameOf(product)} designer?`,
+      `${what} is a ${nameOf(product)} design. It opens on the ${nameOf(product)} page and replaces the ${nameOf(product)} design saved there.`, 'Open it', 'Cancel'))) return false;
+    openOnPage(product, src);
+    return false;
+  }
   if (edited(product) && !(await ask(`Replace your ${nameOf(product)}?`,
     `${what} replaces your current ${nameOf(product)} design. Your other designs are kept. You can bring it back with Undo.`, 'Replace it', 'Cancel'))) return false;
   replaceDesign(withPart(src, product));
@@ -175,6 +220,7 @@ worker.onmessage = ev => {
     if (tab === 'joints' || tab === 'printer' || tab === 'lcolors' || (tab === 'decor' && selected >= 0)) renderPanel();
     checkFont();
     checkAutoFit();
+    if (m.id === buildId) saveThumbSoon();
   } else if (m.type === 'error') {
     if (m.id === buildId) { clearTimeout(busyTimer); $('#busy').classList.add('hidden'); $('.stage').classList.remove('stale'); } // export stays locked: the preview is not this design
     $('#status').textContent = 'Could not build this design';
@@ -1152,26 +1198,40 @@ function openTemplates() {
     class: 'tpl', onclick: async () => { closeModal(); if (await loadPart(t.make(), product, `The "${t.label}" template`)) fitSoon(), toast(`Loaded the ${t.label} template`); },
   }, h('div', { class: 'emo' }, t.emo), h('b', {}, t.label), h('small', {}, t.desc))));
   const lists = { sign: TEMPLATES, lamp: LAMP_TEMPLATES, ...Object.fromEntries(ITEM_IDS.map(p => [p, ITEM_TEMPLATES.filter(t => t.product === p)])) };
-  const order = [state.product, ...ALL_PRODUCTS.filter(p => p !== state.product)];
-  const total = Object.values(lists).reduce((a, l) => a + l.length, 0);
+  const list = lists[PAGE];
   openModal(h('div', {},
-    h('h3', {}, 'Start from a template'), h('div', { class: 'hint' }, `${total} templates, all fully editable. A template only replaces the design of its own kind (a lamp template only your lamp, and so on). Undo brings back the one you replaced.`),
-    ...order.flatMap(p => [h('div', { class: 'tpl-group' }, `${PRODUCTS[p].emo} ${PRODUCTS[p].label} (${lists[p].length})`), grid(lists[p], p)])));
+    h('h3', {}, `${PRODUCTS[PAGE].emo} ${PRODUCTS[PAGE].label} templates`),
+    h('div', { class: 'hint' }, `${list.length} templates, all fully editable. A template replaces your current ${nameOf(PAGE)} design; Undo brings it back.`),
+    grid(list, PAGE),
+    h('div', { class: 'hint', style: { marginTop: '14px' } }, 'Looking for something else? ', h('a', { href: '/' }, 'See all products'), ', each with its own templates.')));
 }
+// Each product has its own page; switching goes there. This page's design is already saved.
 function switchProduct(p) {
-  if (p === state.product) return;
-  pushHistory(); // keep any unsaved typing as its own undo step
-  state.product = p; selected = -1; viewer.firstFit = true;
-  tab = tabsFor()[0][0];
-  fitSoon(); pushHistory(); requestBuild(true); syncProduct(); renderPanel();
+  if (p === PAGE || !PAGES[p]) return;
+  pushHistory();
+  location.href = pageUrl(p);
+}
+// put a design (a template or an opened file) in another product's place, then go to its page
+function openOnPage(product, src) {
+  try {
+    const n = migrate(src); n.product = product;
+    localStorage.setItem(LS.design(product), JSON.stringify(n));
+    localStorage.removeItem(LS.thumb(product));
+    const recent = JSON.parse(localStorage.getItem(LS.recent) || '{}');
+    recent[product] = Date.now(); localStorage.setItem(LS.recent, JSON.stringify(recent));
+    sessionStorage.setItem('cfp.fitOnOpen', '1'); // that page shrinks it to fit the printer, as a template here would
+  } catch { /* storage blocked: the page opens with its own design */ }
+  pushHistory();
+  location.href = pageUrl(product);
 }
 function openProducts() {
   openModal(h('div', {},
     h('h3', {}, 'What do you want to make?'),
-    h('div', { class: 'hint' }, 'Each kind keeps its own design, so you can switch back and forth without losing anything.'),
-    h('div', { class: 'tpl-grid' }, Object.entries(PRODUCTS).map(([id, p]) => h('button', {
-      class: 'tpl' + (id === state.product ? ' on' : ''), onclick: () => { closeModal(); switchProduct(id); },
-    }, h('div', { class: 'emo' }, p.emo), h('b', {}, p.label), h('small', {}, p.desc))))));
+    h('div', { class: 'hint' }, 'Every kind has its own page and keeps its own design, so nothing is lost when you switch.'),
+    h('div', { class: 'tpl-grid' }, Object.entries(PRODUCTS).map(([id, p]) => h('a', {
+      class: 'tpl' + (id === PAGE ? ' on' : ''), href: pageUrl(id), onclick: e => { if (id === PAGE) { e.preventDefault(); closeModal(); } else pushHistory(); },
+    }, h('div', { class: 'emo' }, p.emo), h('b', {}, p.label), h('small', {}, p.desc)))),
+    h('div', { class: 'btnrow' }, h('a', { class: 'btn ghost', href: '/' }, '← All products'))));
 }
 $('#product').addEventListener('click', openProducts);
 $('#scene').addEventListener('click', e => {
@@ -1210,6 +1270,7 @@ window.createForPrint = window.signStudio = {
   loadTemplate(label) {
     const t = allTemplates().find(x => x.label.toLowerCase() === String(label).toLowerCase());
     if (!t) return false;
+    if (t.product !== PAGE) { openOnPage(t.product, withPart(t.make(), t.product)); return 'navigating'; }
     replaceDesign(withPart(t.make(), t.product)); fitSoon(); toast(`Loaded the ${t.label} template`);
     return true;
   },
@@ -1223,4 +1284,4 @@ syncProduct();
 renderPanel();
 updateUndo();
 document.fonts.ready.then(() => renderPanel());
-try { if (!localStorage.getItem('signstudio.welcomed')) openAbout(); } catch { /* ignore */ }
+try { if (sessionStorage.getItem('cfp.fitOnOpen')) { sessionStorage.removeItem('cfp.fitOnOpen'); touched = true; fitSoon(); } } catch { /* ignore */ }
