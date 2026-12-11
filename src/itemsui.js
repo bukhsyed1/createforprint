@@ -2,6 +2,8 @@
 // The app passes in its small UI kit (sliders, colour pickers…) so these look and behave like the rest.
 import { MOTIFS, oneColor } from './geom/motifs.js';
 import { SHELF_USES } from './items.js';
+import { pauseHeights } from './export.js';
+import { isBambu } from './printers.js';
 
 const TABS = {
   organizer: [['o_box', '🗂️', 'Box'], ['o_name', '✍️', 'Name'], ['o_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
@@ -20,12 +22,25 @@ export function itemPanels(ui) {
   const S = () => ui.state();
   const P = {};
   const head = (title, sub) => [h('h2', {}, title), h('p', { class: 'sub' }, sub)];
-  const AMS_HINT = '"Same" keeps it one colour, so it prints in one go on any printer. A different colour needs an AMS, or a filament swap by hand.';
+  const AMS_HINT = '"Same" keeps it all one colour.';
+  const amsOn = p => S()[p].printMode === 'ams';
+  // With or without an AMS, as in the name sign: what each choice means for this product
+  const HOW = {
+    organizer: () => ({ noams: 'Each colour prints on its own plate, one spool at a time. The name and outline print lying flat with no supports; glue them to the front of the box (super glue works well).', ams: 'Box and name print together in one go, and the AMS changes colours. The letters stand up, so Bambu Studio adds a few small snap-off supports.' }),
+    shelf: () => ({ noams: 'Each letter prints in one colour on its own plate. A pattern on the back takes the letter\'s colour.', ams: 'The pattern on the back can have its own colour: the AMS changes to it and back.' }),
+    pot: () => ({ noams: 'The name is raised in the pot\'s colour: a name on the side can\'t change colour without an AMS. A two-colour base still works: the printer pauses where the base ends, you swap the spool and press Resume.', ams: 'Pot, name and base each get their own colour in one print.' }),
+    bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'The text prints flat on its own plate, with no supports, and you glue it onto the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
+    keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
+  };
+  const howItPrints = p => sec('How it prints',
+    cards(`${p}.printMode`, { noams: 'Without AMS', ams: 'With AMS' }, id => emojiIcon(id === 'noams' ? '🧩' : '🌈')),
+    hint(HOW[p]()[amsOn(p) ? 'ams' : 'noams']));
 
   // name colour + one decoration, shared by every item
-  function colours(p, bodyLabel, textLabel, extra = []) {
+  function colours(p, bodyLabel, textLabel, extra = [], { decoColour = true } = {}) {
     const o = S()[p];
     return [
+      howItPrints(p),
       sec('Colours',
         row(bodyLabel, colorPicker(`${p}.color`)),
         textLabel ? row(textLabel, colorPicker(`${p}.${p === 'organizer' ? 'nameColor' : 'textColor'}`, { allowNone: true, noneLabel: 'Same' })) : null,
@@ -37,7 +52,7 @@ export function itemPanels(ui) {
         o.deco.type !== 'none' ? [
           segmented(`${p}.deco.where`, { end: 'After the name', start: 'Before', both: 'Both sides' }),
           slider('Size', `${p}.deco.size`, 0.4, 1.8, 0.05, '×'),
-          row('Colour', colorPicker(`${p}.deco.color`, { allowNone: true, noneLabel: 'Same' })),
+          decoColour ? row('Colour', colorPicker(`${p}.deco.color`, { allowNone: true, noneLabel: 'Same' })) : null,
         ] : hint('Off by default. A decoration takes the name\'s colour unless you pick another.')),
     ];
   }
@@ -81,13 +96,17 @@ export function itemPanels(ui) {
       ...head('Desk organizer', 'Big name letters in front of a box with compartments, for pens, makeup, remotes or craft supplies.'),
       ui.overallSize(),
       sec('Compartments',
-        slider('How many', 'organizer.cells', 1, 6, 1, ''),
-        cards('organizer.cellPlan', { equal: 'All the same', wide: 'Wide middle', notes: 'Note-pad well', grid: 'Two rows' }, id => shapeIcon({
+        cards('organizer.cellPlan', { equal: 'All the same', wide: 'Wide middle', notes: 'Note-pad well', grid: 'Two rows', slots: 'Palette slots', lipstick: 'Lipstick holes' }, id => shapeIcon({
+          slots: '<path d="M6 12 H42 V38 H6Z M9 15 V35 H12 V15Z M14.5 15 V35 H17.5 V15Z M20 15 V35 H23 V15Z M25.5 15 V35 H28.5 V15Z M31 15 V35 H34 V15Z M36.5 15 V35 H39 V15Z" fill="FILL" fill-rule="evenodd"/>',
+          lipstick: '<path d="M6 12 H42 V38 H6Z" fill="FILL"/><g fill="#0005"><circle cx="13" cy="19" r="3.4"/><circle cx="24" cy="19" r="3.4"/><circle cx="35" cy="19" r="3.4"/><circle cx="13" cy="31" r="3.4"/><circle cx="24" cy="31" r="3.4"/><circle cx="35" cy="31" r="3.4"/></g>',
           equal: '<path d="M6 12 H42 V38 H6Z M9 15 V35 H17 V15Z M20 15 V35 H28 V15Z M31 15 V35 H39 V15Z" fill="FILL" fill-rule="evenodd"/>',
           wide: '<path d="M6 12 H42 V38 H6Z M9 15 V35 H14 V15Z M17 15 V35 H31 V15Z M34 15 V35 H39 V15Z" fill="FILL" fill-rule="evenodd"/>',
           notes: '<path d="M6 12 H42 V38 H6Z M9 15 V35 H14 V15Z M17 15 V35 H22 V15Z M25 15 V35 H39 V15Z" fill="FILL" fill-rule="evenodd"/>',
           grid: '<path d="M6 12 H42 V38 H6Z M9 15 V23.5 H17 V15Z M20 15 V23.5 H28 V15Z M31 15 V23.5 H39 V15Z M9 26.5 V35 H17 V26.5Z M20 26.5 V35 H28 V26.5Z M31 26.5 V35 H39 V26.5Z" fill="FILL" fill-rule="evenodd"/>',
         }[id], O.color)),
+        O.cellPlan === 'slots' ? slider('Slot width', 'organizer.slotW', 10, 60, 1, 'mm', { hint: 'For eyeshadow palettes standing on edge. Most palettes are 10–20 mm thick; 20 mm leaves room to lift them out.' }) : null,
+        O.cellPlan === 'lipstick' || O.backStyle === 'tiers' || O.backStyle === 'block' ? slider('Hole size', 'organizer.holeD', 12, 60, 0.5, 'mm', { hint: 'Lipsticks: 24 mm. Mascara and eyeliner: 18 mm. Nail polish: about 40 mm.' }) : null,
+        O.cellPlan !== 'lipstick' && O.cellPlan !== 'slots' ? slider('How many', 'organizer.cells', 1, 6, 1, '') : null,
         O.cellPlan === 'notes' ? hint('Sticky notes are 76 mm square: make the box at least 90 mm deep and add width until the end compartment is 80 mm wide.') : null,
         slider('Box height', 'organizer.boxH', 20, 220, 1), slider('Box depth (front to back)', 'organizer.boxD', 30, 200, 1),
         slider('Extra width', 'organizer.extraW', 0, 160, 1, 'mm', { hint: 'The box is as wide as the name. Add width for more room.' })),
@@ -102,14 +121,19 @@ export function itemPanels(ui) {
       sec('Walls', segmented('organizer.surface', { plain: 'Smooth', ribs: 'Ribbed', grooves: 'Grooved' }), hint('Ribs stand out from the walls; grooves are cut in, like fluted pottery.')),
       sec('Back row', toggle('Add a taller row at the back', 'organizer.backRow', { hint: 'A second, taller row behind the first: pens at the back, small things at the front.' }),
         O.backRow ? [
-          cards('organizer.backStyle', { box: 'Box', cups: 'Round pen cups', hex: 'Hexagon cups' }, id => shapeIcon({
+          cards('organizer.backStyle', { box: 'Box', cups: 'Round pen cups', hex: 'Hexagon cups', tiers: 'Lipstick tiers', block: 'Lipstick block' }, id => shapeIcon({
+            tiers: '<path d="M6 40 V30 H18 V22 H30 V14 H42 V40Z" fill="FILL"/><g fill="#0005"><circle cx="12" cy="33" r="2.4"/><circle cx="24" cy="25" r="2.4"/><circle cx="36" cy="17" r="2.4"/></g>',
+            block: '<path d="M6 12 H42 V40 H6Z" fill="FILL"/><g fill="#0005"><circle cx="13" cy="20" r="3"/><circle cx="24" cy="20" r="3"/><circle cx="35" cy="20" r="3"/><circle cx="13" cy="31" r="3"/><circle cx="24" cy="31" r="3"/><circle cx="35" cy="31" r="3"/></g>',
             box: '<path d="M6 10 H42 V38 H6Z M9 13 V35 H22.5 V13Z M25.5 13 V35 H39 V13Z" fill="FILL" fill-rule="evenodd"/>',
             cups: '<circle cx="12" cy="24" r="7" fill="FILL"/><circle cx="24" cy="24" r="7" fill="FILL"/><circle cx="36" cy="24" r="7" fill="FILL"/>',
             hex: '<path d="M6 20 L12 16 L18 20 V28 L12 32 L6 28Z M18 20 L24 16 L30 20 V28 L24 32 L18 28Z M30 20 L36 16 L42 20 V28 L36 32 L30 28Z" fill="FILL"/>',
           }[id], O.color)),
           slider('Back row height', 'organizer.backH', 30, 260, 1), slider('Back row depth', 'organizer.backD', 20, 150, 1),
-          slider(O.backStyle === 'box' || !O.backStyle ? 'Back compartments' : 'How many cups', 'organizer.backCells', 1, 6, 1, ''),
-          O.backStyle && O.backStyle !== 'box' ? hint('The middle cups are tallest. Their width follows the depth, and they shrink to fit behind the box.') : null] : null),
+          O.backStyle === 'tiers' || O.backStyle === 'block' ? [
+            slider('Hole depth', 'organizer.holeDepth', 15, 80, 1, 'mm', { hint: 'About 40 mm holds a lipstick upright. The block is solid below the holes.' }),
+            hint(O.backStyle === 'tiers' ? 'Rows of holes that step up towards the back, so every lipstick shows. Add depth for more rows.' : 'A block full of holes, as many as fit.')]
+          : slider(O.backStyle === 'box' || !O.backStyle ? 'Back compartments' : 'How many cups', 'organizer.backCells', 1, 6, 1, ''),
+          O.backStyle === 'cups' || O.backStyle === 'hex' ? hint('The middle cups are tallest. Their width follows the depth, and they shrink to fit behind the box.') : null] : null),
       sec('Build', slider('Walls', 'organizer.wall', 1.6, 4, 0.1), slider('Floor', 'organizer.floor', 1.6, 5, 0.1), slider('Corner rounding', 'organizer.corner', 0, 15, 0.5),
         toggle('Fuzzy skin (matte, stone-like)', 'organizer.fuzzy', { hint: 'Bambu Studio roughens the outside walls slightly, which hides layer lines.' })),
     ];
@@ -164,13 +188,13 @@ export function itemPanels(ui) {
     const Sh = S().shelf, n = Math.min(8, [...Sh.text.replace(/\s+/g, '')].length || 1);
     return [
       ...head('Colours & hanging', 'Every letter prints on its own plate, so a different colour per letter still needs no AMS.'),
+      howItPrints('shelf'),
       sec('Colours', toggle('A different colour for each letter', 'shelf.perLetter'),
         Sh.perLetter ? [...Array(n).keys()].map(i => row(`Letter ${i + 1} (${[...(Sh.caps ? Sh.text.toUpperCase() : Sh.text).replace(/\s+/g, '')][i] || ''})`, colorPicker(`shelf.colors.${i}`)))
           : row('Colour', colorPicker('shelf.color'))),
       sec('Pattern on the back', cards('shelf.pattern', { none: 'None', dots: 'Dots', stripes: 'Stripes', checks: 'Checks', stars: 'Stars', hearts: 'Hearts', flowers: 'Flowers', paws: 'Paws' },
         id => (id === 'none' ? emojiIcon('∅') : id === 'dots' ? emojiIcon('⚪') : id === 'stripes' ? emojiIcon('🟰') : id === 'checks' ? emojiIcon('🏁') : motifIcon({ stars: 'star', hearts: 'heart', flowers: 'flower1', paws: 'paw' }[id])), 'four'),
-        Sh.pattern && Sh.pattern !== 'none' ? row('Pattern colour', colorPicker('shelf.patternColor', { allowNone: true, noneLabel: 'Same' })) : hint('A raised pattern inside each letter, between the shelves.'),
-        Sh.pattern && Sh.pattern !== 'none' ? hint('"Same" prints in one colour. Another colour needs an AMS, or a filament swap at the layer where the pattern starts.') : null),
+        Sh.pattern && Sh.pattern !== 'none' && amsOn('shelf') ? row('Pattern colour', colorPicker('shelf.patternColor', { allowNone: true, noneLabel: 'Same' })) : hint('A raised pattern inside each letter, between the shelves.')),
       sec('Hanging', toggle('Keyhole slots on the back', 'shelf.keyholes', { hint: 'For a screw with a head up to 9 mm wide. Bigger letters get two. Screws are not printed.' })),
     ];
   };
@@ -229,9 +253,9 @@ export function itemPanels(ui) {
   P.p_colors = () => {
     const Pt = S().pot;
     return [...head('Colours & decor', 'One colour by default.'),
-      ...colours('pot', 'Pot', Pt.style === 'raised' ? 'Name' : null, [
+      ...colours('pot', 'Pot', Pt.style === 'raised' && amsOn('pot') ? 'Name' : null, [
         Pt.baseH > 0 ? row('Base band', colorPicker('pot.baseColor', { allowNone: true, noneLabel: 'Same' })) : null,
-        Pt.use === 'plant' && Pt.saucer ? row('Saucer', colorPicker('pot.saucerColor', { allowNone: true, noneLabel: 'Same' })) : null])];
+        Pt.use === 'plant' && Pt.saucer ? row('Saucer', colorPicker('pot.saucerColor', { allowNone: true, noneLabel: 'Same' })) : null], { decoColour: amsOn('pot') })];
   };
 
   // ---------------- bookends
@@ -267,7 +291,7 @@ export function itemPanels(ui) {
         : sec('Letters', segmented('bookend.textStyle', { raised: 'Raised', engraved: 'Engraved' }), slider('Letter height', 'bookend.textH', 10, 150, 0.5), B.textStyle !== 'engraved' ? slider('Raised by', 'bookend.raise', 0.6, 4, 0.1) : null, slider('Boldness', 'bookend.bold', 0, 2, 0.1)),
     ];
   };
-  P.b_colors = () => [...head('Colours & decor', 'One colour by default.'), ...colours('bookend', 'Bookends', S().bookend.shape === 'letter' || S().bookend.textStyle === 'engraved' ? null : 'Text')];
+  P.b_colors = () => [...head('Colours & decor', 'One colour by default.'), ...colours('bookend', 'Bookends', S().bookend.shape === 'letter' || S().bookend.textStyle === 'engraved' ? null : 'Text', [], { decoColour: S().bookend.shape !== 'letter' || amsOn('bookend') })];
 
   // ---------------- keychains
   P.k_names = () => [
@@ -287,24 +311,37 @@ export function itemPanels(ui) {
       sec('Ring hole', segmented('keychain.ring', { left: 'On the left', top: 'On top' }), slider('Hole size', 'keychain.ringD', 3, 8, 0.1)),
     ];
   };
-  P.k_colors = () => [...head('Colours & decor', 'One colour by default. With a second colour for the name, you can also print it without an AMS: pause at the layer where the name starts and swap the filament.'),
-    ...colours('keychain', 'Backing', S().keychain.style === 'text' ? null : 'Name', S().keychain.style === 'layered' ? [row('Middle layer', colorPicker('keychain.midColor', { allowNone: true, noneLabel: 'Same' }))] : [])];
+  P.k_colors = () => [...head('Colours & decor', 'One colour by default. A second colour for the name works with or without an AMS.'),
+    ...colours('keychain', 'Backing', S().keychain.style === 'text' ? null : 'Name', S().keychain.style === 'layered' ? [row('Middle layer', colorPicker('keychain.midColor', { allowNone: true, noneLabel: 'Same' }))] : [], { decoColour: amsOn('keychain') })];
 
   // ---------------- printer & export (all items)
   const TIPS = {
-    organizer: ['Prints in one piece, standing up. Bambu Studio adds a few small snap-off supports where a letter overhangs, such as the top of an S. The box itself needs none.', 'Stick felt pads underneath so it does not slide.'],
+    organizer: ['The box needs no supports. Letters that stand up (with an AMS, or one colour) get a few small snap-off supports where they overhang, such as the top of an S; glue-on letters print flat and need none.',
+      'Lipstick holes are 24 mm by default; measure one of yours, as tubes vary from about 16 to 24 mm.', 'Stick felt pads underneath so it does not slide.'],
     shelf: ['Each letter prints lying on its back, with no supports.', 'Hang each letter on one or two screws through the keyholes, or use strong double-sided tape.', 'PLA is fine. For bigger letters, 3 walls and 15% infill keep them stiff.'],
     pot: ['Prints standing up with no supports.', 'For a real plant pot that gets watered, PETG is better than PLA.', 'The saucer prints on its own plate.'],
     bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'A felt or rubber pad under the foot stops it sliding.', 'For heavy books, use 4 walls and 25% infill.'],
     keychain: ['Thread a split ring or ball chain through the hole.', 'Thin layers (0.12–0.16 mm) make script names crisp.'],
   };
+  // where the printer pauses for a filament swap (colours that change by height, without an AMS)
+  function pauseList(res) {
+    const list = pauseHeights(res, S().fit.printer);
+    if (!list.length) return [];
+    const bambu = isBambu(S().fit.printer);
+    return [h('div', { class: 'hint' }, h('b', {}, 'Filament swaps'), h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, ...list.map(p => h('li', {},
+      `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, load `, h('span', { class: 'dot', style: { background: p.color, display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', verticalAlign: 'middle', border: '1px solid #0004' } }), ` ${p.color}`))),
+      bambu ? 'The Bambu Studio file already has these pauses. When the printer stops, unload the filament, load the next colour and press Resume.'
+        : 'In your slicer, add a pause (or "colour change") at these heights in the layer preview, assuming 0.2 mm layers.')];
+  }
   P.iprinter = printerSec => {
     const res = ui.result(), p = S().product;
     return [
       ...head('Printer & export', 'Every piece is already turned the best way up for printing.'),
       printerSec,
       res ? sec('Plates', ...ui.plateSummary(),
-        hint(res.ams ? `Some pieces have ${res.ams} colours: print them with an AMS, or pause at the layer where the colour changes and swap filament.` : 'One filament per plate. Print plate by plate and change the spool in between.')) : null,
+        hint(res.ams ? `Some pieces have ${res.ams} colours: the AMS changes them by itself.` : 'One filament per plate. Print plate by plate and change the spool in between.'),
+        res.pieces.some(pc => pc.glued) ? hint('Pieces marked "glue on" print flat. Glue them to the front with a little super glue: line their bottom edge up with the bottom of the item.') : null,
+        ...pauseList(res)) : null,
       sec('Good to know', h('ul', { class: 'hint', style: { paddingLeft: '18px', margin: 0 } }, TIPS[p].map(t => h('li', {}, t)))),
       ui.exportSec('The Bambu 3MF includes the plates, the printer profile and each part\'s filament colour.'),
     ];

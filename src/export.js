@@ -94,6 +94,9 @@ export function bambu3MF(result, bed, title = 'Sign', thumbPng = null, printerId
     const sub = [];
     const comps = [];
     const cfgParts = [];
+    // colours that change by height (no AMS): every part prints with the first colour's filament and the
+    // printer pauses for a swap, so Bambu Studio must not switch filaments by itself
+    const ext = part => slotOf(slots, pc.layers ? pc.layers[0].color : part.color);
     for (const part of pc.parts) {
       const id = nextId++;
       sub.push(`<object id="${id}" p:UUID="${uuid()}" type="model">${meshXML(part)}</object>`);
@@ -103,7 +106,7 @@ export function bambu3MF(result, bed, title = 'Sign', thumbPng = null, printerId
    <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>
    <metadata key="source_object_id" value="${pi}"/>
    <metadata key="source_volume_id" value="${cfgParts.length}"/>
-   <metadata key="extruder" value="${slotOf(slots, part.color)}"/>
+   <metadata key="extruder" value="${ext(part)}"/>
   </part>`);
     }
     files[path.slice(1)] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
@@ -119,7 +122,7 @@ export function bambu3MF(result, bed, title = 'Sign', thumbPng = null, printerId
     buildItems.push(`<item objectid="${oid}" p:UUID="${uuid()}" transform="${tf(pc.print, ox, oy)}" printable="1"/>`);
     cfgObjs.push(` <object id="${oid}">
   <metadata key="name" value="${esc(pc.label)}"/>
-  <metadata key="extruder" value="${slotOf(slots, pc.parts[0].color)}"/>
+  <metadata key="extruder" value="${ext(pc.parts[0])}"/>
 ${Object.entries(pc.settings || {}).map(([k, v]) => `  <metadata key="${esc(k)}" value="${esc(v)}"/>\n`).join('')}${cfgParts.join('\n')}
  </object>`);
     (plateMap[pc.plate] ||= []).push(oid);
@@ -165,8 +168,31 @@ ${cfgObjs.join('\n')}
 ${plates.join('\n')}
 </config>`);
   files['Metadata/project_settings.config'] = strToU8(projectSettings(PROFILES[printerId] ? printerId : 'a2l', slots.map(s => s.color), result.towers || []));
+  const pauses = pauseXML(result, printerId);
+  if (pauses) files['Metadata/custom_gcode_per_layer.xml'] = strToU8(pauses);
   if (thumbPng) files['Metadata/plate_1.png'] = thumbPng;
   return { data: zipSync(files, { level: 6 }), slots };
+}
+
+// The height (top of the first layer in the new colour) where the printer pauses for each filament swap.
+export function pauseHeights(result, printerId = 'a2l') {
+  const pr = PROFILES[printerId] || PROFILES.a2l;
+  const lh = +pr.process.layer_height || 0.2, first = +pr.process.initial_layer_print_height || lh;
+  const out = [];
+  for (const [plate, layers] of Object.entries(result.pauses || {})) for (const l of layers.slice(1)) {
+    const n = Math.max(0, Math.ceil((l.z - first) / lh - 1e-6)) + 1;
+    out.push({ plate: +plate, z: +(first + n * lh).toFixed(3), from: l.z, color: l.color });
+  }
+  return out.sort((a, b) => a.plate - b.plate || a.z - b.z);
+}
+// Bambu Studio "Add pause" at those layers (type 1 = pause; M400 U1 is the printer's pause command)
+function pauseXML(result, printerId) {
+  const list = pauseHeights(result, printerId);
+  if (!list.length) return null;
+  const byPlate = new Map();
+  for (const p of list) { if (!byPlate.has(p.plate)) byPlate.set(p.plate, []); byPlate.get(p.plate).push(p); }
+  const plates = [...byPlate.entries()].map(([pl, ps]) => `<plate>\n<plate_info id="${pl + 1}"/>\n${ps.map(p => `<layer top_z="${p.z}" type="1" extruder="1" color="${p.color.toUpperCase()}" extra="" gcode="M400 U1"/>`).join('\n')}\n<mode value="SingleExtruder"/>\n</plate>`);
+  return `<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n${plates.join('\n')}\n</custom_gcodes_per_layer>\n`;
 }
 
 // Generic 3MF: one object per part, colored via basematerials (PrusaSlicer, OrcaSlicer, Cura, Windows 3D viewer).

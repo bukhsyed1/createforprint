@@ -133,6 +133,40 @@ export function createItemBuilder(M, textCS) {
     for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) groups[i].solid = groups[i].solid.subtract(groups[j].solid);
     return groups.filter(g => vol(g.solid) > 1e-3);
   }
+  // Without an AMS: parts in other colours that sit on a flat face print as their own flat pieces and are
+  // glued on. Each colour gets its own piece (so its own plate). `cut` is everything behind the face; each
+  // part is trimmed by it and by the parts before it, so its back is flat. R lays that back on the bed.
+  // Returns null when nothing has another colour (then the item prints as one piece anyway).
+  function glueOn(body, front, cut, R, id, explode) {
+    front = front.filter(f => f.solid && vol(f.solid) > 1e-3);
+    const bc = body.color.toLowerCase();
+    if (!front.some(f => f.color.toLowerCase() !== bc)) return null;
+    const groups = new Map();
+    let used = cut;
+    for (const f of front) {
+      const s = f.solid.subtract(used); used = used.add(f.solid);
+      if (vol(s) < 1e-3) continue;
+      const c = f.color.toLowerCase();
+      if (!groups.has(c)) groups.set(c, { color: c, labels: [], solids: [] });
+      const g = groups.get(c); if (!g.labels.includes(f.label)) g.labels.push(f.label); g.solids.push(s);
+    }
+    const pieces = [{ id, parts: [{ label: body.label, color: bc, solid: body.solid }], R: I4, explode: [0, 0, 0] }];
+    let i = 0;
+    for (const g of groups.values()) {
+      const lab = g.labels.join(' + ');
+      pieces.push({ id: `${id}-glue${i++}`, label: `${lab} (glue on)`, parts: [{ label: lab, color: g.color, solid: g.solids.length > 1 ? MF.union(g.solids) : g.solids[0] }], R, explode, glued: true });
+    }
+    return pieces;
+  }
+  const halfSpace = (axis, from) => { // everything with coordinate[axis] >= from
+    const o = [-2000, -2000, -2000]; o[axis] = from;
+    return MF.cube([4000, 4000, 4000]).translate(o);
+  };
+  // Without an AMS, colours that change only with height print in one go: the printer pauses where the
+  // next colour starts, and you swap the filament. Heights are kept on whole 0.2 mm layers.
+  const LAYER = 0.2;
+  const onLayer = v => Math.max(LAYER, Math.round(v / LAYER) * LAYER);
+  const noAMS = it => it.printMode !== 'ams';
 
   // ---------------------------------------------------------------- desk organizer
   function organizer(O, W) {
@@ -202,6 +236,13 @@ export function createItemBuilder(M, textCS) {
       }
       return null;
     };
+    // round holes in a grid for lipsticks, mascaras or nail polish: w × d, starting at y0 (front), centred on x = 0
+    const holeGrid = (w, d, y0) => {
+      const hd = Math.max(6, Math.min(O.holeD || 24, w - 2, d - 2)), p = hd + wall;
+      const nx = Math.max(1, Math.floor((w + wall) / p)), ny = Math.max(1, Math.floor((d + wall) / p)), c = [];
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) c.push(CS.circle(hd / 2, 48).translate([(i - (nx - 1) / 2) * p, y0 + d / 2 + (j - (ny - 1) / 2) * p]));
+      return CS.union(c);
+    };
     const box = (w, d, y0, H, n, isFront) => {
       let outer = roundRect(w, d, O.corner).translate([0, y0 + d / 2]);
       if (surface !== 'plain') { // ribs stand out from the walls; grooves are cut into them
@@ -212,6 +253,8 @@ export function createItemBuilder(M, textCS) {
       let solid = outer.extrude(H);
       // compartment widths: all the same, a wide one in the middle, or a wide one at the end for a note pad
       const iw = w - 2 * wall, plan = isFront ? O.cellPlan || 'equal' : 'equal';
+      // palette slots: as many narrow slots as fit, for eyeshadow palettes standing on edge
+      if (plan === 'slots') n = Math.max(1, Math.floor((iw + wall) / ((O.slotW || 20) + wall)));
       const wt = [...Array(n).keys()].map(i => plan === 'wide' && n >= 3 && (n % 2 ? i === (n - 1) / 2 : i === n / 2 - 1 || i === n / 2) ? (n % 2 ? 2 : 1.5)
         : plan === 'notes' && n > 1 && i === n - 1 ? 2.2 : 1);
       const sum = wt.reduce((a, b) => a + b, 0), avail = iw - (n - 1) * wall, spans = [];
@@ -219,8 +262,11 @@ export function createItemBuilder(M, textCS) {
       for (const k of wt) { const cw = avail * k / sum; spans.push([x, x + cw]); x += cw + wall; }
       const cells = [], rr = Math.max(0.5, O.corner - wall), dd = d - 2 * wall;
       const rows = plan === 'grid' && dd > 2 * 18 + wall ? 2 : 1, rd = (dd - (rows - 1) * wall) / rows;
-      for (const [a, b] of spans) for (let j = 0; j < rows; j++) cells.push(roundRect(b - a, rd, rr).translate([(a + b) / 2, y0 + wall + rd / 2 + j * (rd + wall)]));
-      solid = solid.subtract(CS.union(cells).extrude(H).translate([0, 0, O.floor]));
+      if (plan === 'lipstick') solid = solid.subtract(holeGrid(iw, dd, y0 + wall).extrude(H).translate([0, 0, O.floor]));
+      else {
+        for (const [a, b] of spans) for (let j = 0; j < rows; j++) cells.push(roundRect(b - a, rd, rr).translate([(a + b) / 2, y0 + wall + rd / 2 + j * (rd + wall)]));
+        solid = solid.subtract(CS.union(cells).extrude(H).translate([0, 0, O.floor]));
+      }
       const edge = topEdge(w, H, n, spans);
       if (edge) solid = solid.intersect(edge.extrude(d + 20).transform(STAND).translate([0, y0 + d + 10, 0]));
       if (isFront && O.top === 'slant') { // lower at the front, rising to the back
@@ -233,7 +279,21 @@ export function createItemBuilder(M, textCS) {
     if (O.backRow) {
       const bH = Math.max(O.backH, O.boxH + 10), bs = O.backStyle || 'box';
       if (bs === 'box') body = body.add(box(BW, O.backD + wall, O.boxD - wall, bH, O.backCells));
-      else { // a row of pen cups behind the box, the middle ones tallest; neighbours share a wall
+      else if (bs === 'tiers' || bs === 'block') {
+        // a solid block with lipstick holes; "tiers" steps up towards the back, like a little stadium,
+        // so every row can be seen. Holes are about 40 mm deep, enough to hold a lipstick upright.
+        const d = O.backD + wall, y0 = O.boxD - wall, p = Math.min(O.holeD || 24, d) + wall;
+        const rows = bs === 'tiers' ? Math.max(1, Math.floor((d - wall) / p)) : 1, rd = d / rows, lo = O.boxH + 12;
+        const blocks = [], holes = [];
+        for (let r = 0; r < rows; r++) {
+          const Hr = rows > 1 ? lo + (bH - lo) * r / (rows - 1) : bH, ya = y0 + r * rd;
+          blocks.push(roundRect(BW, d - r * rd, O.corner).translate([0, ya + (d - r * rd) / 2]).extrude(Hr));
+          const dep = Math.min(Hr - O.floor, O.holeDepth || 40);
+          const g = bs === 'tiers' ? holeGrid(BW - 2 * wall, rd - wall, ya + (r ? wall / 2 : wall)) : holeGrid(BW - 2 * wall, d - 2 * wall, ya + wall);
+          holes.push(g.extrude(dep + 1).translate([0, 0, Hr - dep]));
+        }
+        body = body.add(MF.union(blocks).subtract(MF.union(holes)));
+      } else { // a row of pen cups behind the box, the middle ones tallest; neighbours share a wall
         const n = Math.max(1, O.backCells), hex = bs === 'hex';
         let r = Math.min(45, Math.max(14, (O.backD + wall) / 2 + 6));
         const step = c => (hex ? c * Math.sqrt(3) : 2 * c) - wall;
@@ -258,12 +318,16 @@ export function createItemBuilder(M, textCS) {
       if (raised) s = s.translate([0, 0, (frontH - h) / 2]);
       return s;
     };
-    const parts = colourParts([
-      { label: 'Box', color: O.color, solid: body },
+    const onFront = [
       { label: 'Outline', color: O.outlineColor || O.color, solid: ol > 0 ? place(outline, olD) : null },
       { label: 'Name', color: nameCol, solid: place(name) },
       { label: 'Decoration', color: decoCol, solid: place(deco) },
-    ]);
+    ];
+    if (noAMS(O)) { // the name and outline print lying flat, each colour on its own plate, and are glued to the front
+      const glued = glueOn({ label: 'Box', color: O.color, solid: body }, onFront, halfSpace(1, body.boundingBox().min[1]), Rx(-90), 'organizer', [0, -30, 0]);
+      if (glued) { Object.assign(glued[0], { label: 'Organizer', settings: O.fuzzy ? FUZZY : null }); return glued; }
+    }
+    const parts = colourParts([{ label: 'Box', color: O.color, solid: body }, ...onFront]);
     // Letters stand upright, so a few spots can overhang: the top of an S, the bottom of an O, where two
     // letters touch. Bambu Studio adds small snap-off supports under just those spots (none under the
     // crossbars of A and H, which bridge fine). Nothing else on the organizer needs support.
@@ -359,7 +423,7 @@ export function createItemBuilder(M, textCS) {
       const color = S.perLetter ? (S.colors[i % S.colors.length] || S.color) : S.color;
       const parts = colourParts([
         { label: `Letter ${g.ch}`, color, solid: body },
-        { label: 'Pattern', color: S.patternColor || color, solid: pattern },
+        { label: 'Pattern', color: (!noAMS(S) && S.patternColor) || color, solid: pattern },
       ]).map(p => ({ ...p, solid: show(p.solid) }));
       pieces.push({ id: 'letter' + i, label: `Letter ${g.ch}`, parts, R: Rx(-90), explode: [0, 0, 0] });
     });
@@ -486,7 +550,8 @@ export function createItemBuilder(M, textCS) {
     const R = P.dia / 2, H = P.height, t = P.taper, plant = P.use === 'plant';
     const tex = POT_TEX[P.texture] ? P.texture : 'smooth', A = tex === 'smooth' ? 0 : P.texDepth ?? 1.6, N = Math.round(P.texN || 24);
     const bands = P.bands || 'none', rim = bands === 'rim' || bands === 'both', foot = bands === 'foot' || bands === 'both';
-    const baseH = Math.max(0, Math.min(P.baseH || 0, H * 0.6)), Ab = A + 1.2; // the two-tone band round the bottom
+    let baseH = Math.max(0, Math.min(P.baseH || 0, H * 0.6)), Ab = A + 1.2; // the two-tone band round the bottom
+    if (baseH && noAMS(P)) baseH = onLayer(baseH); // the printer pauses where the band ends
     // the silhouette, softened if it would make walls slope more than about 40°
     const profFn = POT_PROFILE[P.profile] || POT_PROFILE.straight;
     let amt = 1;
@@ -597,16 +662,20 @@ export function createItemBuilder(M, textCS) {
       n = wrap(name); d = wrap(deco);
       if (engr) { body = body.subtract(MF.union([n, d].filter(Boolean))); n = d = null; }
     }
-    const baseCol = P.baseColor || P.color;
+    const baseCol = P.baseColor || P.color, twoTone = baseH && baseCol.toLowerCase() !== P.color.toLowerCase();
+    // Without an AMS a name on the side can't change colour by height, so it is raised in the pot's colour
+    const textCol = noAMS(P) ? P.color : P.textColor || P.color;
     const parts = colourParts([
       { label: 'Pot', color: P.color, solid: body },
-      { label: 'Base', color: baseCol, solid: baseH && baseCol.toLowerCase() !== P.color.toLowerCase() ? body.intersect(CS.square([4 * R + 40, 4 * R + 40], true).extrude(baseH)) : null },
-      { label: 'Name', color: P.textColor || P.color, solid: n },
-      { label: 'Decoration', color: P.deco.color || P.textColor || P.color, solid: d },
+      { label: 'Base', color: baseCol, solid: twoTone ? body.intersect(CS.square([4 * R + 40, 4 * R + 40], true).extrude(baseH)) : null },
+      { label: 'Name', color: textCol, solid: n },
+      { label: 'Decoration', color: noAMS(P) ? textCol : P.deco.color || textCol, solid: d },
     ]);
     // the saucer goes round the foot of the pot, past anything that stands out there
     const ext = Math.max(A + (bands !== 'none' ? RA : 0), baseH ? Ab : 0), s0 = at(0);
-    return potPieces(P, (s0 === 1 ? shape : shape.scale([s0, s0])).offset(6 + ext, 'Round'), parts);
+    const pieces = potPieces(P, (s0 === 1 ? shape : shape.scale([s0, s0])).offset(6 + ext, 'Round'), parts);
+    if (twoTone && noAMS(P)) pieces[0].layers = [{ z: 0, color: baseCol.toLowerCase() }, { z: baseH, color: P.color.toLowerCase() }];
+    return pieces;
   }
   // Bambu Studio's fuzzy skin: a matte, slightly rough outside wall that hides layer lines
   const FUZZY = { fuzzy_skin: 'external', fuzzy_skin_thickness: '0.2', fuzzy_skin_point_distance: '0.5' };
@@ -627,7 +696,8 @@ export function createItemBuilder(M, textCS) {
     const pieces = [], S = B.footLen + 70;
     for (const side of ['left', 'right']) {
       const str = ((B.caps ? B[side].toUpperCase() : B[side]) || '').trim();
-      const textCol = B.textColor || B.color, decoCol = B.deco.color || textCol;
+      // letter bookends print lying flat, so a decoration in another colour needs an AMS
+      const textCol = B.textColor || B.color, decoCol = (B.shape === 'letter' && noAMS(B) ? B.color : B.deco.color) || textCol;
       let upright, text = null, decoSolid = null, FW, flat = false;
       if (B.shape === 'letter') {
         // the letters themselves hold up the books; printed lying down
@@ -640,7 +710,7 @@ export function createItemBuilder(M, textCS) {
         all = all.add(CS.square([b.max[0] - b.min[0], B.footT + 6]).translate([b.min[0], 0])); // flat bottom edge
         FW = Math.max(60, b.max[0] - b.min[0]);
         upright = all.extrude(B.thick).transform(SIDE);
-        if (B.deco.color && B.deco.color !== B.color && !isEmpty(d)) { decoSolid = d.extrude(B.thick).transform(SIDE); }
+        if (decoCol !== B.color && B.deco.color && !isEmpty(d)) { decoSolid = d.extrude(B.thick).transform(SIDE); }
       } else {
         const PW = B.panelW, H = B.height;
         let panel, grooves = null;
@@ -697,13 +767,19 @@ export function createItemBuilder(M, textCS) {
       }
       const foot = roundRect(B.footLen + B.thick, FW, 6).translate([(B.footLen - B.thick) / 2, 0]).extrude(B.footT);
       const body = upright.add(foot);
-      const parts = colourParts([
-        { label: 'Bookend', color: B.color, solid: body },
-        { label: 'Text', color: textCol, solid: text },
-        { label: 'Decoration', color: decoCol, solid: decoSolid },
-      ]);
       const left = side === 'left';
       const toShow = s => (left ? s.translate([-S, 0, 0]) : s.transform(Rz(180)).translate([S, 0, 0]));
+      const unturn = m => (left ? m : mul(m, Rz(180)));
+      const front = [{ label: 'Text', color: textCol, solid: text }, { label: 'Decoration', color: decoCol, solid: decoSolid }];
+      // without an AMS, the text on a panel prints flat on its own plate and is glued on
+      const glued = !flat && noAMS(B) ? glueOn({ label: 'Bookend', color: B.color, solid: body }, front, halfSpace(0, -B.thick), Ry(90), 'bookend-' + side, [left ? -25 : 25, 0, 0]) : null;
+      if (glued) {
+        glued[0].label = `${left ? 'Left' : 'Right'} bookend`; glued[0].explode = [left ? -30 : 30, 0, 0];
+        for (const g of glued) { g.parts = g.parts.map(p => ({ ...p, solid: toShow(p.solid) })); g.R = unturn(g.R); if (g.glued) g.label = `${left ? 'Left' : 'Right'}: ${g.label}`; }
+        pieces.push(...glued);
+        continue;
+      }
+      const parts = colourParts([{ label: 'Bookend', color: B.color, solid: body }, ...front]);
       const lay = flat ? Ry(-90) : I4; // letter bookends print lying flat; panels print standing on the foot
       pieces.push({ id: 'bookend-' + side, label: `${left ? 'Left' : 'Right'} bookend`, parts: parts.map(p => ({ ...p, solid: toShow(p.solid) })), R: left ? lay : mul(lay, Rz(180)), explode: [left ? -30 : 30, 0, 0] });
     }
@@ -718,7 +794,9 @@ export function createItemBuilder(M, textCS) {
     for (const n of list) for (let c = 0; c < Math.max(1, K.copies); c++) names.push(n);
     if (names.length > 60) names.length = 60;
     const pieces = [], textOnly = K.style === 'text';
-    const textCol = K.textColor || K.color, decoCol = K.deco.color || textCol;
+    const textCol = K.textColor || K.color, decoCol = noAMS(K) ? textCol : K.deco.color || textCol;
+    // without an AMS each colour is its own band of layers, so heights are kept on whole layers
+    const thick = noAMS(K) ? onLayer(K.thick) : K.thick;
     let y = 0, broken = false;
     const midCol = K.midColor || K.color;
     names.forEach((n, i) => {
@@ -772,19 +850,24 @@ export function createItemBuilder(M, textCS) {
         tab = CS.hull([CS.circle(rt, 40).translate([cx, cy]), CS.circle(rt, 40).translate([cx + rt + 5, cy])]);
       }
       const plate = base.add(tab).subtract(CS.circle(K.ringD / 2, 32).translate([cx, cy]));
-      const midH = mid ? Math.max(0.8, K.raise * 0.8) : 0;
-      const tz = textOnly ? 0 : K.thick + midH;
-      let body = plate.extrude(textOnly ? K.thick + K.raise : K.thick);
+      const midH = mid ? (noAMS(K) ? onLayer(Math.max(0.8, K.raise * 0.8)) : Math.max(0.8, K.raise * 0.8)) : 0;
+      const tz = textOnly ? 0 : thick + midH;
+      let body = plate.extrude(textOnly ? thick + K.raise : thick);
       const raise = cs => (isEmpty(cs) || textOnly ? null : cs.extrude(K.raise + 0.2).translate([0, 0, tz - 0.2]));
       const parts = colourParts([
         { label: 'Keychain', color: K.color, solid: body },
-        { label: 'Layer', color: midCol, solid: mid ? mid.extrude(midH + 0.2).translate([0, 0, K.thick - 0.2]) : null },
-        { label: 'Frame', color: textCol, solid: frame ? frame.extrude(K.raise + 0.2).translate([0, 0, K.thick - 0.2]) : null },
+        { label: 'Layer', color: midCol, solid: mid ? mid.extrude(midH + 0.2).translate([0, 0, thick - 0.2]) : null },
+        { label: 'Frame', color: textCol, solid: frame ? frame.extrude(K.raise + 0.2).translate([0, 0, thick - 0.2]) : null },
         { label: 'Name', color: textCol, solid: raise(t) },
         { label: 'Decoration', color: decoCol, solid: raise(d) },
       ]).map(p => ({ ...p, solid: p.solid.translate([0, y - b.max[1], 0]) }));
       y -= b.max[1] - b.min[1] + 8;
-      pieces.push({ id: 'key' + i, label: `Keychain ${n}`, parts, R: I4, explode: [0, 0, 0] });
+      const pc = { id: 'key' + i, label: `Keychain ${n}`, parts, R: I4, explode: [0, 0, 0] };
+      if (noAMS(K) && parts.length > 1) { // the printer pauses where each new colour starts
+        const bands = [{ z: 0, color: K.color }, mid ? { z: thick, color: midCol } : null, { z: thick + midH, color: textCol }].filter(Boolean).map(b => ({ ...b, color: b.color.toLowerCase() }));
+        pc.layers = bands.filter((b, j) => !j || b.color !== bands[j - 1].color);
+      }
+      pieces.push(pc);
     });
     if (broken) warnFix(W, 'Some letters do not touch each other, so they would fall apart without a backing.', { label: 'Add an outline', set: { 'keychain.style': 'outline' } });
     return pieces;
@@ -821,12 +904,13 @@ export function createItemBuilder(M, textCS) {
 
     // plates: pieces of one colour share plates; a multi-colour piece goes on its own colour mix
     const groups = new Map();
-    for (const x of items) { const k = x.pc.parts.map(p => p.color.toLowerCase()).sort().join('+'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+    // Pieces whose colours change by height print with one filament and pauses: no purge tower.
+    for (const x of items) { const k = x.pc.layers ? 'layers:' + x.pc.layers.map(l => `${l.color}@${l.z.toFixed(2)}`).join('>') : x.pc.parts.map(p => p.color.toLowerCase()).sort().join('+'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
     // Two-colour pieces keep a strip on the right free for the purge (wipe) tower.
     const TW = 42, TD = 58;
     let plateNo = 0;
     for (const [key, list] of groups) {
-      const multi = key.includes('+');
+      const multi = !key.startsWith('layers:') && key.includes('+');
       const right = multi ? bedW - EM - TW - 6 : bedW - EM;
       list.sort((a, b) => b.h - a.h);
       let x = EM, y = EM, rowH = 0;
@@ -861,16 +945,17 @@ export function createItemBuilder(M, textCS) {
       }
       if (multi && !towers[p]) warnFix(W, `Plate ${p + 1} is full, so there is no room for the colour purge tower.`, { label: 'Make it a little smaller', scale: 0.9 });
     }
-    const result = { pieces: [], plates: plateNo, towers, warnings: W, fixes: W.fixes || [], placements: [], product, view: product === 'keychain' ? 'flat' : 'front' };
+    const result = { pieces: [], plates: plateNo, towers, warnings: W, fixes: W.fixes || [], placements: [], product, view: product === 'keychain' ? 'flat' : 'front', pauses: {}, noAMS: noAMS(it) };
     const transfer = [];
     let ams = 0;
     for (const x of items) {
       const pc = x.pc, bb = x.bb;
       const T = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x.px - bb.min[0], x.py - bb.min[1], -bb.min[2], 1];
       const print = mul(T, x.R);
-      if (pc.parts.length > 1) ams = Math.max(ams, pc.parts.length);
+      if (pc.parts.length > 1 && !pc.layers) ams = Math.max(ams, pc.parts.length);
+      if (pc.layers) result.pauses[x.plate] = pc.layers; // pieces on one plate share their layer colours
       result.pieces.push({
-        id: pc.id, label: pc.label, asm: { lamp: pc.explode }, splitDir: null, plate: x.plate, print, rot: 0, settings: pc.settings || null,
+        id: pc.id, label: pc.label, asm: { lamp: pc.explode }, splitDir: null, plate: x.plate, print, rot: 0, settings: pc.settings || null, layers: pc.layers || null, glued: !!pc.glued,
         parts: pc.parts.map((p, k) => {
           const mesh = p.solid.getMesh(), np = mesh.numProp;
           let pos = mesh.vertProperties;

@@ -39,7 +39,7 @@ The filament list in the corner of the 3D view shows every color with its AMS sl
 
 ## Name gifts (product button, top bar)
 
-Five more products, each with its own tabs and templates. All print in one colour by default; a second colour for the name or a decoration is optional.
+Five more products, each with its own tabs and templates. All print in one colour by default; a second colour for the name or a decoration is optional. Each product's Colours tab has **How it prints**: *Without AMS* (other colours print as flat glue-on pieces on their own plates, or, where colours change only with height, the Bambu 3MF pauses the printer for a filament swap) or *With AMS* (one multi-colour print). The desk organizer also has lipstick holes, palette slots and stepped lipstick tiers for makeup.
 
 | Product | What it is |
 | --- | --- |

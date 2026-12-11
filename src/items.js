@@ -35,30 +35,31 @@ export function defaultItems() {
       boxH: 66, boxD: 78, cells: 3, wall: 2.4, floor: 2.4, corner: 3, extraW: 0,
       backRow: false, backH: 100, backD: 42, backCells: 2,
       top: 'flat', surface: 'plain', outline: 0, outlineColor: '', cellPlan: 'equal', backStyle: 'box', fuzzy: false,
-      color: '#f49ac1', nameColor: '', deco: deco(),
+      holeD: 24, holeDepth: 40, slotW: 20,
+      color: '#f49ac1', nameColor: '', deco: deco(), printMode: 'noams',
     },
     shelf: {
       text: 'Luca', caps: true, font: 'titan-one', letterH: 300, bold: 2, gap: 8,
       use: 'cars', depth: 45, spacing: 42, shelfT: 3, wall: 3, back: 3,
       layout: 'shelves', cubbyW: 80, bevel: 0, pattern: 'none', patternColor: '',
-      keyholes: true, color: '#e8505b', perLetter: true, colors: [...RAINBOW],
+      keyholes: true, color: '#e8505b', perLetter: true, colors: [...RAINBOW], printMode: 'noams',
     },
     pot: {
       use: 'pen', shape: 'round', dia: 80, height: 100, taper: 1, wall: 2.4, floor: 3, corner: 10, inside: 'open',
       text: 'Ava', font: 'pacifico', textH: 30, style: 'raised', raise: 1.6, pos: 0.5, bold: 0.4,
       texture: 'smooth', texN: 24, texDepth: 1.6, bands: 'none', profile: 'straight', baseH: 0, baseColor: '',
       face: 'none', faceSize: 1, fuzzy: false,
-      drain: true, saucer: true, color: '#7ec850', textColor: '', saucerColor: '', deco: deco(),
+      drain: true, saucer: true, color: '#7ec850', textColor: '', saucerColor: '', deco: deco(), printMode: 'noams',
     },
     bookend: {
       shape: 'letter', left: 'A', right: 'Z', caps: true, font: 'titan-one', height: 160, thick: 16,
       footLen: 110, footT: 3.2, panelW: 120, corner: 14, textH: 60, raise: 2, bold: 0, textStyle: 'raised',
-      color: '#4fa3e0', textColor: '', deco: deco(),
+      color: '#4fa3e0', textColor: '', deco: deco(), printMode: 'noams',
     },
     keychain: {
       names: 'Emma\nLiam\nNoah', font: 'lobster', textH: 11, spacing: 0, bold: 0.6, style: 'outline',
       border: 2.6, thick: 2.4, raise: 1.4, ring: 'left', ringD: 4.5, copies: 1,
-      color: '#ffffff', textColor: '', midColor: '', deco: deco(),
+      color: '#ffffff', textColor: '', midColor: '', deco: deco(), printMode: 'noams',
     },
   };
 }
@@ -152,4 +153,17 @@ export const ITEM_TEMPLATES = [
   T('organizer', 'Makeup station', '💄', 'A wide middle for palettes, with brush cups behind.', { text: 'Bella', caps: false, font: 'pacifico', cellPlan: 'wide', cells: 3, backRow: true, backStyle: 'cups', backCells: 3, backH: 120, backD: 44, letterH: 70, boxH: 52, extraW: 40, color: '#f5d5dc', nameColor: '#c9a227', bold: 0.6 }),
   T('organizer', 'Matte stone caddy', '🪨', 'Fuzzy-skin finish that hides layer lines, with two rows.', { text: 'Noah', font: 'titan-one', cellPlan: 'grid', cells: 2, boxD: 90, boxH: 60, letterH: 70, fuzzy: true, color: '#b8b4ab', nameColor: '#3b3f46' }),
   T('organizer', 'Japandi caddy', '🍃', 'Calm sage green, grooved walls and a sloped top.', { text: 'Kai', font: 'bowlby-one', top: 'slant', surface: 'grooves', cells: 4, letterH: 70, boxH: 66, color: '#a3b18a', nameColor: '#f5f0e6', wall: 2.8, deco: { type: 'leaf', size: 0.8, color: '', where: 'end' } }),
+
+  // ---- makeup: lipstick holes, palette slots, tiers and brush cups
+  T('organizer', 'Lipstick stadium', '💋', 'Rows of lipstick holes stepping up behind a wide front tray.', { text: 'Sofia', caps: false, font: 'pacifico', bold: 0.6, cellPlan: 'wide', cells: 3, boxH: 45, letterH: 60, backRow: true, backStyle: 'tiers', backD: 84, backH: 95, holeD: 24, extraW: 30, color: '#f5d5dc', nameColor: '#b76e79' }),
+  T('organizer', 'Palette & brush stand', '🎨', 'Upright slots for eyeshadow palettes, with tall brush cups behind.', { text: 'Maya', font: 'titan-one', cellPlan: 'slots', slotW: 20, boxD: 80, boxH: 70, letterH: 72, extraW: 50, backRow: true, backStyle: 'cups', backCells: 3, backH: 140, backD: 44, color: '#ffffff', nameColor: '#e8505b' }),
+  T('organizer', 'Lipstick block', '💄', 'A solid block full of lipstick holes, with the name in front.', { text: 'Ruby', font: 'bowlby-one', cellPlan: 'lipstick', holeD: 24, boxD: 84, boxH: 50, letterH: 64, extraW: 20, color: '#2f3640', nameColor: '#e8505b' }),
+  T('organizer', 'Nail polish tiers', '💅', 'Big holes on three steps, sized for nail polish bottles.', { text: 'Nails', caps: false, font: 'lobster', bold: 0.4, cells: 2, boxH: 40, letterH: 56, backRow: true, backStyle: 'tiers', holeD: 40, holeDepth: 25, backD: 130, backH: 80, extraW: 60, color: '#f49ac1', nameColor: '#ffffff' }),
+  T('organizer', 'Mascara & liner cup', '👁️', 'Deep narrow holes that keep mascara and eyeliner upright.', { text: 'Lash', font: 'anton', cellPlan: 'lipstick', holeD: 18, boxD: 64, boxH: 90, letterH: 56, extraW: 30, color: '#9b6dd6', nameColor: '#ffffff' }),
+  T('organizer', 'Skincare caddy', '🧴', 'Tall, deep compartments for bottles and jars, with ribbed walls.', { text: 'Glow', font: 'bowlby-one', cellPlan: 'wide', cells: 3, boxH: 95, boxD: 110, top: 'arch', surface: 'ribs', letterH: 70, extraW: 90, color: '#e9dcc7', nameColor: '#a3b18a' }),
+  T('organizer', 'Glam station', '✨', 'Palette slots in front and lipstick tiers behind: a whole vanity in one.', { text: 'Glam', caps: false, font: 'great-vibes', bold: 0.8, cellPlan: 'slots', slotW: 22, boxH: 60, boxD: 76, letterH: 70, extraW: 70, backRow: true, backStyle: 'tiers', backD: 84, backH: 100, holeD: 24, color: '#e9c46a', nameColor: '#2f3640' }),
+
+  // ---- more desk organizers
+  T('organizer', 'Remote control caddy', '📺', 'Four deep slots for the remotes, next to the sofa.', { text: 'TV', font: 'anton', cells: 4, boxH: 100, boxD: 70, letterH: 60, extraW: 140, surface: 'grooves', color: '#3b3f46', nameColor: '#f5f0e6' }),
+  T('organizer', 'Crayon & marker caddy', '🖍️', 'A block of crayon holes with hexagon marker cups behind.', { text: 'Art', font: 'titan-one', cellPlan: 'lipstick', holeD: 14, boxH: 50, boxD: 70, letterH: 64, extraW: 40, backRow: true, backStyle: 'hex', backCells: 5, backH: 110, backD: 40, color: '#4fa3e0', nameColor: '#f2c230' }),
 ];

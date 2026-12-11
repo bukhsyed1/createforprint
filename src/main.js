@@ -609,6 +609,8 @@ P.style = () => [
         slider('Pocket depth', 'assembly.depth', 1, 10, 0.5), slider('Fit clearance', 'assembly.tol', 0.05, 0.4, 0.05),
         toggle('Print the letter face down (smooth front)', 'assembly.faceDown')]
       : hint('Everything prints in one go with the AMS changing colours. Uses more filament for colour changes.')),
+  sec('Base height', slider(state.letter.shape === 'none' ? 'Height of the backing' : 'Height of the letter / shape', 'letter.depth', 2, 80, 0.5, 'mm',
+    { hint: `How tall the base stands under the names. Lower uses less filament and prints faster; 6–10 mm is plenty for a desk or shelf sign.${state.assembly.mode === 'pieces' ? ` Keep it at least ${(state.assembly.depth + 1.5).toFixed(1)} mm for the ${state.assembly.depth} mm pockets.` : ''}` })),
   sec('Background shape', cards('letter.shape', SHAPES, shapeIcon)),
   sec('Decoration theme', themeCards()),
   sec('Names', segmented('nameCount', { 1: 'One name', 2: 'Two names', 3: 'Three names' })),
