@@ -281,7 +281,9 @@ export function lampHoles(CS, type, o) {
     case 'halftone': {
       const cell = P / Math.max(6, Math.round(P / (6 * s))), rowH = cell * 0.866, wave = harmonic(2, 0.2);
       for (let j = 0, y = v0 + rowH / 2; y < v1; j++, y += rowH) for (let u = (j % 2) * cell / 2; u < P; u += cell) {
-        const t = (y - v0) / Hh, r = cell * 0.42 * Math.max(0, Math.min(1, (1 - t) * 1.1 + wave(u)));
+        // big dots at the bottom fading to small ones at the top, but never gone: the texture keeps its
+        // openings all the way up
+        const t = (y - v0) / Hh, r = cell * 0.42 * Math.max(0.3, Math.min(1, 0.3 + (1 - t) * 0.8 + wave(u)));
         if (r > 0.7) out.push(circle(u, y, r));
       }
       break;

@@ -162,21 +162,35 @@ export function createLampBuilder(M, textCS) {
     // ---------- patterned top (part of the sleeve) ----------
     // Abstract patterns carry on across the top; picture patterns (mountains, a skyline…) get a starry top.
     const SCENIC = new Set(['mountains', 'forest', 'wildflowers', 'fireworks', 'rain', 'aurora', 'skyline', 'bamboo', 'vines', 'halftone', 'spiral', 'waves']);
+    // Halftone carries on across the top: the same dot grid as the sleeve, small dots at the rim (like the
+    // top of the sleeve) growing a little towards the middle. Returned relative to the area's corner.
+    function halftoneTop(b, w, d) {
+      const s = L.scale, cell = P / Math.max(6, Math.round(P / (6 * s))), rowH = cell * 0.866;
+      const cx = w / 2, cy = d / 2, rin = Math.min(w, d) / 2, dots = [];
+      const nj = Math.ceil(d / rowH / 2) + 1, ni = Math.ceil(w / cell / 2) + 1;
+      for (let j = -nj; j <= nj; j++) for (let i = -ni; i <= ni; i++) {
+        const x = cx + (i + (j & 1 ? 0.5 : 0)) * cell, y = cy + j * rowH;
+        const f = Math.min(1, Math.hypot(x - cx, y - cy) / rin), r = cell * 0.42 * (0.75 - 0.42 * f);
+        if (r > 0.7) dots.push(CS.circle(r, 24).translate([x, y]));
+      }
+      return CS.union(dots);
+    }
     function topPlate() {
       const area = sleeveInner.offset(-1.6, 'Round', 2, 64);
       const b = area.bounds(), w = b.max[0] - b.min[0], d = b.max[1] - b.min[1];
-      const type = L.pattern === 'none' ? 'none' : SCENIC.has(L.pattern) ? 'stars' : L.pattern;
-      let th = type === 'none' ? null : lampHoles(CS, type, { P: w, v0: 0, v1: d, seed: L.seed + 7, density: L.density, scale: L.scale, line: L.line, motif: L.motif });
+      const type = L.pattern === 'none' ? 'none' : L.pattern === 'halftone' ? 'halftone' : SCENIC.has(L.pattern) ? 'stars' : L.pattern;
+      let th = type === 'none' ? null : type === 'halftone' ? halftoneTop(b, w, d)
+        : lampHoles(CS, type, { P: w, v0: 0, v1: d, seed: L.seed + 7, density: L.density, scale: L.scale, line: L.line, motif: L.motif });
       let plate = outer;
       if (th && !isEmpty(th)) {
         th = th.translate([b.min[0], b.min[1]]).intersect(area);
         // keep solid spaces between the openings: the top is seen face-on and prints lying on the bed, so a
         // web thinner than minWeb between two openings grows to about minWeb instead of almost vanishing
         // Wide openings (circles, cells, stars) shrink evenly so they keep their shape; narrow line
-        // openings (circuit traces, rain) keep their width. Webs still too thin after that are widened.
-        const shrink = 0.45;
+        // openings (circuit traces, rain) keep their width.
+        const shrink = type === 'halftone' ? 0 : 0.45; // the halftone top is already spaced out
         const lines = th.subtract(th.offset(-0.8, 'Miter', 2).offset(0.8, 'Round', 2, 32)).decompose().filter(p => p.area() > 1.2);
-        th = th.offset(-shrink, 'Miter', 2);
+        if (shrink) th = th.offset(-shrink, 'Miter', 2);
         if (lines.length) th = th.add(CS.union(lines));
         // the top lies on the bed, so any piece of it not joined to the rim would fall out: join each
         // one to the rim with a thin bar pointing away from the middle, or drop it if it is a crumb
