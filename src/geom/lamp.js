@@ -4,15 +4,17 @@
 import { lampHoles } from './lamppatterns.js';
 import { patternCells } from './patterns.js';
 import { warnFix } from './build.js';
+import { createCharacterLamp } from './charlamp.js';
 
 export const LAMP_SHAPES = {
   cylinder: 'Cylinder', oval: 'Oval', box: 'Square box', rect: 'Rectangle',
-  hexagon: 'Hexagon', octagon: 'Octagon', triangle: 'Triangle', flower: 'Flower',
+  hexagon: 'Hexagon', octagon: 'Octagon', triangle: 'Triangle', flower: 'Flower', character: 'Character',
 };
 
 export function createLampBuilder(M, textCS) {
   const { CrossSection: CS, Manifold: MF } = M;
   const isEmpty = cs => !cs || cs.area() < 1e-3;
+  const charLamp = createCharacterLamp(M);
 
   // ---------- outline of the lamp body, as a CCW CrossSection centred on the origin ----------
   function shapeCS(L) {
@@ -87,6 +89,7 @@ export function createLampBuilder(M, textCS) {
   }
 
   function build(st) {
+    if (st.lamp.shape === 'character') return charLamp.build(st);
     const t0 = performance.now();
     const L = st.lamp, warnings = [];
     const twoDims = L.shape === 'rect' || L.shape === 'oval';
@@ -608,5 +611,5 @@ export function createLampBuilder(M, textCS) {
     return holes;
   }
 
-  return { build };
+  return { build, charIcons: charLamp.icons };
 }

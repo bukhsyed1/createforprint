@@ -11,6 +11,16 @@ const lamp = (over, glow, extra) => () => {
 };
 
 export const LAMP_TEMPLATES = [
+  { emo: '🎅', label: 'Santa lamp', desc: 'Character lamp · beard and hat in colour with an AMS', make: lamp({ shape: 'character', sleeveColor: '#c8102e' }, {}, l => { Object.assign(l.char, { kind: 'santa', ...{"printMode":"ams"} }); }) },
+  { emo: '🐰', label: 'Bunny night light', desc: 'Character lamp · glowing eyes, whiskers and heart', make: lamp({ shape: 'character', sleeveColor: '#d8c7b4' }, {}, l => { Object.assign(l.char, { kind: 'bunny', ...{} }); }) },
+  { emo: '🃏', label: 'Jester lamp', desc: 'Character lamp · harlequin hat with bells', make: lamp({ shape: 'character', sleeveColor: '#5b2a86' }, {}, l => { Object.assign(l.char, { kind: 'jester', ...{"printMode":"ams"} }); }) },
+  { emo: '⛄', label: 'Snowman lamp', desc: 'Character lamp · hat, scarf and carrot nose', make: lamp({ shape: 'character', sleeveColor: '#f4f6f8' }, {}, l => { Object.assign(l.char, { kind: 'snowman', ...{"printMode":"ams"} }); }) },
+  { emo: '🧸', label: 'Teddy bear lamp', desc: 'Character lamp · a cosy nursery light', make: lamp({ shape: 'character', sleeveColor: '#8a5a3c' }, {}, l => { Object.assign(l.char, { kind: 'bear', ...{} }); }) },
+  { emo: '🐱', label: 'Cat lamp', desc: 'Character lamp · glowing almond eyes', make: lamp({ shape: 'character', sleeveColor: '#3a3f47' }, {}, l => { Object.assign(l.char, { kind: 'cat', ...{} }); }) },
+  { emo: '🦉', label: 'Owl lamp', desc: 'Character lamp · big glowing eyes', make: lamp({ shape: 'character', sleeveColor: '#7a5233' }, {}, l => { Object.assign(l.char, { kind: 'owl', ...{} }); }) },
+  { emo: '👻', label: 'Ghost lamp', desc: 'Character lamp · Halloween', make: lamp({ shape: 'character', sleeveColor: '#f4f4f4' }, {}, l => { Object.assign(l.char, { kind: 'ghost', ...{} }); }) },
+  { emo: '🎃', label: 'Jack-o-lantern', desc: 'Character lamp · carved pumpkin face', make: lamp({ shape: 'character', sleeveColor: '#ef7d1a' }, {}, l => { Object.assign(l.char, { kind: 'pumpkin', ...{"height":150} }); }) },
+  { emo: '🎄', label: 'Christmas tree lamp', desc: 'Character lamp · ornaments and garland', make: lamp({ shape: 'character', sleeveColor: '#1f7a3a' }, {}, l => { Object.assign(l.char, { kind: 'tree', ...{} }); }) },
   { emo: '🏔️', label: 'Mountain night', desc: 'Ridges, pines and stars · warm glow', make: lamp({ pattern: 'mountains', sleeveColor: '#1f2a44', seed: 3 }, { color: '#ffffff' }) },
   { emo: '🌲', label: 'Pine forest', desc: 'Green forest light', make: lamp({ pattern: 'forest', sleeveColor: '#1b3a2a', seed: 3, height: 145 }, { color: '#7ec850' }) },
   { emo: '🌼', label: 'Wildflowers', desc: 'Daisies, dandelions and tulips', make: lamp({ pattern: 'wildflowers', sleeveColor: '#3b2340', seed: 2 }, { color: '#ffffff' }) },

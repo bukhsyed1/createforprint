@@ -101,6 +101,7 @@ export function defaultLamp() {
     kit: { puckD: 59.5, puckH: 8.3 },
     tol: 0.3,
     scene: { mode: 'desk', light: '#ffd9a0', power: 1, on: true },
+    char: { kind: 'santa', height: 180, depth: 78, printMode: 'noams', colors: {}, backCuts: false },
   };
 }
 

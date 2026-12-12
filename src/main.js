@@ -12,6 +12,7 @@ import { Viewer } from './viewer.js';
 import { bambu3MF, generic3MF, stlZip, download, filamentSlots } from './export.js';
 import { isBambu, slicerOf } from './printers.js';
 import { LAMP_SHAPES } from './geom/lamp.js';
+import { CHARACTERS } from './geom/characters.js';
 import { LAMP_PATTERNS } from './geom/lamppatterns.js';
 import { LAMP_TEMPLATES } from './lamppresets.js';
 import { PRODUCTS, ITEM_IDS, isItem, ITEM_SIZE, ITEM_TEMPLATES, itemTitle } from './items.js';
@@ -60,7 +61,7 @@ function saveLocal(j) {
   } catch { /* storage full or blocked */ }
 }
 let history = [JSON.stringify(state)], hIdx = 0;
-let tab = 'style', icons = {}, lampIcons = {}, result = null, selected = -1, buildId = 0;
+let tab = 'style', icons = {}, lampIcons = {}, charIcons = {}, result = null, selected = -1, buildId = 0;
 let customFonts = [];
 let legendOpen = innerWidth > 600; // on phones the colour list starts folded so the model stays visible
 
@@ -195,7 +196,7 @@ async function checkFont() {
 worker.onmessage = ev => {
   const m = ev.data;
   if (m.type === 'ready') {
-    icons = m.icons; lampIcons = m.lampIcons || {};
+    icons = m.icons; lampIcons = m.lampIcons || {}; charIcons = m.charIcons || {};
     loadCustomFonts();
     renderPanel();
     requestBuild();
@@ -289,6 +290,7 @@ function sizeTargets() {
   const t = [], add = (o, k, min = -Infinity, max = Infinity) => { if (o && typeof o[k] === 'number') t.push({ o, k, min, max, v: o[k] }); };
   if (state.product === 'lamp') {
     const L = state.lamp;
+    if (L.shape === 'character') { add(L.char, 'height', 100, 300); add(L.char, 'depth', 70, 160); return t; }
     // never narrower than the twist-lock base needs
     const ms = resultMatches() && result.lamp?.minScale || 0;
     add(L, 'width', Math.max(70, Math.ceil(L.width * ms)), 220); add(L, 'depth', Math.max(70, Math.ceil(L.depth * ms)), 220); add(L, 'height', 60, 300); add(L, 'corner', 3, 40);
@@ -441,7 +443,7 @@ function textInput(path, opts = {}) {
   return i;
 }
 function colorPicker(path, opts = {}) {
-  const cur = (get(path) || '').toLowerCase();
+  const cur = (get(path) || opts.value || '').toLowerCase();
   const put = opts.onSet || set;
   const custom = h('input', { type: 'color', class: 'sw-custom', value: cur || '#ffffff', title: 'Any color…' });
   custom.addEventListener('input', () => put(path, custom.value, false));
@@ -592,7 +594,8 @@ const LAMP_TABS = [
   ['lshape', '🏮', 'Shape'], ['lpattern', '✨', 'Pattern'], ['ltext', '✍️', 'Text'], ['lcolors', '🎨', 'Colors'],
   ['lkit', '💡', 'LED & base'], ['lcap', '🎩', 'Top'], ['printer', '🖨️', 'Printer'],
 ];
-const tabsFor = () => (isItem(state.product) ? itemTabs(state.product) : state.product === 'lamp' ? LAMP_TABS : TABS);
+const CHAR_TABS = LAMP_TABS.filter(([id]) => !['lpattern', 'ltext', 'lcap'].includes(id));
+const tabsFor = () => (isItem(state.product) ? itemTabs(state.product) : state.product === 'lamp' ? (state.lamp.shape === 'character' ? CHAR_TABS : LAMP_TABS) : TABS);
 function renderTabs() {
   const nav = $('#tabs'); nav.innerHTML = '';
   for (const [id, , label] of tabsFor()) nav.append(h('button', { class: tab === id ? 'on' : '', 'aria-pressed': tab === id ? 'true' : 'false', onclick: () => { tab = id; renderTabs(); renderPanel(); } }, label));
@@ -894,9 +897,10 @@ P.printer = () => {
     result?.product === 'lamp' ? sec('Plates', ...plateSummary(), hint('Print plate by plate and change the spool in between. Bambu Studio already has each plate set to its filament.')) : null,
     sec('Put it together', h('ol', { class: 'hint', style: { paddingLeft: '18px', margin: 0 } },
       h('li', {}, 'Press the LED puck into the base, light side up, and lead the cable out.'),
-      state.lamp.glow.on ? h('li', {}, 'Stand the glow diffuser on the base, around the ring.') : null,
-      h('li', {}, 'Slide the patterned sleeve down over it.'),
-      state.lamp.cap.type !== 'none' ? h('li', {}, 'Press the top on. No glue or tools needed.') : null)),
+      state.lamp.shape === 'character' ? [h('li', {}, 'Press the back lid into the back of the figure.'), h('li', {}, 'Stand the figure on the base: its open bottom slides over the lip.')] : null,
+      state.lamp.shape !== 'character' && state.lamp.glow.on ? h('li', {}, 'Stand the glow diffuser on the base, around the ring.') : null,
+      state.lamp.shape !== 'character' ? h('li', {}, 'Slide the patterned sleeve down over it.') : null,
+      state.lamp.shape !== 'character' && state.lamp.cap.type !== 'none' ? h('li', {}, 'Press the top on. No glue or tools needed.') : null)),
     exportSec('The Bambu 3MF includes the plates, the printer profile and each plate\'s filament color.'),
   ];
   return [
@@ -933,6 +937,7 @@ function lampShapeIcon(id) {
     hexagon: `<polygon points="${ngon(6, 19)}"/>`, octagon: `<polygon points="${ngon(8, 18)}"/>`,
     triangle: `<polygon points="${ngon(3, 21, 90)}" stroke-linejoin="round"/>`, flower: `<polygon points="${flower}"/>`,
   };
+  if (id === 'character') return charIcon('bunny', c);
   return svg('0 0 48 48', `<g fill="${c}" stroke="${g}" stroke-width="2.5">${map[id] || ''}</g>`);
 }
 function lampPatternIcon(id) {
@@ -945,6 +950,7 @@ const LIGHTS = ['#ffd9a0', '#fff1d6', '#ffffff', '#cfe3ff', '#ff9a8a', '#9dffb0'
 
 P.lshape = () => {
   const L = state.lamp, s = L.shape;
+  if (s === 'character') return P.lchar();
   return [
     h('h2', {}, 'Lamp shape'), h('p', { class: 'sub' }, 'A table lamp for an LED puck light. Pick a shape and size, then a pattern.'),
     overallSize(),
@@ -961,6 +967,33 @@ P.lshape = () => {
       slider('Top width', 'lamp.taper', 0.6, 1.4, 0.01, '×', { hint: 'Below 1 the lamp gets narrower towards the top, above 1 wider.' }),
       slider('Twist', 'lamp.twist', -120, 120, 1, '°', { hint: 'Twists the shape (and the pattern) from bottom to top. Looks great on boxes and hexagons.' })),
     sec('Wall', slider('Sleeve wall', 'lamp.wall', 1.2, 4, 0.1, 'mm', { hint: '2 mm is sturdy. Thinner walls make the cut-outs crisper.' })),
+  ];
+};
+
+// A figure card: the outline in the figure's colour, cut-outs lit.
+function charIcon(id, color) {
+  const ic = charIcons[id]; if (!ic) return emojiIcon('🎅');
+  const s = 44 / ic.top, path = polys => polys.map(p => 'M' + p.map(([x, y]) => `${(24 + x * s).toFixed(1)},${(46 - y * s).toFixed(1)}`).join('L') + 'Z').join('');
+  return svg('0 0 48 48', `<path d="${path(ic.body)}" fill="${color || CHARACTERS[id].color}" stroke="#0004" stroke-width="0.6"/><path d="${path(ic.cuts)}" fill="#ffe08a"/>`);
+}
+function pickCharacter(id) {
+  update(s => { s.lamp.char.kind = id; s.lamp.char.colors = {}; s.lamp.sleeveColor = CHARACTERS[id].color; });
+}
+P.lchar = () => {
+  const L = state.lamp, C = L.char, ams = C.printMode === 'ams';
+  return [
+    h('h2', {}, 'Character lamp'), h('p', { class: 'sub' }, 'A hollow figure on the LED base. Light shines out through its eyes, smile and details.'),
+    overallSize(),
+    sec('How it prints', cards('lamp.char.printMode', { noams: 'Fit-together pieces', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : '🧩')),
+      hint(ams ? 'The front prints in the figure\'s colours (face, beard, hat…) in one go with an AMS. The base and the back lid are separate plates.'
+        : 'Each piece prints on its own plate in one colour (no AMS needed): the front with its side wall, the back lid and the base. They press together without glue.')),
+    sec('Shape', cards('lamp.shape', LAMP_SHAPES, lampShapeIcon, 'four')),
+    sec('Character', cards('lamp.char.kind', Object.fromEntries(Object.entries(CHARACTERS).map(([k, v]) => [k, v.label])), id => charIcon(id), 'four', pickCharacter)),
+    sec('Size',
+      slider('Figure height', 'lamp.char.height', 100, 300, 1, 'mm', { hint: 'Taller figures show finer details. The base adds about 15 mm.' }),
+      slider('Depth (front to back)', 'lamp.char.depth', 70, 160, 1, 'mm', { hint: 'At least 70 mm so the LED puck fits inside.' }),
+      slider('Wall', 'lamp.wall', 1.2, 4, 0.1, 'mm', { hint: '2 mm is sturdy. Light-coloured filament also glows softly through the wall.' })),
+    sec('Back', toggle('Cut-outs in the back too', 'lamp.char.backCuts'), hint('Throws the pattern onto the wall behind the lamp.')),
   ];
 };
 
@@ -1006,6 +1039,22 @@ P.ltext = () => {
 P.lcolors = () => {
   const L = state.lamp, sc = L.scene;
   const plates = result?.product === 'lamp' ? plateSummary() : [];
+  const roomSec = () => sec('Preview room', h('div', { class: 'seg full' }, Object.entries(SCENES).map(([k, v]) => h('button', { class: sc.mode === k ? 'on' : '', onclick: () => setScene('mode', k) }, v))),
+      toggle('Lamp switched on', 'lamp.scene.on', { onSet: v => setScene('on', v) }),
+      row('Light color', colorPicker('lamp.scene.light', { swatches: LIGHTS, onSet: (p, v, c) => setScene('light', v, c) })),
+      slider('Brightness', 'lamp.scene.power', 0.2, 3, 0.05, '×', { onSet: (v, c) => setScene('power', v, c) }),
+      hint('Preview only: the real light color comes from your LED kit.'));
+  if (L.shape === 'character') {
+    const C = L.char, info = CHARACTERS[C.kind] || CHARACTERS.santa, zones = Object.entries(info.zones);
+    return [
+      h('h2', {}, 'Colors'), h('p', { class: 'sub' }, C.printMode === 'ams' ? 'The figure\'s colour, and the colours painted on its front with the AMS.' : 'Each piece is one colour. Pick "One multi-colour print" on the first tab to paint the face, beard and so on with an AMS.'),
+      sec(info.label, colorPicker('lamp.sleeveColor'), hint('Light colours glow softly through the wall; dark ones make the cut-outs stand out.')),
+      C.printMode === 'ams' && zones.length ? sec('Painted on the front', ...zones.map(([k, z]) => row(z.label, colorPicker('lamp.char.colors.' + k, { value: C.colors[k] || z.color })))) : null,
+      sec('Base', row('Base', colorPicker('lamp.baseColor', { allowNone: true, noneLabel: 'Figure' }))),
+      roomSec(),
+      plates.length ? sec('Print plates', ...plates) : null,
+    ];
+  }
   return [
     h('h2', {}, 'Colors'), h('p', { class: 'sub' }, 'One color for the sleeve and one for the glow. Each print plate uses a single filament, so no AMS is needed.'),
     sec('Sleeve', colorPicker('lamp.sleeveColor'), hint('Dark sleeves make the light pattern stand out the most.')),
@@ -1032,6 +1081,7 @@ P.lkit = () => {
     h('h2', {}, 'LED & base'), h('p', { class: 'sub' }, 'The base holds the LED puck and leads its cable out.'),
     sec('LED puck', hint('Made for the Bambu Lab LED Lamp Kit 001 (round puck, about 59 mm × 8 mm). Measure your own light to use something else.'),
       slider('Puck diameter', 'lamp.kit.puckD', 30, 110, 0.1), slider('Puck height', 'lamp.kit.puckH', 3, 25, 0.1)),
+    L.shape === 'character' ? sec('Base', hint('A block with a pocket for the puck. The figure\'s open bottom sits on the lip on top.'), slider('Base height', 'lamp.base.height', Math.ceil(L.kit.puckH + 4), 30, 0.5), slider('Base wider than figure', 'lamp.base.flare', 0, 30, 0.5)) :
     sec('Base', segmented('lamp.base.style', { twist: 'Twist-lock ring', block: 'Solid block' }),
       L.base.style === 'block'
         ? [hint('One solid block: the puck sits in a pocket on top and the sleeve stands on it.'),
@@ -1039,7 +1089,7 @@ P.lkit = () => {
           toggle('Pockets for felt pads underneath', 'lamp.base.feet')]
         : [hint('A thin plate the sleeve stands on, and a ring that holds the puck. Drop the puck into the ring, push the ring up into the plate from below and turn it to lock. The ring is the foot, and the cable leaves through a slot at the bottom.'),
           slider('Plate wider than sleeve', 'lamp.base.flare', 0, 15, 0.5)]),
-    L.base.style === 'block'
+    L.base.style === 'block' || L.shape === 'character'
       ? sec('Cable', segmented('lamp.base.cable', { bottom: 'Under the base', side: 'Out the side', none: 'No cable' }),
         L.base.cable !== 'none' ? slider('Cable slot width', 'lamp.base.cableW', 4, 16, 0.5, 'mm', { hint: 'Wide enough for the plug if it has to pass through.' }) : null,
         L.base.cable === 'bottom' ? slider('Cable slot height', 'lamp.base.cableH', 3, 10, 0.5) : null)
@@ -1063,6 +1113,8 @@ P.lcap = () => {
 
 function renderPanel() {
   const panel = $('#panel');
+  const ids = tabsFor().map(t => t[0]).join();
+  if (ids !== renderPanel.tabs) { renderPanel.tabs = ids; if (!tabsFor().some(t => t[0] === tab)) tab = tabsFor()[0][0]; renderTabs(); }
   const top = panel.scrollTop;
   panel.innerHTML = '';
   const content = P[tab]();

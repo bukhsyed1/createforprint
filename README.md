@@ -78,7 +78,15 @@ The sleeve is made printable automatically:
 * The 3MF carries each part's own print settings: the glow diffuser prints as one thin wall with no infill, for an even glow. It is modelled as a real shell: open at the bottom (a flat rim that stands on the base) and closed only on top.
 * The lamp always stands level on its flat base. If a tall, narrow, triangular or top-heavy lamp could tip over, the base widens into a stand automatically (a note says by how much).
 
-All 18 lamp templates and 17 sign templates slice in Bambu Studio without errors.
+### Character lamps
+
+Pick **Character** as the lamp shape for a hollow figure that stands on the LED base: Santa, a bunny, a jester, a snowman, a teddy bear, a cat, an owl, a ghost, a jack-o-lantern or a Christmas tree (all original drawings). Light shines out through cut-outs for the eyes, smile and details, and a light filament also glows softly through the wall.
+
+* Three pieces, each printed flat without supports: the front with its side wall (printed face down), a back lid that presses in, and a base block with the puck pocket, cable slot and a lip for the figure's open bottom.
+* **How it prints:** *Fit-together pieces* prints every piece in one colour, with no AMS needed. *One multi-colour print* paints the figure's front (face, beard, hat, scarf, belly…) in its own colours with an AMS. Each colour can be changed on the Colors tab.
+* Figure height and depth (at least 70 mm so the puck fits), wall, and optional cut-outs in the back that throw the pattern onto the wall.
+
+All 18 pattern lamp templates and 17 sign templates slice in Bambu Studio without errors. The character lamps slice too: Santa in colour (AMS) and the bunny in one colour were checked.
 
 ## Export
 
