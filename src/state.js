@@ -101,7 +101,6 @@ export function defaultLamp() {
     kit: { puckD: 59.5, puckH: 8.3 },
     tol: 0.3,
     scene: { mode: 'desk', light: '#ffd9a0', power: 1, on: true },
-    char: { kind: 'santa', style: 'cutout', height: 180, depth: 78, printMode: 'noams', colors: {}, backCuts: false, girth: 0.3, yard: true, swapRoof: true, boxColor: '#ffffff' },
   };
 }
 
@@ -140,5 +139,8 @@ export function migrate(s) {
   if (!pr) m.fit.printer = 'custom';
   else if (m.fit.printer !== 'custom') Object.assign(m.fit, { bedW: pr.w, bedD: pr.d, bedH: pr.h });
   if (m.fit.printer === 'custom' && !s?.fit?.bedH) m.fit.bedH = PRINTERS.custom.h;
+  // character lamps were removed: a design saved with one falls back to the round lamp
+  if (m.lamp.shape === 'character') m.lamp.shape = defaultLamp().shape;
+  delete m.lamp.char;
   return m;
 }

@@ -43,10 +43,7 @@ async function init(urls) {
     mem.free();
   }
   mem.free();
-  let charIcons = {};
-  try { charIcons = lampBuilder.charIcons(); } catch (e) { console.warn('character icons', e); }
-  mem.free();
-  postMessage({ type: 'ready', icons, lampIcons, charIcons });
+  postMessage({ type: 'ready', icons, lampIcons });
 }
 
 function loadFont(id) {
