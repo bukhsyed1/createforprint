@@ -10,7 +10,7 @@ import { PATTERNS } from './geom/patterns.js';
 import { TEMPLATES } from './presets.js';
 import { Viewer } from './viewer.js';
 import { bambu3MF, generic3MF, stlZip, download, filamentSlots } from './export.js';
-import { projectGuide, guideHTML, profileHTML, guidePDF, guideCSV } from './guide.js';
+import { projectGuide, guideHTML, profileHTML, guidePDF, guideCSV, licenceInfo } from './guide.js';
 import { isBambu, slicerOf } from './printers.js';
 import { LAMP_SHAPES } from './geom/lamp.js';
 import { LAMP_PATTERNS } from './geom/lamppatterns.js';
@@ -31,6 +31,9 @@ let state = (() => {
     s = own || old ? migrate(JSON.parse(own || old)) : defaultState();
     const fit = localStorage.getItem(LS.fit);
     if (fit) s = migrate({ ...s, fit: JSON.parse(fit) });
+    s.product = PAGE;
+    // a design saved before design IDs existed keeps the ID it gets now
+    if (own && !JSON.parse(own).markId) localStorage.setItem(LS.design(PAGE), JSON.stringify(s));
   } catch { s = defaultState(); }
   s.product = PAGE;
   return s;
@@ -89,7 +92,7 @@ function updateUndo() { $('#btn-undo').disabled = hIdx <= 0; $('#btn-redo').disa
 function replaceDesign(s) { pushHistory(); state = migrate(s); selected = -1; viewer.firstFit = true; markLoaded(); pushHistory(); requestBuild(true); syncProduct(); renderPanel(); }
 // Every product keeps its own design side by side in one state: state.lamp is the lamp, state.organizer
 // the organizer and so on. Everything else (except product and printer) is the sign.
-const SHARED = ['v', 'product', 'fit', 'lamp', ...ITEM_IDS];
+const SHARED = ['v', 'product', 'fit', 'markId', 'lamp', ...ITEM_IDS];
 const signPart = s => JSON.stringify(Object.fromEntries(Object.entries(s).filter(([k]) => !SHARED.includes(k))));
 const partOf = (s, product) => (product === 'sign' ? signPart(s) : JSON.stringify(s[product]));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -103,8 +106,9 @@ const edited = product => { const p = partOf(state, product); return p !== loade
 // Put a template (or a blank design) in place of ONE product only; the other designs are kept.
 function withPart(src, product) {
   const n = migrate(src);
-  if (product === 'sign') return { ...n, ...Object.fromEntries(SHARED.filter(k => k !== 'v' && k !== 'product').map(k => [k, clone(state[k])])), product: 'sign' };
-  return { ...clone(state), product, [product]: n[product] };
+  // the design keeps its own ID (a template or a new design gets a fresh one)
+  if (product === 'sign') return { ...n, ...Object.fromEntries(SHARED.filter(k => k !== 'v' && k !== 'product' && k !== 'markId').map(k => [k, clone(state[k])])), product: 'sign', markId: n.markId };
+  return { ...clone(state), product, [product]: n[product], markId: n.markId };
 }
 async function loadPart(src, product, what) {
   if (product !== PAGE) { // another product's design: it opens on that product's own page
@@ -870,15 +874,26 @@ function printerSelect() {
   return s;
 }
 // export buttons: Bambu printers get the Bambu Studio 3MF first, the others the 3MF for their own slicer
+// Hidden maker's mark, design ID and licence: they go into the print and into every exported file.
+function protectSec() {
+  const mk = state.fit.mark || {};
+  return sec('Protect this design',
+    toggle('Hidden maker\'s mark', 'fit.mark.on', { hint: 'Your name and this design\'s ID, sunk 0.6 mm into the underside or back of each piece where it is flat and thick enough. It does not show from the front, and every print carries it, even prints from a copied file.' }),
+    mk.on ? row('Mark text', textInput('fit.mark.text', { max: 24, placeholder: 'CreateForPrint' })) : null,
+    row('Owner', textInput('fit.mark.owner', { max: 40, placeholder: 'Your name or shop' })),
+    row('Licence', selectBox('fit.mark.licence', LICENCES_UI)),
+    h('div', { class: 'hint' }, 'Design ID ', h('b', {}, state.markId), '. It is in the mark, the exported files and the build guide, so you can tell a copy came from this design. A 3MF or STL can always be opened and changed in a slicer: these marks trace a copy, they cannot lock the file.'));
+}
+const LICENCES_UI = { personal: 'Personal use only', prints: 'Prints may be sold, the file may not be shared', ccbync: 'Share with credit, no selling (CC BY-NC 4.0)', none: 'No licence note' };
 function exportSec(bambuHint) {
   const slicer = slicerOf(state.fit.printer);
   if (isBambu(state.fit.printer)) return sec('Export', h('div', { class: 'btnrow' },
     btn('3MF for Bambu Studio', () => doExport('bambu'), 'primary'), btn('3MF (other slicers)', () => doExport('generic')), btn('STL zip', () => doExport('stl'))),
     hint(bambuHint),
-    hint('Bambu Studio\'s Project tab shows a description, pictures, the parts list and a PDF build guide with the print and assembly steps, ready to share with a customer.'));
+    hint('Bambu Studio\'s Project tab shows a description, pictures, the parts list and a PDF build guide with the print and assembly steps, ready to share with a customer.'), protectSec());
   return sec('Export', h('div', { class: 'btnrow' },
     btn(`3MF for ${slicer}`, () => doExport('generic'), 'primary'), btn('STL zip', () => doExport('stl'))),
-    hint(`Open the 3MF in ${slicer}${slicer === 'OrcaSlicer' ? '' : ', OrcaSlicer'} or Cura. Every coloured part is its own object with its colour: give each one its filament in the slicer. Pieces meant for different plates sit side by side, so move them to their own plates. Settings such as fuzzy skin are not in this file: turn them on in the slicer.`));
+    hint(`Open the 3MF in ${slicer}${slicer === 'OrcaSlicer' ? '' : ', OrcaSlicer'} or Cura. Every coloured part is its own object with its colour: give each one its filament in the slicer. Pieces meant for different plates sit side by side, so move them to their own plates. Settings such as fuzzy skin are not in this file: turn them on in the slicer.`), protectSec());
 }
 
 P.printer = () => {
@@ -1145,9 +1160,9 @@ async function doExport(kind) {
     const { data } = bambu3MF(result, bedSize(), base, png, state.fit.printer, info);
     download(data, base + '.3mf', 'model/3mf');
   } else if (kind === 'generic') {
-    download(generic3MF(result, bedSize()).data, base + '_generic.3mf', 'model/3mf');
+    download(generic3MF(result, bedSize(), base, licenceInfo(state)).data, base + '_generic.3mf', 'model/3mf');
   } else {
-    download(stlZip(result).data, base + '_stl.zip', 'application/zip');
+    download(stlZip(result, licenceInfo(state)).data, base + '_stl.zip', 'application/zip');
   }
 }
 // The Project tab in Bambu Studio: description, pictures, parts list and a PDF build guide.
@@ -1173,7 +1188,7 @@ async function projectInfo(base) {
   const cover = shots[0]?.png ? await smallPNG(shots[0].png) : null;
   const slug = s => s.replace(/[\\/:*?"<>|]+/g, '').trim();
   return {
-    description: guideHTML(g), profileTitle: g.profileTitle, profileDescription: profileHTML(g), cover,
+    lic: g.lic, description: guideHTML(g), profileTitle: g.profileTitle, profileDescription: profileHTML(g), cover,
     pictures: shots.filter(s => s.kind !== 'plates').map((s, i) => ({ name: `${i + 1} ${slug(s.caption)}.jpg`, bytes: dataBytes(s.jpeg) })),
     guide: { name: `${slug(title)} build guide.pdf`, bytes: pdf },
     bom: { name: `${slug(title)} parts list.csv`, bytes: new TextEncoder().encode(guideCSV(g)) },

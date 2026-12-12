@@ -8,6 +8,7 @@ import { createLampBuilder } from './geom/lamp.js';
 import { lampHoles, LAMP_PATTERNS } from './geom/lamppatterns.js';
 import { createItemBuilder } from './geom/items.js';
 import { isItem } from './items.js';
+import { applyMark } from './geom/mark.js';
 
 let builder = null, lampBuilder = null, itemBuilder = null, mem = null, ready = null;
 const fonts = new Map();
@@ -68,6 +69,10 @@ async function runLatest() {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const { result, transfer } = (item ? itemBuilder : lamp ? lampBuilder : builder).build(st);
+      const mk = st.fit?.mark;
+      if (mk?.on && mk.text) { // hidden maker's mark; never let it stop the build
+        try { const t0 = performance.now(); applyMark(mem.M, builder.textCS, result, { text: mk.text.slice(0, 24), id: st.markId }); result.markMs = Math.round(performance.now() - t0); } catch (e) { console.warn('mark skipped', e); }
+      }
       postMessage({ type: 'result', id: job.id, result }, transfer);
       try { mem.free(); } catch { /* ignore */ }
       return;

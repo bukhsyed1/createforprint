@@ -33,12 +33,30 @@ const mm = v => (v < 20 ? v.toFixed(1) : Math.round(v)) + '';
 const sizeText = s => s ? `${mm(s[0])} × ${mm(s[1])} × ${mm(s[2])} mm` : '';
 const inch = v => (v / 25.4).toFixed(v < 254 ? 2 : 1);
 
+// Owner, licence and design ID, as written into the files and the guide.
+const LICENCES = {
+  personal: ['Personal use only', "For personal use only. Please don't sell, share or upload this file, or sell prints made from it, without the owner's permission."],
+  prints: ['Prints may be sold', "You may sell prints made from this file. Please don't share, upload or sell the file itself."],
+  ccbync: ['BY-NC', 'Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0): you may share and change it with credit to the owner, but not sell it or prints made from it.'],
+};
+export function licenceInfo(state) {
+  const mk = state.fit?.mark || {};
+  const owner = (mk.owner || mk.text || '').trim();
+  const L = LICENCES[mk.licence];
+  return {
+    owner, id: state.markId || '', short: L ? L[0] : '', text: L ? L[1] : '',
+    copyright: owner ? `© ${new Date().getFullYear()} ${owner}` : '',
+    mark: mk.on && mk.text ? mk.text : '',
+  };
+}
+
 const PRODUCT = {
   sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain',
 };
 
 // Everything the Project tab and the PDF need, as plain data.
 export function projectGuide(state, result, { title, overall, flat = false }) {
+  const lic = licenceInfo(state);
   const dims = flat ? 'width × height × thickness' : 'width × depth × height';
   const product = state.product || 'sign';
   const printer = PRINTERS[state.fit?.printer] || PRINTERS.custom;
@@ -146,7 +164,8 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
   return {
     title, product: PRODUCT[product] || 'Design', summary, dims, printerName, overall, rows, plates: plateList,
     colors: slots.map(s => ({ hex: s.color, name: colorName(s.color) })),
-    pauses: pauses.map(p => ({ plate: p.plate + 1, z: p.z, color: p.color })), extras, print, build, profileTitle,
+    pauses: pauses.map(p => ({ plate: p.plate + 1, z: p.z, color: p.color })), extras, print, build, profileTitle, lic,
+    marked: result.pieces.filter(pc => pc.marked).map(pc => pc.label),
   };
 }
 
@@ -165,8 +184,17 @@ export function guideHTML(g) {
     g.pauses.length ? `<p><strong>Filament changes:</strong></p>` + li(g.pauses.map(p => `Plate ${p.plate}: at ${p.z.toFixed(2)} mm, load ${colorText(p.color)}`)) : '',
     `<h3>Putting it together</h3>`, ol(g.build),
     `<p>The full build guide with pictures is under Assembly Guide on this page.</p>`,
+    licHTML(g),
   ].join('');
 }
+function licLines(g) {
+  const l = g.lic, out = [];
+  if (l.copyright) out.push(`${l.copyright}. All rights reserved unless stated below.`);
+  if (l.text) out.push(l.text);
+  if (l.id) out.push(`Design ID: ${l.id}${g.marked.length && l.mark ? `. The pieces carry a small "${l.mark} #${l.id}" mark on their hidden side (${g.marked.join(', ')}).` : '.'}`);
+  return out;
+}
+function licHTML(g) { const a = licLines(g); return a.length ? `<h3>Licence</h3>${a.map(x => `<p>${he(x)}</p>`).join('')}` : ''; }
 export function profileHTML(g) {
   return `<ul>${[
     `Set up for the ${g.printerName}`,
@@ -291,11 +319,14 @@ export async function guidePDF(g, pictures) {
     }
   }
 
+  const ll = licLines(g);
+  if (ll.length) { heading('Licence', 20); for (const x of ll) para(x, 9.5); }
+
   // footer on every page
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); soft();
-    doc.text(`${g.title} · made with CreateForPrint (createforprint.com)`, M, PH - 8);
+    doc.text(`${g.title}${g.lic.id ? ` · Design ID ${g.lic.id}` : ''}${g.lic.copyright ? ` · ${g.lic.copyright}` : ''} · made with CreateForPrint (createforprint.com)`, M, PH - 8);
     doc.text(`${i} / ${n}`, PW - M, PH - 8, { align: 'right' });
   }
   return new Uint8Array(doc.output('arraybuffer'));
@@ -308,5 +339,6 @@ export function guideCSV(g) {
   for (const r of g.rows) lines.push([r.name, r.count, r.size ? r.size.map(mm).join(' x ') : '', r.colors.map(colorText).join(' + '), r.plates.join(' '), r.supports ? 'Prints with supports' : r.glued ? 'Press in / glue on' : '']);
   for (const c of g.colors) lines.push([`${c.name} filament`, '', '', c.hex.toUpperCase(), '', 'PLA']);
   for (const e of g.extras) lines.push([e, '', '', '', '', 'Not printed']);
+  if (g.lic.id) lines.push([], ['Design ID', g.lic.id], ...(g.lic.copyright ? [['Owner', g.lic.copyright]] : []), ...(g.lic.text ? [['Licence', g.lic.text]] : []));
   return '\ufeff' + lines.map(l => l.map(q).join(',')).join('\r\n') + '\r\n';
 }

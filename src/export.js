@@ -186,6 +186,19 @@ ${plates.join('\n')}
   return { data: zipSync(files, { level: 6 }), slots };
 }
 
+// owner, licence and design ID (lic from guide.js licenceInfo)
+function owner(info) {
+  const l = info.lic || {};
+  return (l.copyright ? `
+ <metadata name="Copyright">${esc(l.copyright)}</metadata>` : '') + (l.short ? `
+ <metadata name="License">${esc(l.short)}</metadata>` : '') + (l.id ? `
+ <metadata name="CreateForPrint:DesignID">${esc(l.id)}</metadata>` : '');
+}
+function licenceTxt(lic) {
+  if (!lic || !(lic.id || lic.copyright || lic.text)) return '';
+  return ['', 'Licence', '-------', lic.copyright, lic.text, lic.id ? `Design ID: ${lic.id}${lic.mark ? ` (also sunk into the hidden side of the pieces as "${lic.mark} #${lic.id}")` : ''}` : ''].filter(Boolean).join('\n') + '\n';
+}
+
 // Project tab text. Bambu Studio keeps the HTML escaped once more inside the XML value.
 function projectMeta(info) {
   const html = s => esc(String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
@@ -193,7 +206,7 @@ function projectMeta(info) {
   return `
  <metadata name="CreationDate">${day}</metadata>
  <metadata name="ModificationDate">${day}</metadata>
- <metadata name="Origin">original</metadata>${info.description ? `
+ <metadata name="Origin">original</metadata>${owner(info)}${info.description ? `
  <metadata name="Description">${html(info.description)}</metadata>` : ''}${info.profileTitle ? `
  <metadata name="ProfileTitle">${esc(info.profileTitle)}</metadata>` : ''}${info.profileDescription ? `
  <metadata name="ProfileDescription">${html(info.profileDescription)}</metadata>` : ''}`;
@@ -221,7 +234,7 @@ function pauseXML(result, printerId) {
 }
 
 // Generic 3MF: one object per part, colored via basematerials (PrusaSlicer, OrcaSlicer, Cura, Windows 3D viewer).
-export function generic3MF(result, bed) {
+export function generic3MF(result, bed, title = '', lic = null) {
   const slots = filamentSlots(result);
   const mats = slots.map((s, i) => `<base name="Filament ${i + 1}" displaycolor="${s.color.toUpperCase()}FF"/>`).join('');
   const objs = [], items = [];
@@ -234,7 +247,11 @@ export function generic3MF(result, bed) {
   }
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
- <metadata name="Application">CreateForPrint (createforprint.com)</metadata>
+ <metadata name="Application">CreateForPrint (createforprint.com)</metadata>${title ? `
+ <metadata name="Title">${esc(title)}</metadata>` : ''}${lic?.owner ? `
+ <metadata name="Designer">${esc(lic.owner)}</metadata>` : ''}${lic?.copyright ? `
+ <metadata name="Copyright">${esc(lic.copyright)}</metadata>` : ''}${lic?.text || lic?.id ? `
+ <metadata name="LicenseTerms">${esc([lic.text, lic.id ? 'Design ID ' + lic.id : ''].filter(Boolean).join(' '))}</metadata>` : ''}
  <resources><basematerials id="1">${mats}</basematerials>${objs.join('')}</resources>
  <build>${items.join('')}</build>
 </model>`;
@@ -263,7 +280,7 @@ function stlBinary(part, m) {
   return new Uint8Array(buf);
 }
 
-export function stlZip(result) {
+export function stlZip(result, lic = null) {
   const slots = filamentSlots(result);
   const files = {};
   for (const pc of result.pieces) for (const part of pc.parts) {
@@ -271,7 +288,7 @@ export function stlZip(result) {
     let k = name, i = 2; while (files[k + '.stl']) k = `${name}_${i++}`;
     files[k + '.stl'] = stlBinary(part, pc.print);
   }
-  files['README.txt'] = strToU8('Each STL is one colored part, already positioned on its plate.\nImport all STLs of a plate together into your slicer and choose "load as single object with multiple parts".\n\nFilaments:\n' + slots.map((s, i) => `  ${i + 1}: ${s.color}  (${s.uses.join(', ')})`).join('\n'));
+  files['README.txt'] = strToU8('Each STL is one colored part, already positioned on its plate.\nImport all STLs of a plate together into your slicer and choose "load as single object with multiple parts".\n\nFilaments:\n' + slots.map((s, i) => `  ${i + 1}: ${s.color}  (${s.uses.join(', ')})`).join('\n') + '\n' + licenceTxt(lic));
   return { data: zipSync(files, { level: 6 }), slots };
 }
 

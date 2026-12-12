@@ -58,6 +58,12 @@ export function themeDeco(themeId, prev) {
   };
 }
 
+// short design ID, without look-alike characters (0/O, 1/I/L)
+export function newMarkId() {
+  const A = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', r = new Uint32Array(6);
+  (globalThis.crypto || { getRandomValues: a => a.map(() => Math.random() * 2 ** 32) }).getRandomValues(r);
+  return [...r].map(x => A[x % A.length]).join('');
+}
 export function defaultState() {
   return {
     v: 1,
@@ -81,7 +87,8 @@ export function defaultState() {
     base: { on: false, depth: 60, height: 12, slotDepth: 8, tol: 0.4, margin: 8, color: '#ffffff', text: '', textFont: 'fredoka-700', textSize: 9, textColor: '#1f4e79' },
     assembly: { mode: 'pieces', depth: 4, tol: 0.15, faceDown: false },
     joints: { mode: 'auto', cutsX: 0, cutsY: 0, type: 'dovetail', tol: 0.25 },
-    fit: { printer: 'a2l', bedW: 330, bedD: 320, bedH: 325, maxColors: 4 },
+    fit: { printer: 'a2l', bedW: 330, bedD: 320, bedH: 325, maxColors: 4, mark: { on: true, text: 'CreateForPrint', owner: 'CreateForPrint', licence: 'personal' } },
+    markId: newMarkId(), // this design's ID: in the hidden mark, the exported files and the build guide
     product: 'sign',
     lamp: defaultLamp(),
     ...defaultItems(),
@@ -139,6 +146,7 @@ export function migrate(s) {
   if (!pr) m.fit.printer = 'custom';
   else if (m.fit.printer !== 'custom') Object.assign(m.fit, { bedW: pr.w, bedD: pr.d, bedH: pr.h });
   if (m.fit.printer === 'custom' && !s?.fit?.bedH) m.fit.bedH = PRINTERS.custom.h;
+  if (!s?.markId) m.markId = newMarkId(); // older saves and templates get their own ID
   // character lamps were removed: a design saved with one falls back to the round lamp
   if (m.lamp.shape === 'character') m.lamp.shape = defaultLamp().shape;
   delete m.lamp.char;
