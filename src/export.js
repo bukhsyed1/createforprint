@@ -67,6 +67,9 @@ const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>
  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
  <Default Extension="png" ContentType="image/png"/>
  <Default Extension="config" ContentType="text/xml"/>
+ <Default Extension="jpg" ContentType="image/jpeg"/>
+ <Default Extension="pdf" ContentType="application/pdf"/>
+ <Default Extension="csv" ContentType="text/csv"/>
 </Types>`;
 const REL_TYPE = 'http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel';
 
@@ -77,7 +80,9 @@ function plateOrigin(i, n, bed) {
   return [col * bed.w * 1.2, -row * bed.d * 1.2];
 }
 
-export function bambu3MF(result, bed, title = 'Sign', thumbPng = null, printerId = 'a2l') {
+// info (optional): the Project tab in Bambu Studio. { description, profileTitle, profileDescription (HTML),
+// cover (PNG bytes), pictures: [{ name, bytes }], guide: { name, bytes } (PDF), bom: { name, bytes } (CSV) }
+export function bambu3MF(result, bed, title = 'Sign', thumbPng = null, printerId = 'a2l', info = null) {
   const slots = filamentSlots(result);
   const files = {};
   files['[Content_Types].xml'] = strToU8(CONTENT_TYPES);
@@ -137,7 +142,7 @@ ${Object.entries(pc.settings || {}).map(([k, v]) => `  <metadata key="${esc(k)}"
  <metadata name="Application">BambuStudio-02.00.00.00</metadata>
  <metadata name="BambuStudio:3mfVersion">1</metadata>
  <metadata name="Title">${esc(title)}</metadata>
- <metadata name="Designer">CreateForPrint</metadata>
+ <metadata name="Designer">CreateForPrint</metadata>${info ? projectMeta(info) : ''}
  <resources>
   ${mainObjs.join('\n  ')}
  </resources>
@@ -171,7 +176,27 @@ ${plates.join('\n')}
   const pauses = pauseXML(result, printerId);
   if (pauses) files['Metadata/custom_gcode_per_layer.xml'] = strToU8(pauses);
   if (thumbPng) files['Metadata/plate_1.png'] = thumbPng;
+  if (info) {
+    const cover = info.cover || thumbPng;
+    if (cover) for (const n of ['thumbnail_3mf', 'thumbnail_middle', 'thumbnail_small']) files[`Auxiliaries/.thumbnails/${n}.png`] = cover;
+    for (const p of info.pictures || []) files[`Auxiliaries/Model Pictures/${p.name}`] = p.bytes;
+    if (info.guide) files[`Auxiliaries/Assembly Guide/${info.guide.name}`] = info.guide.bytes;
+    if (info.bom) files[`Auxiliaries/Bill of Materials/${info.bom.name}`] = info.bom.bytes;
+  }
   return { data: zipSync(files, { level: 6 }), slots };
+}
+
+// Project tab text. Bambu Studio keeps the HTML escaped once more inside the XML value.
+function projectMeta(info) {
+  const html = s => esc(String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+  const day = new Date().toISOString().slice(0, 10);
+  return `
+ <metadata name="CreationDate">${day}</metadata>
+ <metadata name="ModificationDate">${day}</metadata>
+ <metadata name="Origin">original</metadata>${info.description ? `
+ <metadata name="Description">${html(info.description)}</metadata>` : ''}${info.profileTitle ? `
+ <metadata name="ProfileTitle">${esc(info.profileTitle)}</metadata>` : ''}${info.profileDescription ? `
+ <metadata name="ProfileDescription">${html(info.profileDescription)}</metadata>` : ''}`;
 }
 
 // The height (top of the first layer in the new colour) where the printer pauses for each filament swap.

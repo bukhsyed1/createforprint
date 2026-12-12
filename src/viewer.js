@@ -419,6 +419,41 @@ export class Viewer {
 
   snapshot() { return this.renderer.domElement.toDataURL('image/png'); }
 
+  // Still pictures for the build guide, at a fixed size whatever the window: each shot is
+  // { kind, caption, view: 'fit'|'iso'|'front'|'top'|'back', explode, plates }. The view is put back afterwards.
+  captureViews(shots, W = 1400, H = 1050) {
+    if (!this.result) return [];
+    const r = this.renderer, cam = this.camera;
+    const keep = { pos: cam.position.clone(), target: this.controls.target.clone(), explode: this.explode, mode: this.mode, measure: this.measureOn, ratio: r.getPixelRatio(), aspect: cam.aspect };
+    this.measureOn = false;
+    r.setPixelRatio(1); r.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix();
+    const out = [];
+    try {
+      for (const s of shots) {
+        const mode = s.plates ? 'plates' : 'assembled';
+        const ex = s.explode || 0;
+        if (mode !== this.mode || ex !== this.explode) { this.mode = mode; this.explode = ex; this.firstFit = false; this.rebuild(false); }
+        if (s.plates || s.view === 'fit') this.fit(); else this.view(s.view);
+        this.controls.update();
+        r.render(this.scene, cam);
+        if (!s.plates && !ex && !out.size) { const bx = new THREE.Box3(); for (const m of this.meshes || []) bx.expandByObject(m); if (!bx.isEmpty()) { const z = bx.getSize(new THREE.Vector3()); out.size = [z.x, z.z, z.y]; } }
+        const c = document.createElement('canvas'); c.width = W; c.height = H;
+        const g = c.getContext('2d');
+        const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#f4f7fa'); bg.addColorStop(1, '#dfe5ec');
+        g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        g.drawImage(r.domElement, 0, 0, W, H);
+        out.push({ kind: s.kind, caption: s.caption, w: W, h: H, jpeg: c.toDataURL('image/jpeg', 0.88), png: s.png ? c.toDataURL('image/png') : null });
+      }
+    } finally {
+      this.measureOn = keep.measure;
+      if (this.mode !== keep.mode || this.explode !== keep.explode) { this.mode = keep.mode; this.explode = keep.explode; this.firstFit = false; this.rebuild(false); }
+      r.setPixelRatio(keep.ratio);
+      this.resize();
+      cam.position.copy(keep.pos); this.controls.target.copy(keep.target); this.controls.update();
+    }
+    return out;
+  }
+
   // ---- drag decorations ----
   _hit(e) {
     const r = this.renderer.domElement.getBoundingClientRect();

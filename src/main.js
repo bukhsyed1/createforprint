@@ -10,6 +10,7 @@ import { PATTERNS } from './geom/patterns.js';
 import { TEMPLATES } from './presets.js';
 import { Viewer } from './viewer.js';
 import { bambu3MF, generic3MF, stlZip, download, filamentSlots } from './export.js';
+import { projectGuide, guideHTML, profileHTML, guidePDF, guideCSV } from './guide.js';
 import { isBambu, slicerOf } from './printers.js';
 import { LAMP_SHAPES } from './geom/lamp.js';
 import { LAMP_PATTERNS } from './geom/lamppatterns.js';
@@ -873,7 +874,8 @@ function exportSec(bambuHint) {
   const slicer = slicerOf(state.fit.printer);
   if (isBambu(state.fit.printer)) return sec('Export', h('div', { class: 'btnrow' },
     btn('3MF for Bambu Studio', () => doExport('bambu'), 'primary'), btn('3MF (other slicers)', () => doExport('generic')), btn('STL zip', () => doExport('stl'))),
-    hint(bambuHint));
+    hint(bambuHint),
+    hint('Bambu Studio\'s Project tab shows a description, pictures, the parts list and a PDF build guide with the print and assembly steps, ready to share with a customer.'));
   return sec('Export', h('div', { class: 'btnrow' },
     btn(`3MF for ${slicer}`, () => doExport('generic'), 'primary'), btn('STL zip', () => doExport('stl'))),
     hint(`Open the 3MF in ${slicer}${slicer === 'OrcaSlicer' ? '' : ', OrcaSlicer'} or Cura. Every coloured part is its own object with its colour: give each one its filament in the slicer. Pieces meant for different plates sit side by side, so move them to their own plates. Settings such as fuzzy skin are not in this file: turn them on in the slicer.`));
@@ -1138,13 +1140,44 @@ async function doExport(kind) {
   if (kind === 'bambu') {
     let png = null;
     try { const url = viewer.snapshot(); png = Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0)); } catch { /* no thumbnail */ }
-    const { data } = bambu3MF(result, bedSize(), base, png, state.fit.printer);
+    let info = null;
+    try { info = await projectInfo(base); } catch (err) { console.warn('Project info skipped', err); }
+    const { data } = bambu3MF(result, bedSize(), base, png, state.fit.printer, info);
     download(data, base + '.3mf', 'model/3mf');
   } else if (kind === 'generic') {
     download(generic3MF(result, bedSize()).data, base + '_generic.3mf', 'model/3mf');
   } else {
     download(stlZip(result).data, base + '_stl.zip', 'application/zip');
   }
+}
+// The Project tab in Bambu Studio: description, pictures, parts list and a PDF build guide.
+const dataBytes = url => Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0));
+function smallPNG(url, w = 640, h = 480) {
+  return new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); res(dataBytes(c.toDataURL('image/png'))); }; im.onerror = () => res(null); im.src = url; });
+}
+async function projectInfo(base) {
+  const nice = base.replace(/_+/g, ' ').trim();
+  const title = nice.charAt(0).toUpperCase() + nice.slice(1);
+  const multi = result.pieces.length > 1;
+  // a wall sign lies flat in the preview: its face is seen from the top
+  const flat = !result.lamp && result.view !== 'front' && !result.pieces.some(p => p.asm?.base);
+  const shots = viewer.captureViews([
+    { kind: 'cover', view: 'fit', caption: title, png: true },
+    multi ? { kind: 'exploded', view: 'fit', explode: 30, caption: 'How the pieces go together' } : null,
+    { kind: 'view', view: 'iso', caption: '3D view' },
+    ...(flat ? [{ kind: 'view', view: 'top', caption: 'Face' }] : [{ kind: 'view', view: 'front', caption: 'Front' }, { kind: 'view', view: 'top', caption: 'Top' }]),
+    { kind: 'plates', plates: true, caption: 'Print plates' },
+  ].filter(Boolean));
+  const g = projectGuide(state, result, { title, overall: shots.size, flat });
+  const pdf = await guidePDF(g, shots);
+  const cover = shots[0]?.png ? await smallPNG(shots[0].png) : null;
+  const slug = s => s.replace(/[\\/:*?"<>|]+/g, '').trim();
+  return {
+    description: guideHTML(g), profileTitle: g.profileTitle, profileDescription: profileHTML(g), cover,
+    pictures: shots.filter(s => s.kind !== 'plates').map((s, i) => ({ name: `${i + 1} ${slug(s.caption)}.jpg`, bytes: dataBytes(s.jpeg) })),
+    guide: { name: `${slug(title)} build guide.pdf`, bytes: pdf },
+    bom: { name: `${slug(title)} parts list.csv`, bytes: new TextEncoder().encode(guideCSV(g)) },
+  };
 }
 $('#btn-export').addEventListener('click', e => { e.stopPropagation(); $('#export-menu').classList.toggle('hidden'); });
 document.addEventListener('click', () => $('#export-menu').classList.add('hidden'));

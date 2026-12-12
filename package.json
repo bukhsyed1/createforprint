@@ -37,6 +37,7 @@
     "@fontsource/titan-one": "^5.3.1",
     "@fontsource/yellowtail": "^5.3.1",
     "fflate": "^0.8.4",
+    "jspdf": "^3.0.4",
     "manifold-3d": "^4.0.0",
     "opentype.js": "^2.0.0",
     "three": "^0.187.0"
