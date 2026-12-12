@@ -80,13 +80,22 @@ The sleeve is made printable automatically:
 
 ### Character lamps
 
-Pick **Character** as the lamp shape for a hollow figure that stands on the LED base: Santa, a bunny, a jester, a snowman, a teddy bear, a cat, an owl, a ghost, a jack-o-lantern or a Christmas tree (all original drawings). Light shines out through cut-outs for the eyes, smile and details, and a light filament also glows softly through the wall.
+Pick **Character** as the lamp shape, then a style. Every figure stands on the LED base (puck pocket, cable slot and a lip that fits its open bottom). All drawings are original.
 
-* Three pieces, each printed flat without supports: the front with its side wall (printed face down), a back lid that presses in, and a base block with the puck pocket, cable slot and a lip for the figure's open bottom.
-* **How it prints:** *Fit-together pieces* prints every piece in one colour, with no AMS needed. *One multi-colour print* paints the figure's front (face, beard, hat, scarf, belly…) in its own colours with an AMS. Each colour can be changed on the Colors tab.
-* Figure height and depth (at least 70 mm so the puck fits), wall, and optional cut-outs in the back that throw the pattern onto the wall.
+| Style | Figures | What it is |
+|---|---|---|
+| **Cut-out** | Santa, bunny, jester, snowman, teddy bear, cat, owl, ghost, jack-o-lantern, Christmas tree | A hollow flat figure; light shines through cut-out eyes, smiles and details. Front shell (printed face down) + press-in back lid. |
+| **Layered cartoon** | Santa with a gift, gingerbread person, snowman | A thick cartoon front built from stacked colour layers (outline, coat, face, beard…) on a smaller glowing box: light spills out around it and the back throws stars on the wall. Held on with printed pins. |
+| **Cone figure** | Gnome, Santa, snowman | A cone with a raised beard, nose, hat, star cut-outs and a glowing arched door. Printed upright in one piece; the outline never leans out more than 45°, so no supports. |
+| **Rounded 3D** | Santa, snowman, teddy bear | A hollow figure of smooth rounded shapes with a thin wall: in white filament it glows all over like a porcelain lamp. The 3MF turns tree supports on for it, on its own plate. |
+| **Gingerbread house** | | Glowing windows and door, a snowy roof with candies, a chimney, icing trims, and lollipops and gingerbread people that plug into the yard. Printed upright, no supports. |
 
-All 18 pattern lamp templates and 17 sign templates slice in Bambu Studio without errors. The character lamps slice too: Santa in colour (AMS) and the bunny in one colour were checked.
+**How it prints** (first tab), as on the other products:
+
+* *Without an AMS:* cut-out figures print as fit-together pieces, one colour each. Layered fronts, cone hats and the house roof change colour by layer: the Bambu 3MF already has the pauses, and the Colors tab lists the heights. The preview shows the colour bands as they will print.
+* *With an AMS:* faces, beards, hats, scarves, icing and candies print in their own colours in one go. Every colour can be changed on the Colors tab.
+
+All 18 pattern lamp templates and 17 sign templates slice in Bambu Studio without errors. Character lamps checked in Bambu Studio: cut-out Santa (AMS) and bunny, the gingerbread house (AMS), the gnome with its hat pause, the porcelain and round snowman figures with tree supports, and the layered cartoon Santa with its five pauses.
 
 ## Export
 

@@ -9,7 +9,7 @@ const motifLabels = () => Object.fromEntries(MOTIF_ORDER.map(k => [k, MOTIFS[k].
 import { PATTERNS } from './geom/patterns.js';
 import { TEMPLATES } from './presets.js';
 import { Viewer } from './viewer.js';
-import { bambu3MF, generic3MF, stlZip, download, filamentSlots } from './export.js';
+import { bambu3MF, generic3MF, stlZip, download, filamentSlots, pauseHeights } from './export.js';
 import { isBambu, slicerOf } from './printers.js';
 import { LAMP_SHAPES } from './geom/lamp.js';
 import { CHARACTERS } from './geom/characters.js';
@@ -971,29 +971,63 @@ P.lshape = () => {
 };
 
 // A figure card: the outline in the figure's colour, cut-outs lit.
+const CHAR_STYLES = {
+  cutout: { label: 'Cut-out', emo: '✨', sub: 'A hollow flat figure. Light shines out through its eyes, smile and details.' },
+  layered: { label: 'Layered cartoon', emo: '🎨', sub: 'A thick cartoon front built from colour layers, on a glowing box: light spills out around it and throws stars on the wall.' },
+  cone: { label: 'Cone figure', emo: '🧙', sub: 'A gnome or Santa shaped like a cone, with a raised beard, a nose, star cut-outs and a glowing door. White filament glows through the wall.' },
+  round: { label: 'Rounded 3D', emo: '⛄', sub: 'A hollow 3D figure of smooth rounded shapes. In white filament the whole figure glows, like a porcelain lamp.' },
+  house: { label: 'Gingerbread house', emo: '🏠', sub: 'A house with glowing windows, a snowy roof with candies, icing, and lollipops and gingerbread people in the yard.' },
+};
+const styleOf = id => (CHARACTERS[id] || CHARACTERS.santa).style || 'cutout';
+// Defaults that suit each style when you switch to it.
+const STYLE_SIZE = { cutout: { height: 180, depth: 78 }, layered: { height: 180, depth: 72 }, cone: { height: 180 }, round: { height: 180 }, house: { height: 140, depth: 100 } };
+// A figure card: the outline in the figure's colour, its colour patches and the lit cut-outs.
 function charIcon(id, color) {
   const ic = charIcons[id]; if (!ic) return emojiIcon('🎅');
-  const s = 44 / ic.top, path = polys => polys.map(p => 'M' + p.map(([x, y]) => `${(24 + x * s).toFixed(1)},${(46 - y * s).toFixed(1)}`).join('L') + 'Z').join('');
-  return svg('0 0 48 48', `<path d="${path(ic.body)}" fill="${color || CHARACTERS[id].color}" stroke="#0004" stroke-width="0.6"/><path d="${path(ic.cuts)}" fill="#ffe08a"/>`);
+  const info = CHARACTERS[id], s = 44 / ic.top, path = polys => polys.map(p => 'M' + p.map(([x, y]) => `${(24 + x * s).toFixed(1)},${(46 - y * s).toFixed(1)}`).join('L') + 'Z').join('');
+  const fill = info.style === 'layered' ? info.outline : (color || info.color);
+  const zones = (ic.zones || []).map(z => `<path d="${path(z.polys)}" fill="${info.zones?.[z.key]?.color || '#fff'}"/>`).join('');
+  return svg('0 0 48 48', `<path d="${path(ic.body)}" fill="${fill}" stroke="#0004" stroke-width="0.6"/>${zones}<path d="${path(ic.cuts || [])}" fill="#ffe08a"/>`);
 }
 function pickCharacter(id) {
-  update(s => { s.lamp.char.kind = id; s.lamp.char.colors = {}; s.lamp.sleeveColor = CHARACTERS[id].color; });
+  const st = styleOf(id), was = styleOf(state.lamp.char.kind);
+  update(s => {
+    Object.assign(s.lamp.char, { kind: id, style: st, colors: {} }, st !== was ? STYLE_SIZE[st] : {});
+    s.lamp.sleeveColor = CHARACTERS[id].color;
+  });
 }
+const HOW_CHAR = {
+  cutout: ['Each piece prints on its own plate in one colour (no AMS needed): the front with its side wall, the back lid and the base. They press together without glue.',
+    'The front prints in the figure\'s colours (face, beard, hat…) in one go with an AMS. The base and the back lid are separate plates.'],
+  layered: ['The cartoon front prints face up in one piece. The printer pauses at each colour layer (outline, coat, face, beard…) so you can swap the filament; the Bambu file already has the pauses. The glow box, pins, back lid and base print in one colour each.',
+    'The cartoon front prints in all its colours in one go with an AMS. The glow box, pins, back lid and base print in one colour each.'],
+  cone: ['The figure prints upright in one piece, no supports. Pick a different hat colour and the printer pauses once at the brim so you can swap the filament; the same colour keeps it one spool.',
+    'The hat, beard, nose and scarf print in their own colours in one go with an AMS.'],
+  round: ['The figure prints upright in one colour. White or light filament glows all over. Rounded shapes need supports: the file turns on tree supports for it.',
+    'The hat, face, beard and trims print in their own colours with an AMS. Rounded shapes need supports: the file turns on tree supports for it.'],
+  house: ['The house prints upright in one piece, no supports. Pick a different roof colour and the printer pauses once at the eaves so you can swap the filament. The lollipops and gingerbread people print flat and plug into the yard.',
+    'The walls, snowy roof, icing and candies print in their own colours in one go with an AMS. The lollipops and gingerbread people get their icing too. It is a long print (about a day at 140 mm) because the icing changes colour on most layers; the one-spool version takes a few hours.'],
+};
 P.lchar = () => {
-  const L = state.lamp, C = L.char, ams = C.printMode === 'ams';
+  const L = state.lamp, C = L.char, ams = C.printMode === 'ams', st = styleOf(C.kind);
+  C.style = st; // older designs: the style card follows the figure
+  const kinds = Object.entries(CHARACTERS).filter(([, v]) => (v.style || 'cutout') === st);
   return [
-    h('h2', {}, 'Character lamp'), h('p', { class: 'sub' }, 'A hollow figure on the LED base. Light shines out through its eyes, smile and details.'),
+    h('h2', {}, 'Character lamp'), h('p', { class: 'sub' }, CHAR_STYLES[st].sub),
     overallSize(),
-    sec('How it prints', cards('lamp.char.printMode', { noams: 'Fit-together pieces', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : '🧩')),
-      hint(ams ? 'The front prints in the figure\'s colours (face, beard, hat…) in one go with an AMS. The base and the back lid are separate plates.'
-        : 'Each piece prints on its own plate in one colour (no AMS needed): the front with its side wall, the back lid and the base. They press together without glue.')),
+    sec('How it prints', cards('lamp.char.printMode', { noams: st === 'round' ? 'One colour' : st === 'cutout' ? 'Fit-together pieces' : 'One spool, swap by layer', ams: 'One multi-colour print' },
+      id => emojiIcon(id === 'ams' ? '🌈' : st === 'cutout' || st === 'round' ? '🧩' : '🔁')), hint(HOW_CHAR[st][ams ? 1 : 0])),
     sec('Shape', cards('lamp.shape', LAMP_SHAPES, lampShapeIcon, 'four')),
-    sec('Character', cards('lamp.char.kind', Object.fromEntries(Object.entries(CHARACTERS).map(([k, v]) => [k, v.label])), id => charIcon(id), 'four', pickCharacter)),
+    sec('Style', cards('lamp.char.style', Object.fromEntries(Object.entries(CHAR_STYLES).map(([k, v]) => [k, v.label])), k => emojiIcon(CHAR_STYLES[k].emo), 'four',
+      k => pickCharacter(Object.keys(CHARACTERS).find(id => styleOf(id) === k)))),
+    kinds.length > 1 ? sec('Character', cards('lamp.char.kind', Object.fromEntries(kinds.map(([k, v]) => [k, v.label])), id => charIcon(id), 'four', pickCharacter)) : null,
     sec('Size',
-      slider('Figure height', 'lamp.char.height', 100, 300, 1, 'mm', { hint: 'Taller figures show finer details. The base adds about 15 mm.' }),
-      slider('Depth (front to back)', 'lamp.char.depth', 70, 160, 1, 'mm', { hint: 'At least 70 mm so the LED puck fits inside.' }),
-      slider('Wall', 'lamp.wall', 1.2, 4, 0.1, 'mm', { hint: '2 mm is sturdy. Light-coloured filament also glows softly through the wall.' })),
-    sec('Back', toggle('Cut-outs in the back too', 'lamp.char.backCuts'), hint('Throws the pattern onto the wall behind the lamp.')),
+      slider(st === 'house' ? 'House height' : 'Figure height', 'lamp.char.height', st === 'house' ? 100 : 120, 300, 1, 'mm', { hint: 'Taller figures show finer details. The base adds about 15 mm.' }),
+      st === 'cutout' || st === 'layered' || st === 'house' ? slider('Depth (front to back)', 'lamp.char.depth', st === 'house' ? 72 : 70, 160, 1, 'mm', { hint: 'At least 70 mm so the LED puck fits inside.' }) : null,
+      st === 'round' ? null : slider('Wall', 'lamp.wall', 1.2, 4, 0.1, 'mm', { hint: '2 mm is sturdy. Light-coloured filament also glows softly through the wall.' }),
+      st === 'cone' ? slider('Width', 'lamp.char.girth', 0.22, 0.4, 0.01, '×', { hint: 'How wide the figure is for its height.' }) : null),
+    st === 'cutout' ? sec('Back', toggle('Cut-outs in the back too', 'lamp.char.backCuts'), hint('Throws the pattern onto the wall behind the lamp.')) : null,
+    st === 'house' ? sec('Yard', toggle('Lollipops and gingerbread people', 'lamp.char.yard'), hint('They print flat and plug into holes in the snowy yard.')) : null,
   ];
 };
 
@@ -1045,12 +1079,20 @@ P.lcolors = () => {
       slider('Brightness', 'lamp.scene.power', 0.2, 3, 0.05, '×', { onSet: (v, c) => setScene('power', v, c) }),
       hint('Preview only: the real light color comes from your LED kit.'));
   if (L.shape === 'character') {
-    const C = L.char, info = CHARACTERS[C.kind] || CHARACTERS.santa, zones = Object.entries(info.zones);
+    const C = L.char, info = CHARACTERS[C.kind] || CHARACTERS.santa, zones = Object.entries(info.zones || {}), st = info.style || 'cutout', ams = C.printMode === 'ams';
+    // which colours matter: with an AMS all of them; without, the ones a swap or a separate piece uses
+    const used = ams || st === 'layered' ? zones : st === 'house' ? zones.filter(([k]) => ['roof', 'pop', 'snow'].includes(k)) : st === 'cone' ? zones.filter(([k]) => k === 'hat') : [];
+    const swaps = resultMatches() ? pauseHeights(result, state.fit.printer) : [];
     return [
-      h('h2', {}, 'Colors'), h('p', { class: 'sub' }, C.printMode === 'ams' ? 'The figure\'s colour, and the colours painted on its front with the AMS.' : 'Each piece is one colour. Pick "One multi-colour print" on the first tab to paint the face, beard and so on with an AMS.'),
-      sec(info.label, colorPicker('lamp.sleeveColor'), hint('Light colours glow softly through the wall; dark ones make the cut-outs stand out.')),
-      C.printMode === 'ams' && zones.length ? sec('Painted on the front', ...zones.map(([k, z]) => row(z.label, colorPicker('lamp.char.colors.' + k, { value: C.colors[k] || z.color })))) : null,
-      sec('Base', row('Base', colorPicker('lamp.baseColor', { allowNone: true, noneLabel: 'Figure' }))),
+      h('h2', {}, 'Colors'), h('p', { class: 'sub' }, ams ? 'Each colour prints in the same go with the AMS.' : st === 'cutout' || st === 'round' ? 'Each piece is one colour. Pick "One multi-colour print" on the first tab to add the figure\'s colours with an AMS.' : 'Colours change by layer: the printer pauses so you can swap the filament.'),
+      st === 'layered' ? sec('Cartoon front', row('Outline', colorPicker('lamp.char.colors.outline', { value: C.colors.outline || info.outline })), ...used.map(([k, z]) => row(z.label, colorPicker('lamp.char.colors.' + k, { value: C.colors[k] || z.color }))))
+        : sec(st === 'house' ? 'Walls' : info.label, colorPicker('lamp.sleeveColor'), hint(st === 'round' || st === 'cone' ? 'White or light filament glows through the wall.' : 'Light colours glow softly through the wall; dark ones make the cut-outs stand out.')),
+      st !== 'layered' && used.length ? sec(ams ? 'Colours' : 'Second colours', ...used.map(([k, z]) => row(z.label, colorPicker('lamp.char.colors.' + k, { value: C.colors[k] || z.color }))),
+        !ams && (st === 'house' || st === 'cone') ? hint(`Pick the ${st === 'house' ? 'walls' : 'figure'} colour here to keep it one spool, without a pause.`) : null) : null,
+      st === 'layered' ? sec('Glow box', colorPicker('lamp.char.boxColor'), hint('White or light filament: the light spills out around the cartoon.')) : null,
+      sec('Base', row('Base', colorPicker('lamp.baseColor', { allowNone: true, noneLabel: st === 'house' ? 'Snow' : 'Figure' }))),
+      swaps.length ? sec('Filament swaps', h('ul', { class: 'hint', style: { paddingLeft: '18px', margin: 0 } }, ...swaps.map(p => h('li', {}, `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm load `, h('span', { class: 'dot', style: { background: p.color, display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', verticalAlign: 'middle', border: '1px solid #0004' } }), ` ${p.color}`))),
+        hint('The Bambu Studio file already pauses at these heights. When the printer stops, change the filament and press Resume.')) : null,
       roomSec(),
       plates.length ? sec('Print plates', ...plates) : null,
     ];
