@@ -1268,6 +1268,7 @@ $('#view-mode').addEventListener('click', e => {
 });
 $('#views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) viewer.view(b.dataset.view); });
 $('#explode').addEventListener('input', e => viewer.setExplode(+e.target.value));
+$('#measure').addEventListener('click', e => { const on = !viewer.measureOn; viewer.setMeasure(on); e.currentTarget.classList.toggle('on', on); $('.stage').classList.toggle('measuring', on); e.currentTarget.setAttribute('aria-pressed', on); });
 
 // ------------------------------------------------------------------ go
 // Used by the WebMCP tools (agent.js) and handy in the console. Changes go through the same paths as the

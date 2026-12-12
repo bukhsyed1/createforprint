@@ -5,6 +5,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // print frame (X right, Y back, Z up) -> three frame (Y up)
 const P2T = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
 
+const fmt = mm => `${mm.toFixed(mm < 20 ? 1 : 0)} mm · ${(mm / 25.4).toFixed(mm < 254 ? 2 : 1)}"`;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
 export class Viewer {
   constructor(el, { onSelectMotif, onMoveMotif }) {
     this.el = el;
@@ -52,7 +55,14 @@ export class Viewer {
 
     new ResizeObserver(() => this.resize()).observe(el);
     this.resize();
-    const loop = () => { requestAnimationFrame(loop); this.controls.update(); this.renderer.render(this.scene, this.camera); };
+    this.measureOn = false;
+    this.mLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.mLayer.setAttribute('class', 'measure-layer');
+    el.appendChild(this.mLayer);
+    this.mCard = document.createElement('div');
+    this.mCard.className = 'measure-card hidden';
+    el.appendChild(this.mCard);
+    const loop = () => { requestAnimationFrame(loop); this.controls.update(); this.renderer.render(this.scene, this.camera); this._drawMeasure(); };
     loop();
   }
 
@@ -152,6 +162,66 @@ export class Viewer {
     this._env(res);
     this._highlight();
     if (refit && this.firstFit) { this.fit(); this.firstFit = false; }
+    this._buildMeasure();
+  }
+
+  // ---- measurements: dimension lines round the model and a card listing every piece's size ----
+  setMeasure(on) { this.measureOn = on; this._buildMeasure(); if (this.mode !== 'plates') this.fit(); } // step back so the lines fit
+  _buildMeasure() {
+    this.mDims = [];
+    const show = this.measureOn && this.mode !== 'plates' && this.meshes?.length;
+    this.mCard.classList.toggle('hidden', !show);
+    if (!show) { this.mLayer.innerHTML = ''; return; }
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const box = new THREE.Box3(), pieces = new Map();
+    for (const m of this.meshes) {
+      box.expandByObject(m);
+      const pc = m.userData.piece; if (!pieces.has(pc)) pieces.set(pc, new THREE.Box3());
+      pieces.get(pc).expandByObject(m);
+    }
+    const { min: a, max: b } = box, s = box.getSize(V()), off = Math.max(8, Math.max(s.x, s.y, s.z) * 0.09);
+    // a dimension: from p to q, drawn shifted by 'push' away from the model, with extension lines back to it
+    const dim = (p, q, push, text, cls = '') => this.mDims.push({ p, q, push, text, cls });
+    dim(V(a.x, a.y, b.z), V(b.x, a.y, b.z), V(0, 0, off), fmt(s.x), 'w');
+    dim(V(b.x, a.y, a.z), V(b.x, a.y, b.z), V(off, 0, 0), fmt(s.z), 'd');
+    dim(V(a.x, a.y, b.z), V(a.x, b.y, b.z), V(-off, 0, 0), fmt(s.y), 'h');
+    // height of each stacked piece (a lamp's base and shade, a sign and its stand…) up the other side
+    let cuts = [];
+    for (const pb of pieces.values()) cuts.push(pb.min.y, pb.max.y);
+    cuts.sort((x, y) => x - y);
+    cuts = cuts.filter((c, i) => i === 0 || c - cuts[i - 1] > Math.max(1.5, s.y * 0.04));
+    if (cuts.length > 2) for (let i = 0; i < cuts.length - 1; i++) dim(V(b.x, cuts[i], b.z), V(b.x, cuts[i + 1], b.z), V(off, 0, 0), fmt(cuts[i + 1] - cuts[i]), 'h part');
+    // the card: overall size, then every piece (pieces with the same name and size counted once)
+    const rows = new Map();
+    for (const [pc, pb] of pieces) {
+      const ps = pb.getSize(V()), name = pc.label || 'Piece', key = name + '|' + [ps.x, ps.z, ps.y].map(x => x.toFixed(0)).join('x');
+      const row = rows.get(key) || { name, ps, n: 0 }; row.n++; rows.set(key, row);
+    }
+    const tri = q => `${q.x.toFixed(0)} × ${q.z.toFixed(0)} × ${q.y.toFixed(0)} mm`;
+    const inch = q => `${(q.x / 25.4).toFixed(1)} × ${(q.z / 25.4).toFixed(1)} × ${(q.y / 25.4).toFixed(1)} in`;
+    const list = [...rows.values()];
+    this.mCard.innerHTML = `<h4>Measurements</h4><div class="mrow total"><span>Overall<small>width × depth × height</small></span><b>${tri(s)}<small>${inch(s)}</small></b></div>`
+      + (list.length > 1 ? list.slice(0, 10).map(r => `<div class="mrow"><span>${esc(r.name)}${r.n > 1 ? ' ×' + r.n : ''}</span><b>${tri(r.ps)}</b></div>`).join('') + (list.length > 10 ? `<div class="mrow more">+${list.length - 10} more pieces</div>` : '') : '');
+  }
+  _drawMeasure() {
+    if (!this.mDims?.length) return;
+    const W = this.el.clientWidth, H = this.el.clientHeight, cam = this.camera;
+    const scr = p => { const q = p.clone().project(cam); return q.z > 1 ? null : [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H]; };
+    let out = '';
+    for (const d of this.mDims) {
+      const p0 = scr(d.p), q0 = scr(d.q), p1 = scr(d.p.clone().add(d.push)), q1 = scr(d.q.clone().add(d.push));
+      if (!p0 || !q0 || !p1 || !q1) continue;
+      const len = Math.hypot(q1[0] - p1[0], q1[1] - p1[1]);
+      if (len < 14) continue; // seen end-on: nothing to show
+      const ux = (q1[0] - p1[0]) / len, uy = (q1[1] - p1[1]) / len, A = Math.min(9, len / 3), w = A * 0.45;
+      const arrow = (x, y, sx) => `M${x},${y}L${x + sx * (ux * A - uy * w)},${y + sx * (uy * A + ux * w)}L${x + sx * (ux * A + uy * w)},${y + sx * (uy * A - ux * w)}Z`;
+      // extension lines run from the model a little past the dimension line
+      const ext = (m, n) => { const ex = n[0] - m[0], ey = n[1] - m[1], el = Math.hypot(ex, ey) || 1; return `M${m[0] + ex / el * 3},${m[1] + ey / el * 3}L${n[0] + ex / el * 5},${n[1] + ey / el * 5}`; };
+      out += `<g class="dim ${d.cls}"><path class="ext" d="${ext(p0, p1)}${ext(q0, q1)}"/><path class="line" d="M${p1[0]},${p1[1]}L${q1[0]},${q1[1]}"/><path class="arr" d="${arrow(...p1, 1)}${arrow(...q1, -1)}"/>`;
+      const mx = (p1[0] + q1[0]) / 2, my = (p1[1] + q1[1]) / 2, tw = d.text.length * 7.2 + 16;
+      out += `<rect x="${mx - tw / 2}" y="${my - 11}" width="${tw}" height="22" rx="11"/><text x="${mx}" y="${my + 4.5}">${d.text}</text></g>`;
+    }
+    this.mLayer.innerHTML = out;
   }
 
   _glowMaterial(color) {
@@ -287,12 +357,17 @@ export class Viewer {
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
     const r = s.length() * 0.5;
     const vf = this.camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
-    const dist = r / Math.sin(Math.min(vf, hf)) * (this.result?.lamp && this.mode !== 'plates' ? 1.4 : 1.05);
+    const dist = r / Math.sin(Math.min(vf, hf)) * (this.result?.lamp && this.mode !== 'plates' ? 1.4 : 1.05) * (this.measureOn && this.mode !== 'plates' ? 1.4 : 1);
     const standing = this.result?.pieces.some(p => p.asm && p.asm.base) || this.result?.view === 'front';
     const lamp = !!this.result?.lamp;
     const dir = this.mode === 'plates' ? new THREE.Vector3(0, 1.2, 0.8) : lamp ? new THREE.Vector3(0.25, 0.32, 1) : this.result?.view === 'front' ? new THREE.Vector3(0.5, 0.8, 1) : standing ? new THREE.Vector3(0.35, 0.35, 1) : new THREE.Vector3(0.15, 1.1, 0.75);
     this.controls.target.copy(c);
     this.camera.position.copy(c).add(dir.normalize().multiplyScalar(dist));
+    if (this.measureOn) { // sit the model a little higher, clear of the controls along the bottom
+      this.camera.lookAt(c); this.camera.updateMatrixWorld(true);
+      const down = new THREE.Vector3(0, -1, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(dist * Math.tan(vf) * 0.14);
+      this.controls.target.add(down); this.camera.position.add(down);
+    }
     this.camera.near = dist / 100; this.camera.far = dist * 20; this.camera.updateProjectionMatrix();
   }
 
@@ -330,11 +405,16 @@ export class Viewer {
     for (const m of this.meshes || []) box.expandByObject(m);
     if (box.isEmpty()) return;
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-    const dist = Math.max(s.x, s.y, s.z) / Math.tan(this.camera.fov * Math.PI / 360) * 0.7;
+    const dist = Math.max(s.x, s.y, s.z) / Math.tan(this.camera.fov * Math.PI / 360) * (this.measureOn ? 1.05 : 0.7);
     const dirs = { top: [0, 1, 0.0001], front: [0, 0.0001, 1], iso: [0.6, 0.8, 0.9], back: [0, -1, 0.0001] };
     const d = new THREE.Vector3(...dirs[kind]).normalize();
     this.controls.target.copy(c);
     this.camera.position.copy(c).add(d.multiplyScalar(dist));
+    if (this.measureOn) { // as in fit(): the model a little higher, clear of the controls along the bottom
+      this.camera.lookAt(c); this.camera.updateMatrixWorld(true);
+      const down = new THREE.Vector3(0, -1, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(dist * Math.tan(this.camera.fov * Math.PI / 360) * 0.16);
+      this.controls.target.add(down); this.camera.position.add(down);
+    }
   }
 
   snapshot() { return this.renderer.domElement.toDataURL('image/png'); }
