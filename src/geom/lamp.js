@@ -1,7 +1,7 @@
 // Lamp engine: a table lamp made of a base (holds the LED puck), a patterned sleeve, an inner glow
 // diffuser and a top cap. Every piece prints flat without supports, and each plate uses one filament.
 // Coordinates: millimetres, X right, Y back, Z up. The assembled lamp stands on Z = 0.
-import { lampHoles } from './lamppatterns.js';
+import { lampHoles, lampTopHoles, TOP_DESIGNS } from './lamppatterns.js';
 import { patternCells } from './patterns.js';
 import { warnFix } from './build.js';
 
@@ -158,10 +158,9 @@ export function createLampBuilder(M, textCS) {
       if (topSleeve) holes = turn(holes);
     }
 
-
     // ---------- patterned top (part of the sleeve) ----------
-    // Abstract patterns carry on across the top; picture patterns (mountains, a skyline…) get a starry top.
-    const SCENIC = new Set(['mountains', 'forest', 'wildflowers', 'fireworks', 'rain', 'aurora', 'skyline', 'bamboo', 'vines', 'halftone', 'spiral', 'waves']);
+    // Abstract patterns carry on across the top; picture patterns (mountains, a skyline…) get the same idea seen
+    // from above (lampTopHoles): contour lines, pines, flowers, bursts, raindrops, lit windows…
     // Halftone carries on across the top: the same dot grid as the sleeve, small dots at the rim (like the
     // top of the sleeve) growing a little towards the middle. Returned relative to the area's corner.
     function halftoneTop(b, w, d) {
@@ -178,8 +177,9 @@ export function createLampBuilder(M, textCS) {
     function topPlate() {
       const area = sleeveInner.offset(-1.6, 'Round', 2, 64);
       const b = area.bounds(), w = b.max[0] - b.min[0], d = b.max[1] - b.min[1];
-      const type = L.pattern === 'none' ? 'none' : L.pattern === 'halftone' ? 'halftone' : SCENIC.has(L.pattern) ? 'stars' : L.pattern;
+      const type = L.pattern;
       let th = type === 'none' ? null : type === 'halftone' ? halftoneTop(b, w, d)
+        : TOP_DESIGNS.has(type) ? lampTopHoles(CS, type, { w, d, seed: L.seed + 7, density: L.density, scale: L.scale, line: L.line })
         : lampHoles(CS, type, { P: w, v0: 0, v1: d, seed: L.seed + 7, density: L.density, scale: L.scale, line: L.line, motif: L.motif });
       let plate = outer;
       if (th && !isEmpty(th)) {

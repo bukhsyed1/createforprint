@@ -313,3 +313,149 @@ export function lampHoles(CS, type, o) {
   const band = CS.square([P, Hh]).translate([0, v0]);
   return CS.union([holes, holes.translate([P, 0]), holes.translate([-P, 0])]).intersect(band);
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Tops for the picture patterns. The sleeve shows a scene from the side (ground at the bottom), so the
+// top shows the same idea seen from above, in the same scale and line width, with solid spaces between
+// the openings: contour lines for mountains, pines for the forest, flowers, bursts, raindrops…
+// Coordinates: the top's bounding box from (0, 0) to (w, d).
+export const TOP_DESIGNS = new Set(['mountains', 'forest', 'wildflowers', 'fireworks', 'rain', 'aurora', 'skyline', 'bamboo', 'vines', 'spiral', 'waves']);
+export function lampTopHoles(CS, type, o) {
+  const { w, d } = o, s = o.scale || 1, lw = Math.max(1.2, o.line || 1.6), dens = o.density || 1;
+  const R = rngOf(o.seed), rr = (a, b) => a + R() * (b - a);
+  const cx = w / 2, cy = d / 2, rin = Math.min(w, d) / 2, rout = Math.hypot(w, d) / 2;
+  const out = [];
+  const circle = (x, y, r) => CS.circle(Math.max(0.5, r), Math.max(12, Math.min(48, Math.round(r * 5)))).translate([x, y]);
+  const poly = pts => CS.nonZero([pts]);
+  const line = (pts, wd, closed = false) => {
+    const q = closed ? [...pts, pts[0]] : pts, parts = [];
+    for (let i = 0; i < q.length - 1; i++) {
+      const a = q[i], b = q[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1e-6, nx = -dy / L * wd / 2, ny = dx / L * wd / 2;
+      parts.push(poly([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]));
+    }
+    q.forEach(p => parts.push(CS.circle(wd / 2, 10).translate(p)));
+    return CS.union(parts);
+  };
+  const ell = (x, y, a, b, rotDeg) => CS.circle(1, 28).scale([a, b]).rotate(rotDeg).translate([x, y]);
+  const howMany = k => Math.max(1, Math.round(k * dens * (w * d) / (6400 * s * s)));
+  // points spread over the top, apart from each other and clear of the rim
+  const scatter = (n, minD, margin) => {
+    const pts = [];
+    for (let t = 0; t < n * 60 && pts.length < n; t++) {
+      const x = rr(margin, w - margin), y = rr(margin, d - margin);
+      if (Math.hypot(x - cx, y - cy) > rin - margin) continue;
+      if (pts.some(p => Math.hypot(p[0] - x, p[1] - y) < minD)) continue;
+      pts.push([x, y]);
+    }
+    return pts;
+  };
+  const ring = (r, wob) => Array.from({ length: 120 }, (_, i) => { const a = i / 120 * 2 * Math.PI, q = r + wob(a, r); return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; });
+
+  switch (type) {
+    case 'mountains': { // contour lines of a hill seen from above, round its peak
+      const step = 8 * s, terms = [1, 2, 3].map(n => [n, rr(0.3, 1) / n, rr(0, 2 * Math.PI)]), norm = terms.reduce((a, t) => a + t[1], 0);
+      const shape = a => terms.reduce((acc, [n, am, ph]) => acc + am * Math.sin(n * a + ph), 0) / norm;
+      for (let r = step * 1.1; r < rout; r += step) out.push(line(ring(r, (a, q) => shape(a) * 0.22 * q), lw, true));
+      out.push(poly([[cx, cy + 3 * s], [cx - 2.6 * s, cy - 1.6 * s], [cx + 2.6 * s, cy - 1.6 * s]])); // the peak
+      break;
+    }
+    case 'waves': { // ripples spreading out
+      const step = 7.5 * s;
+      for (let r = step; r < rout; r += step) out.push(line(ring(r, (a, q) => Math.sin(8 * a + q * 0.25) * step * 0.16), lw, true));
+      out.push(circle(cx, cy, 1.8 * s));
+      break;
+    }
+    case 'forest': { // pine trees seen from above, tips pointing out
+      for (const [x, y] of scatter(howMany(13), 15 * s, 7 * s)) {
+        const a = Math.atan2(y - cy, x - cx) + rr(-0.3, 0.3), h = rr(12, 16) * s, ca = Math.cos(a), sa = Math.sin(a);
+        const T = (u0, u1, hw) => poly([[u0, -hw], [u0, hw], [u1, 0]].map(([u, v]) => [x + ca * u - sa * v, y + sa * u + ca * v]));
+        out.push(T(-h / 2, h * 0.1, h * 0.34), T(-h * 0.2, h * 0.32, h * 0.26), T(h * 0.08, h / 2, h * 0.17));
+      }
+      break;
+    }
+    case 'wildflowers': { // flowers: petals with spaces between them round a solid middle
+      for (const [x, y] of scatter(howMany(11), 17 * s, 8 * s)) {
+        const r = rr(6, 8.5) * s, n = R() < 0.5 ? 5 : 6, rot = rr(0, 360);
+        for (let i = 0; i < n; i++) { const ad = rot + i * 360 / n, a = ad * Math.PI / 180; out.push(ell(x + Math.cos(a) * r * 0.64, y + Math.sin(a) * r * 0.64, r * 0.4, r * 0.19, ad)); }
+      }
+      break;
+    }
+    case 'fireworks': { // bursts: rays round a spark, with a dot at each tip
+      for (const [x, y] of scatter(howMany(5), 25 * s, 11 * s)) {
+        const R0 = rr(8, 11) * s, n = 9 + Math.floor(R() * 3), a0 = rr(0, 1);
+        out.push(circle(x, y, 1.6 * s));
+        for (let i = 0; i < n; i++) {
+          const a = a0 + i / n * 2 * Math.PI;
+          out.push(line([[x + Math.cos(a) * R0 * 0.45, y + Math.sin(a) * R0 * 0.45], [x + Math.cos(a) * R0, y + Math.sin(a) * R0]], lw));
+          out.push(circle(x + Math.cos(a) * (R0 + 2.6 * s), y + Math.sin(a) * (R0 + 2.6 * s), Math.max(0.9, lw * 0.6)));
+        }
+      }
+      break;
+    }
+    case 'rain': { // raindrops, and a few ripples where they land
+      scatter(howMany(16), 11 * s, 5 * s).forEach(([x, y], i) => {
+        const r = rr(2.2, 3) * s;
+        if (i % 4 === 3) { out.push(line(Array.from({ length: 40 }, (_, k) => [x + Math.cos(k / 40 * 2 * Math.PI) * r * 1.7, y + Math.sin(k / 40 * 2 * Math.PI) * r * 1.7]), lw * 0.85, true)); out.push(circle(x, y, r * 0.5)); }
+        else out.push(CS.hull([circle(x, y, r), circle(x, y + r * 2.3, 0.4)]));
+      });
+      break;
+    }
+    case 'aurora': { // flowing curtains across the top
+      const n = Math.max(3, Math.round(d / (13 * s)));
+      for (let i = 0; i < n; i++) {
+        const y0 = (i + 0.5) * d / n, ph = rr(0, 2 * Math.PI), amp = rr(1.4, 2.2) * s, wd = Math.max(lw * 1.5, rr(2.6, 3.6) * s), pts = [];
+        for (let x = -2; x <= w + 2; x += 2) pts.push([x, y0 + amp * Math.sin(x / (13 * s) + ph) + amp * 0.35 * Math.sin(x / (5 * s) + 2 * ph)]);
+        out.push(line(pts, wd));
+      }
+      break;
+    }
+    case 'skyline': { // the city from above: blocks of lit windows between streets
+      const blk = 18 * s, street = 5 * s, win = 3.6 * s, gap = 2.6 * s;
+      const nb = v => Math.max(1, Math.floor((v + street) / (blk + street))), ox = (w - (nb(w) * (blk + street) - street)) / 2, oy = (d - (nb(d) * (blk + street) - street)) / 2;
+      const per = Math.max(1, Math.floor((blk + gap) / (win + gap))), off = (blk - (per * (win + gap) - gap)) / 2;
+      for (let i = 0; i < nb(w); i++) for (let j = 0; j < nb(d); j++) {
+        if (R() < 0.12) continue;
+        const bx = ox + i * (blk + street) + off, by = oy + j * (blk + street) + off;
+        for (let a = 0; a < per; a++) for (let b = 0; b < per; b++) if (R() < 0.82) out.push(CS.square([win, win]).translate([bx + a * (win + gap), by + b * (win + gap)]));
+      }
+      break;
+    }
+    case 'bamboo': { // stalks lying across, with nodes and a few leaves
+      const sp = 14 * s, sw = 3.4 * s, seg = 15 * s, node = 2.2 * s, ang = 0.42, ca = Math.cos(ang), sa = Math.sin(ang), n = Math.ceil(rout / sp) + 1;
+      const at = (u, v) => [cx + ca * u - sa * v, cy + sa * u + ca * v];
+      for (let k = -n; k <= n; k++) {
+        const v = k * sp, shift = rr(0, seg);
+        for (let u = -rout - shift; u < rout; u += seg + node) {
+          out.push(line([at(u, v), at(u + seg, v)], sw));
+          if (R() < 0.3) { const [lx, ly] = at(u + seg + node / 2, v + (R() < 0.5 ? 1 : -1) * 4.5 * s); out.push(ell(lx, ly, 4 * s, 1.5 * s, ang * 180 / Math.PI + 35)); }
+        }
+      }
+      break;
+    }
+    case 'vines': { // a vine curling out from the middle, with leaves on both sides
+      const turn = 17 * s, pts = [];
+      for (let th = 0; ; th += 0.08) { const r = 4 * s + turn * th / (2 * Math.PI); if (r > rout) break; pts.push([cx + Math.cos(th) * r, cy + Math.sin(th) * r]); }
+      out.push(line(pts, lw));
+      let run = 0, side = 1;
+      for (let i = 1; i < pts.length; i++) {
+        run += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        if (run < 11 * s) continue;
+        run = 0; side = -side;
+        const tx = pts[i][0] - pts[i - 1][0], ty = pts[i][1] - pts[i - 1][1], tl = Math.hypot(tx, ty) || 1, nx = -ty / tl * side, ny = tx / tl * side;
+        const ad = Math.atan2(ny + ty / tl * 0.6, nx + tx / tl * 0.6) * 180 / Math.PI;
+        out.push(ell(pts[i][0] + nx * 4.6 * s, pts[i][1] + ny * 4.6 * s, 3.8 * s, 1.6 * s, ad));
+      }
+      break;
+    }
+    case 'spiral': { // curved arms turning out from a solid middle
+      const n = Math.max(5, Math.round(8 * dens));
+      for (let i = 0; i < n; i++) {
+        const a0 = i / n * 2 * Math.PI, pts = [];
+        for (let r = 5 * s; r <= rout; r += 1.5) { const a = a0 + r / rin * 1.7; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+        out.push(line(pts, lw));
+      }
+      break;
+    }
+  }
+  return out.length ? CS.union(out) : CS.union([]);
+}
