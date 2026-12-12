@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset=".55" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".92" cy=".96" r=".62">
+      <stop offset="0" stop-color="#f472b6" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#f472b6" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="layers" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#fff"/>
+      <rect y="27.4" width="64" height="2.4" fill="#000"/>
+      <rect y="35.4" width="64" height="2.4" fill="#000"/>
+      <rect y="43.4" width="64" height="2.4" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <rect width="64" height="64" rx="15" fill="url(#glow)"/>
+  <g transform="translate(2.5 1)">
+  <path d="M38.4 24.6 A13 13 0 1 0 38.4 48.4" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" mask="url(#layers)"/>
+  <path d="M33.5 7.5h11l-1.4 5.5h-8.2z M36 14h6l-2.2 4.2a.9.9 0 0 1-1.6 0z" fill="#fff"/>
+  </g>
+</svg>
