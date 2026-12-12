@@ -170,8 +170,8 @@ export const CHARACTERS = {
 
   gingerbread: {
     label: 'Gingerbread house', style: 'house', color: '#a0612f',
-    zones: { roof: { label: 'Roof (snow)', color: '#f4f6f8' }, icing: { label: 'Icing', color: '#ffffff' }, candyA: { label: 'Candies', color: '#d6263a' },
-      candyB: { label: 'Candies (2nd)', color: '#2f9e44' }, pop: { label: 'Lollipops', color: '#f49ac1' }, snow: { label: 'Base (snow)', color: '#f4f6f8' } },
+    zones: { roof: { label: 'Roof (snow)', color: '#f4f6f8' }, icing: { label: 'Icing', color: '#ffffff' }, candyA: { label: 'Candies & canes', color: '#d6263a' },
+      candyB: { label: 'Candies, wreath & shutters', color: '#2f9e44' }, pop: { label: 'Lollipops', color: '#f49ac1' }, snow: { label: 'Base (snow)', color: '#f4f6f8' } },
     draw: g => { // only for the card icon: the front of the house
       const roof = g.poly([[-58, 50], [0, 108], [58, 50], [58, 56], [0, 114], [-58, 56]]);
       const body = g.U(g.poly([[-50, 0], [50, 0], [50, 56], [0, 106], [-50, 56]]), roof, g.rect(14, 70, 28, 112, 0));
@@ -182,7 +182,8 @@ export const CHARACTERS = {
 
   gnome: {
     label: 'Gnome', style: 'cone', cone: 'gnome', color: '#5b6f8f',
-    zones: { hat: { label: 'Hat', color: '#c8102e' }, beard: { label: 'Beard', color: '#ffffff' }, nose: { label: 'Nose', color: '#f1c4a4' } },
+    zones: { hat: { label: 'Hat & berries', color: '#c8102e' }, beard: { label: 'Beard', color: '#ffffff' }, nose: { label: 'Nose & hands', color: '#f1c4a4' },
+      shoes: { label: 'Shoes', color: '#6b4226' }, belt: { label: 'Belt', color: '#3a2a20' }, holly: { label: 'Holly', color: '#2f9e44' } },
     draw: g => {
       const hat = g.poly([[-40, 78], [40, 78], [0, 180]]), body = g.U(g.poly([[-44, 0], [44, 0], [38, 80], [-38, 80]]), hat);
       const beard = g.U(g.ellipse(0, 52, 26, 30), g.poly([[-24, 60], [24, 60], [0, 22]]));
@@ -191,7 +192,8 @@ export const CHARACTERS = {
   },
   santaCone: {
     label: 'Santa cone', style: 'cone', cone: 'santaCone', color: '#c8102e',
-    zones: { hat: { label: 'Hat', color: '#c8102e' }, beard: { label: 'Beard & fur', color: '#ffffff' }, nose: { label: 'Nose', color: '#f1c4a4' } },
+    zones: { hat: { label: 'Hat & berries', color: '#c8102e' }, beard: { label: 'Beard & fur', color: '#ffffff' }, nose: { label: 'Nose', color: '#f1c4a4' },
+      belt: { label: 'Belt, mittens & boots', color: '#22252b' }, holly: { label: 'Holly', color: '#2f9e44' } },
     draw: g => {
       const hat = g.U(g.poly([[-38, 128], [38, 128], [0, 180]]), g.circle(0, 180, 9)), fur = g.cap(-40, 126, 40, 126, 12);
       const body = g.U(g.poly([[-44, 0], [44, 0], [38, 126], [-38, 126]]), hat, fur);
@@ -201,7 +203,8 @@ export const CHARACTERS = {
   },
   snowmanCone: {
     label: 'Snowman cone', style: 'cone', cone: 'snowmanCone', color: '#f4f6f8',
-    zones: { hat: { label: 'Hat', color: '#22252b' }, scarf: { label: 'Scarf', color: '#c8102e' }, nose: { label: 'Carrot', color: '#f28c28' } },
+    zones: { hat: { label: 'Hat', color: '#22252b' }, scarf: { label: 'Scarf, band & berries', color: '#c8102e' }, nose: { label: 'Carrot', color: '#f28c28' },
+      coal: { label: 'Coal smile', color: '#22252b' }, arms: { label: 'Stick arms', color: '#7a4a2a' }, holly: { label: 'Holly', color: '#2f9e44' } },
     draw: g => {
       const hat = g.U(g.rect(-30, 142, 30, 150, 2), g.rect(-18, 148, 18, 182, 2));
       const body = g.U(g.ellipse(0, 40, 46, 42), g.circle(0, 110, 28), hat);
@@ -212,7 +215,8 @@ export const CHARACTERS = {
 
   santaRound: {
     label: 'Round Santa', style: 'round', round: 'santaRound', color: '#f4f1ea',
-    zones: { hat: { label: 'Hat', color: '#c8102e' }, beard: { label: 'Beard', color: '#ffffff' }, fur: { label: 'Fur trim', color: '#ffffff' }, face: { label: 'Face', color: '#f1c4a4' }, belt: { label: 'Belt & mittens', color: '#22252b' } },
+    zones: { hat: { label: 'Hat', color: '#c8102e' }, beard: { label: 'Beard', color: '#ffffff' }, fur: { label: 'Fur trim', color: '#ffffff' }, face: { label: 'Face', color: '#f1c4a4' }, belt: { label: 'Belt, mittens & boots', color: '#22252b' },
+      buckle: { label: 'Buckle', color: '#e0b04a' }, cheeks: { label: 'Cheeks & berries', color: '#e8707a' }, holly: { label: 'Holly', color: '#2f9e44' } },
     draw: g => {
       const hat = g.poly([[-28, 134], [28, 134], [12, 174]]), beard = g.ellipse(0, 90, 30, 36), face = g.circle(0, 114, 26);
       const body = g.U(g.ellipse(0, 50, 48, 50), g.rect(-45, 0, 45, 18, 0), face, beard, hat, g.circle(12, 174, 9), g.cap(-31, 136, 31, 136, 10));
@@ -221,7 +225,8 @@ export const CHARACTERS = {
   },
   snowmanRound: {
     label: 'Round snowman', style: 'round', round: 'snowmanRound', color: '#f4f6f8',
-    zones: { hat: { label: 'Hat', color: '#22252b' }, scarf: { label: 'Scarf', color: '#c8102e' }, nose: { label: 'Carrot', color: '#f28c28' } },
+    zones: { hat: { label: 'Hat', color: '#22252b' }, scarf: { label: 'Scarf & hat band', color: '#c8102e' }, nose: { label: 'Carrot', color: '#f28c28' },
+      coal: { label: 'Coal smile & buttons', color: '#22252b' }, arms: { label: 'Stick arms', color: '#7a4a2a' }, holly: { label: 'Holly', color: '#2f9e44' } },
     draw: g => {
       const hat = g.U(g.rect(-30, 148, 30, 154, 2), g.rect(-18, 150, 18, 178, 2)), scarf = g.cap(-26, 110, 26, 110, 9);
       const body = g.U(g.ellipse(0, 40, 48, 42), g.circle(0, 90, 34), g.circle(0, 128, 24), hat);
@@ -230,7 +235,7 @@ export const CHARACTERS = {
   },
   bearRound: {
     label: 'Round teddy', style: 'round', round: 'bearRound', color: '#b07a4f',
-    zones: { muzzle: { label: 'Muzzle & tummy', color: '#ecd3b0' }, nose: { label: 'Nose', color: '#3a2a20' } },
+    zones: { muzzle: { label: 'Muzzle, tummy & paws', color: '#ecd3b0' }, nose: { label: 'Nose & mouth', color: '#3a2a20' }, bow: { label: 'Bow tie', color: '#c8102e' } },
     draw: g => {
       const body = g.U(g.ellipse(0, 46, 46, 48), g.rect(-42, 0, 42, 14, 0), g.circle(0, 118, 36), g.circle(-27, 146, 13), g.circle(27, 146, 13));
       return { body, cuts: g.U(g.circle(-12, 126, 2.8), g.circle(12, 126, 2.8)), icon: [{ key: 'muzzle', cs: g.U(g.ellipse(0, 50, 26, 30), g.ellipse(0, 110, 14, 11)) }, { key: 'nose', cs: g.ellipse(0, 115, 5, 3.6) }] };
@@ -239,49 +244,82 @@ export const CHARACTERS = {
 
   santaLayered: {
     label: 'Cartoon Santa', style: 'layered', color: '#22252b', outline: '#22252b',
-    zones: { red: { label: 'Coat, hat & gift', color: '#d6263a' }, skin: { label: 'Face', color: '#f1c4a4' }, white: { label: 'Beard & fur', color: '#ffffff' },
-      gold: { label: 'Buckle & ribbon', color: '#e0b04a' }, pink: { label: 'Nose & cheeks', color: '#f08f8f' } },
+    zones: { red: { label: 'Coat & hat', color: '#d6263a' }, skin: { label: 'Face', color: '#f1c4a4' }, white: { label: 'Beard & fur', color: '#ffffff' },
+      green: { label: 'Gift & holly', color: '#2f9e44' }, gold: { label: 'Buckle & ribbon', color: '#e0b04a' }, pink: { label: 'Nose & cheeks', color: '#f08f8f' } },
     draw: g => {
       const belt = g.rect(-44, 46, 44, 56, 0);
       const coat = g.U(g.ellipse(0, 62, 42, 46), g.cap(-30, 88, -58, 116, 22), g.cap(30, 84, 46, 64, 22), g.rect(-36, 20, 36, 60, 6));
-      const hat = g.U(g.poly([[-27, 140], [27, 140], [16, 160], [-8, 172], [-34, 166], [-22, 152]]));
-      const gift = g.rect(38, 36, 72, 70, 2);
-      const red = g.U(coat.subtract(belt), hat, gift);
+      const hat = g.poly([[-27, 140], [27, 140], [16, 160], [-8, 172], [-34, 166], [-22, 152]]);
+      const gift = g.rect(38, 34, 74, 70, 2.5);
+      const mitten = g.U(g.ellipse(-67, 126, 9, 11.5, 45), g.ellipse(-58, 132, 3.6, 6, -25));
+      const holly = g.U(g.ellipse(17, 146, 6.5, 3, 25), g.ellipse(25, 143, 6.5, 3, -20));
+      const berries = g.U(g.circle(21, 150, 2.6), g.circle(26, 151, 2.6), g.circle(24, 147.5, 2.4));
       const face = g.circle(0, 122, 22);
-      const beard = g.U(g.ellipse(0, 104, 29, 22), g.poly([[-28, 106], [28, 106], [0, 70]]));
-      const white = g.U(beard, g.cap(-38, 22, 38, 22, 12), g.rect(-6, 22, 6, 46, 0), g.rect(-6, 56, 6, 96, 0), g.cap(-32, 140, 32, 140, 12), g.circle(-36, 166, 9),
-        g.circle(-62, 122, 10), g.cap(-8, 109, -22, 113, 7), g.cap(8, 109, 22, 113, 7));
-      const gold = g.U(g.rect(-11, 44, 11, 58, 1.5).subtract(g.rect(-6, 48, 6, 54, 0)), g.rect(52, 36, 58, 70, 0), g.rect(38, 50, 72, 56, 0), g.circle(49, 75, 6), g.circle(61, 75, 6));
-      const pink = g.U(g.circle(0, 117, 4.5), g.circle(-13, 114, 4), g.circle(13, 114, 4));
-      const eyes = g.U(g.ellipse(-8, 126, 2.6, 3.4), g.ellipse(8, 126, 2.6, 3.4));
+      const beard = g.U(g.ellipse(0, 104, 29, 22), g.poly([[-28, 106], [28, 106], [0, 70]]), ...[-20, -10, 0, 10, 20].map(x => g.circle(x * 0.9, 84 + Math.abs(x) * 0.75, 6.5)));
+      const moustache = g.U(g.ellipse(-11, 110, 11, 5.2, 12), g.ellipse(11, 110, 11, 5.2, -12));
+      const white = g.U(beard, moustache, g.cap(-38, 22, 38, 22, 12), g.rect(-6, 22, 6, 46, 0), g.rect(-6, 56, 6, 96, 0), g.cap(-32, 140, 32, 140, 12), g.circle(-36, 166, 9),
+        g.cap(-49, 124, -64, 108, 8), g.cap(-11, 132, -4, 134, 3.6), g.cap(4, 134, 11, 132, 3.6), g.ellipse(-20, 9, 2.6, 4.5), g.ellipse(14, 9, 2.6, 4.5)).subtract(berries);
+      const ribbon = g.U(g.rect(53, 34, 59, 70, 0), g.rect(38, 49, 74, 55, 0), g.ellipse(48, 75, 7, 4.5, 20), g.ellipse(64, 75, 7, 4.5, -20), g.circle(56, 72, 3));
+      const gold = g.U(g.rect(-11, 44, 11, 58, 1.5).subtract(g.rect(-6, 48, 6, 54, 0)), ribbon);
+      const pink = g.U(g.circle(0, 116.5, 4.6), g.circle(-13, 115, 4), g.circle(13, 115, 4));
+      const eyes = g.U(g.ellipse(-8, 125.5, 2.8, 3.8), g.ellipse(8, 125.5, 2.8, 3.8));
       const boots = g.U(g.rect(-30, 0, -4, 20, 4), g.rect(4, 0, 30, 20, 4));
-      const all = g.U(red, face, white, gold, boots, belt.intersect(coat.offset(2)));
-      return { body: all.offset(2.6, 'Round'), zones: [{ key: 'red', cs: red, h: 1 }, { key: 'skin', cs: face.subtract(eyes), h: 2 }, { key: 'white', cs: white, h: 3 }, { key: 'gold', cs: gold, h: 4 }, { key: 'pink', cs: pink, h: 5 }] };
+      // ink: beard curls, mouth, coat folds, hat fold, the gift's edge
+      const lines = g.U(g.arc(0, 103.5, 5, 215, 325, 1.4),
+        ...[[-15, 93], [13, 92], [0, 85], [-22, 102], [21, 101], [-6, 77], [7, 78]].map(([x, y]) => g.arc(x, y, 4.2, 200, 340, 1.4)),
+        g.cap(-25, 28, -21, 40, 1.4), g.cap(25, 28, 21, 40, 1.4), g.cap(-36, 76, -30, 66, 1.4), g.cap(-46, 104, -38, 96, 1.4),
+        g.arc(-2, 150, 16, 120, 175, 1.4), gift.offset(0.7).subtract(gift.offset(-0.7)));
+      const all = g.U(coat, hat, gift, face, white, gold, boots, mitten, belt.intersect(coat.offset(2)), holly, berries);
+      return { body: all.offset(2.6, 'Round'), lines, zones: [{ key: 'red', cs: g.U(coat.subtract(belt), hat, berries), h: 1 }, { key: 'skin', cs: face.subtract(eyes), h: 2 }, { key: 'white', cs: white, h: 3 },
+        { key: 'green', cs: g.U(gift, holly).subtract(berries), h: 4 }, { key: 'gold', cs: gold, h: 5 }, { key: 'pink', cs: pink, h: 6 }] };
     },
   },
   gingerLayered: {
     label: 'Cartoon gingerbread', style: 'layered', color: '#22252b', outline: '#3a2414',
-    zones: { brown: { label: 'Gingerbread', color: '#a0612f' }, white: { label: 'Icing', color: '#ffffff' }, red: { label: 'Buttons & bow', color: '#d6263a' } },
+    zones: { brown: { label: 'Gingerbread', color: '#a0612f' }, white: { label: 'Icing', color: '#ffffff' }, red: { label: 'Buttons & bow', color: '#d6263a' },
+      green: { label: 'Gumdrops', color: '#2f9e44' }, pink: { label: 'Cheeks', color: '#f49ac1' } },
     draw: g => {
       const brown = g.U(g.circle(0, 140, 30), g.rect(-26, 50, 26, 118, 14), g.cap(-20, 104, -60, 118, 24), g.cap(20, 104, 60, 118, 24), g.cap(-14, 60, -26, 8, 26), g.cap(14, 60, 26, 8, 26));
-      const wave = (x0, y0, x1, y1) => { const pts = []; for (let k = 0; k <= 24; k++) { const f = k / 24, px = x0 + (x1 - x0) * f, py = y0 + (y1 - y0) * f + 2.2 * Math.sin(f * 6 * Math.PI); pts.push([px, py]); } return g.U(...pts.slice(1).map((p, i) => g.cap(pts[i][0], pts[i][1], p[0], p[1], 2.6))); };
-      const eyes = g.U(g.circle(-10, 146, 4), g.circle(10, 146, 4));
-      const white = g.U(wave(-62, 118, -48, 114), wave(48, 114, 62, 118), wave(-30, 10, -20, 14), wave(20, 14, 30, 10), g.arc(0, 136, 12, 205, 335, 3));
-      const red = g.U(g.circle(0, 98, 5), g.circle(0, 82, 5), g.circle(0, 66, 5), g.poly([[0, 114], [-14, 122], [-14, 106]]), g.poly([[0, 114], [14, 122], [14, 106]]), g.circle(0, 114, 4));
-      return { body: g.U(brown, white).offset(2.6, 'Round'), zones: [{ key: 'brown', cs: brown.subtract(eyes), h: 1 }, { key: 'white', cs: white, h: 2 }, { key: 'red', cs: red, h: 3 }] };
+      const wavy = (pts, w = 2.6) => g.U(...pts.slice(1).map((p, i) => g.cap(pts[i][0], pts[i][1], p[0], p[1], w)));
+      const wave = (x0, y0, x1, y1, n = 3, amp = 2.2) => { const pts = []; for (let k = 0; k <= 8 * n; k++) { const f = k / (8 * n); pts.push([x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + amp * Math.sin(f * n * 2 * Math.PI)]); } return wavy(pts); };
+      const zig = (x0, x1, y, n, amp) => wavy(Array.from({ length: 2 * n + 1 }, (_, k) => [x0 + (x1 - x0) * k / (2 * n), y + (k % 2 ? amp : -amp)]));
+      const eyes = g.U(g.ellipse(-10, 146, 4, 4.8), g.ellipse(10, 146, 4, 4.8));
+      const hair = g.U(...Array.from({ length: 9 }, (_, k) => { const a = (35 + k * 13.75) * Math.PI / 180; return g.circle(Math.cos(a) * 24, 140 + Math.sin(a) * 24, 2.2); }));
+      const white = g.U(wave(-62, 118, -48, 114), wave(48, 114, 62, 118), wave(-31, 12, -20, 16), wave(20, 16, 31, 12), g.arc(0, 137, 12, 205, 335, 3), hair,
+        g.cap(-15, 154, -6, 155.5, 2.6), g.cap(6, 155.5, 15, 154, 2.6), zig(-24, 24, 54, 6, 2.2),
+        g.cap(-56, 126, -50, 108, 2.4), g.cap(56, 126, 50, 108, 2.4), g.cap(-27, 34, -15, 30, 2.4), g.cap(15, 30, 27, 34, 2.4));
+      const btn = [98, 82, 66].map(y => g.circle(0, y, 5.2));
+      const red = g.U(btn[0], btn[2], g.poly([[0, 116], [-15, 124], [-15, 108]]), g.poly([[0, 116], [15, 124], [15, 108]]), g.circle(0, 116, 4.2));
+      const green = btn[1];
+      const shine = g.U(...btn.map((c, i) => g.circle(-1.8, [98, 82, 66][i] + 1.8, 1.6)));
+      const pink = g.U(g.circle(-18, 135, 4.6), g.circle(18, 135, 4.6));
+      const lines = g.U(g.cap(-9, 116, -4, 118, 1.3), g.cap(9, 116, 4, 118, 1.3));
+      return { body: g.U(brown, white).offset(2.6, 'Round'), lines, zones: [{ key: 'brown', cs: brown.subtract(eyes), h: 1 }, { key: 'pink', cs: pink, h: 2 }, { key: 'white', cs: white.add(shine), h: 3 },
+        { key: 'red', cs: red.subtract(shine), h: 4 }, { key: 'green', cs: green.subtract(shine), h: 5 }] };
     },
   },
   snowLayered: {
     label: 'Cartoon snowman', style: 'layered', color: '#22252b', outline: '#22252b',
-    zones: { white: { label: 'Snow', color: '#ffffff' }, red: { label: 'Scarf', color: '#d6263a' }, brown: { label: 'Arms', color: '#7a4a2a' }, orange: { label: 'Carrot', color: '#f28c28' } },
+    zones: { white: { label: 'Snow', color: '#ffffff' }, red: { label: 'Scarf, band & mittens', color: '#d6263a' }, brown: { label: 'Arms', color: '#7a4a2a' },
+      orange: { label: 'Carrot', color: '#f28c28' }, green: { label: 'Holly', color: '#2f9e44' } },
     draw: g => {
       const hat = g.U(g.rect(-30, 146, 30, 154, 2), g.rect(-19, 150, 19, 184, 3));
       const snow = g.U(g.circle(0, 42, 42), g.circle(0, 100, 30), g.circle(0, 138, 22));
-      const holes = g.U(g.circle(-8, 142, 3), g.circle(8, 142, 3), g.circle(0, 104, 4), g.circle(0, 88, 4), g.circle(0, 52, 4.5), g.circle(0, 34, 4.5), ...[-9, -4.5, 0, 4.5, 9].map(x => g.circle(x, 128 + Math.abs(x) * 0.3, 1.6)));
-      const arms = g.U(g.cap(-26, 104, -62, 128, 6), g.cap(-52, 122, -58, 138, 4.5), g.cap(26, 104, 62, 126, 6), g.cap(54, 121, 62, 136, 4.5));
-      const scarf = g.U(g.cap(-24, 118, 24, 118, 11), g.cap(12, 118, 20, 92, 11));
-      const carrot = g.poly([[-1, 138], [-1, 131], [22, 133]]);
-      return { body: g.U(snow, hat, arms, scarf).offset(2.6, 'Round'), zones: [{ key: 'white', cs: snow.subtract(holes), h: 1 }, { key: 'brown', cs: arms, h: 2 }, { key: 'red', cs: scarf, h: 3 }, { key: 'orange', cs: carrot, h: 4 }] };
+      const coal = g.U(g.circle(-8, 142, 3.2), g.circle(8, 142, 3.2), g.circle(0, 104, 4), g.circle(0, 90, 4), g.circle(0, 54, 4.5), g.circle(0, 36, 4.5),
+        ...[-10, -5, 0, 5, 10].map(x => g.circle(x, 127.5 + Math.abs(x) * 0.32, 1.9)));
+      const arms = g.U(g.cap(-26, 104, -58, 125, 6), g.cap(-48, 118, -52, 134, 4.5), g.cap(-40, 113, -44, 104, 4), g.cap(26, 104, 58, 124, 6), g.cap(50, 119, 56, 134, 4.5), g.cap(40, 112, 46, 104, 4));
+      const mittens = g.U(g.ellipse(-62, 128, 7, 8.5, 30), g.ellipse(-56, 133, 2.8, 4.5, -10), g.ellipse(62, 127, 7, 8.5, -30), g.ellipse(56, 132, 2.8, 4.5, 10));
+      const tail = g.cap(12, 118, 20, 92, 11), fringe = g.U(...[15, 19, 23].map(x => g.cap(x, 88, x + 0.5, 82, 2.6)));
+      const scarf = g.U(g.cap(-24, 118, 24, 118, 11), tail, fringe);
+      const stripes = g.U(g.cap(-14, 112, -12, 124, 2.4), g.cap(-2, 112, 0, 124, 2.4), g.rect(10, 104, 26, 106.5, 0), g.rect(10, 97, 26, 99.5, 0));
+      const band = g.rect(-19, 155, 19, 161, 0);
+      const holly = g.U(g.ellipse(-12, 161.5, 5.6, 2.6, 25), g.ellipse(-4, 162.5, 5.6, 2.6, -25));
+      const berries = g.U(g.circle(-8, 167, 2.3), g.circle(-3.5, 168, 2.3));
+      const carrot = g.poly([[-1, 138], [-1, 131], [24, 133]]);
+      const lines = g.U(g.arc(0, 100, 30, 215, 325, 1.4), g.arc(0, 138, 22, 225, 315, 1.4), g.cap(7, 131.5, 7, 137, 1.1), g.cap(13, 132, 13, 136, 1.1));
+      return { body: g.U(snow, hat, arms, scarf, mittens, berries).offset(2.6, 'Round'), lines,
+        zones: [{ key: 'white', cs: snow.subtract(coal), h: 1 }, { key: 'brown', cs: arms, h: 2 }, { key: 'red', cs: g.U(scarf.subtract(stripes), mittens, band, berries), h: 3 },
+          { key: 'orange', cs: carrot, h: 4 }, { key: 'green', cs: holly, h: 5 }] };
     },
   },
 };

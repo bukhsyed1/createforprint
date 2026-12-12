@@ -35,6 +35,7 @@ export function createCharacterLamp(M) {
         body: d.body.toPolygons(), cuts: (d.cuts || CS.union([])).toPolygons(), top: d.body.bounds().max[1],
         zones: (d.zones || []).map(z => ({ key: z.key, polys: z.cs.toPolygons(), h: z.h })),
         icon: (d.icon || []).map(z => ({ key: z.key, polys: z.cs.toPolygons() })),
+        lines: d.lines ? d.lines.toPolygons() : null, // drawn ink lines: grooves in the colour layers that show the outline colour
       });
     }
     return drawn.get(id);
@@ -106,7 +107,8 @@ export function createCharacterLamp(M) {
       const wall = slab(ring, -D / 2 + t, D / 2 - t);
       pieces.push({ id: 'shell', label: `${info.label} (glow box)`, R: R_FACE_DOWN, parts: [{ id: 'shell', label: 'Glow box', color: C.boxColor || '#ffffff', solid: slab(front, -D / 2, -D / 2 + t).add(wall) }], explode: [0, -0.3 * D, 0] });
       // the plaque: stacked colour layers, printed face up; each colour's top sits at its own height
-      const base = C.plaque ?? 3, zones = d.zones.map(z => ({ key: z.key, cs: sc(z.polys).offset(-0.8, 'Round').intersect(art), h: z.h }));
+      const ink = d.lines ? sc(d.lines) : CS.union([]);
+      const base = C.plaque ?? 3, zones = d.zones.map(z => ({ key: z.key, cs: sc(z.polys).offset(-0.8, 'Round').subtract(ink).intersect(art), h: z.h }));
       const stack = [{ key: 'outline', cs: art, h: 0 }, ...zones].sort((a, b) => a.h - b.h);
       const layerH = C.layerStep ?? 1.2;
       const plaqueParts = [], layers = [];

@@ -85,10 +85,10 @@ Pick **Character** as the lamp shape, then a style. Every figure stands on the L
 | Style | Figures | What it is |
 |---|---|---|
 | **Cut-out** | Santa, bunny, jester, snowman, teddy bear, cat, owl, ghost, jack-o-lantern, Christmas tree | A hollow flat figure; light shines through cut-out eyes, smiles and details. Front shell (printed face down) + press-in back lid. |
-| **Layered cartoon** | Santa with a gift, gingerbread person, snowman | A thick cartoon front built from stacked colour layers (outline, coat, face, beard…) on a smaller glowing box: light spills out around it and the back throws stars on the wall. Held on with printed pins. |
-| **Cone figure** | Gnome, Santa, snowman | A cone with a raised beard, nose, hat, star cut-outs and a glowing arched door. Printed upright in one piece; the outline never leans out more than 45°, so no supports. |
-| **Rounded 3D** | Santa, snowman, teddy bear | A hollow figure of smooth rounded shapes with a thin wall: in white filament it glows all over like a porcelain lamp. The 3MF turns tree supports on for it, on its own plate. |
-| **Gingerbread house** | | Glowing windows and door, a snowy roof with candies, a chimney, icing trims, and lollipops and gingerbread people that plug into the yard. Printed upright, no supports. |
+| **Layered cartoon** | Santa with a gift, gingerbread person, snowman | A thick cartoon front built from stacked colour layers (outline, coat, face, beard…) with drawn ink lines (beard curls, folds, mouth) on a smaller glowing box: light spills out around it and the back throws stars on the wall. Held on with printed pins. |
+| **Cone figure** | Gnome, Santa, snowman | A cone with a raised, layered beard, nose, hands, shoes, a belt, holly (or a coal smile and stick arms), star cut-outs and a glowing arched door. Printed upright in one piece; the outline never leans out more than 45°, so no supports. |
+| **Rounded 3D** | Santa, snowman, teddy bear | A hollow figure of smooth rounded shapes (beard locks, eyebrows, mittens, boots, buckle, holly; twig arms and a coal smile; a bow tie and paw pads) with a thin wall: in white filament it glows all over like a porcelain lamp. The 3MF turns tree supports on for it, on its own plate. |
+| **Gingerbread house** | | Glowing windows and door, a snowy roof with candies, a chimney, icing trims, candy canes, a wreath, heart shutters, gumdrops, and lollipops and gingerbread people that plug into the yard. Printed upright, no supports. |
 
 **How it prints** (first tab), as on the other products:
 

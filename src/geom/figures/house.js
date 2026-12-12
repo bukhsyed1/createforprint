@@ -89,19 +89,41 @@ export function buildHouse(ctx) {
     }
   }
   for (let y = yF - ovy + 6; y < yB + ovy - 4; y += 11 * s + 2) (k++ % 2 ? candyA : candyB).push(MF.sphere(cr * 1.05, 24).translate([0, y, zTop - 1.2]));
-  const candiesA = MF.union(candyA), candiesB = MF.union(candyB);
+  // ---------- front details: candy canes by the door, a wreath, shutters with hearts, gumdrops ----------
+  const P = 1.6;                                           // how far the front details stand out
+  const front = cs => slab(cs, yF - P, yF + 0.01);
+  const caneW = 3.2 * s + 0.6, caneTop = dH + 6 * s, caneX = dW / 2 + 7 * s, hookR = 3.6 * s + 0.8;
+  const cane = sx => g.U(g.cap(sx * caneX, Hw * 0.16 + 3, sx * caneX, caneTop, caneW), g.arc(sx * (caneX + hookR), caneTop, hookR, sx > 0 ? 0 : 180, sx > 0 ? 180 : 0, caneW).intersect(CS.square([W, H]).translate([sx > 0 ? sx * caneX - caneW : -W + sx * caneX + caneW, caneTop])));
+  const canes = g.U(cane(-1), cane(1));
+  const stripes = g.U(...Array.from({ length: 40 }, (_, k) => g.poly([[-W / 2, k * 5 * s - W / 2], [W / 2, k * 5 * s + W / 2 - W], [W / 2, k * 5 * s + W / 2 - W + 2.4 * s], [-W / 2, k * 5 * s - W / 2 + 2.4 * s]]).translate([0, Hw * 0.1])));
+  const caneRed = canes.intersect(stripes), caneWhite = canes.subtract(stripes);
+  const wz2 = dH + (Math.min(wz, Hw) - dH) * 0.55, wr = Math.max(5, 7 * s);
+  const wreath = g.U(...Array.from({ length: 12 }, (_, k) => { const an = k / 12 * 2 * Math.PI; return g.circle(Math.cos(an) * wr, wz2 + Math.sin(an) * wr, 2.6 * s + 0.4); })).subtract(g.circle(0, wz2, wr - 2.2 * s - 0.4));
+  const bow = g.U(g.poly([[0, wz2 - wr], [-4 * s - 1, wz2 - wr + 2.6 * s + 0.6], [-4 * s - 1, wz2 - wr - 2.6 * s - 0.6]]), g.poly([[0, wz2 - wr], [4 * s + 1, wz2 - wr + 2.6 * s + 0.6], [4 * s + 1, wz2 - wr - 2.6 * s - 0.6]]), g.circle(0, wz2 - wr, 1.6 * s + 0.4));
+  const shW = 6 * s + 1;
+  const shutters = g.U(...frontWins.flatMap(([x, z]) => [-1, 1].map(sx => g.rect(x + sx * (ww / 2 + 3.4) - (sx < 0 ? shW : 0), z - wh / 2, x + sx * (ww / 2 + 3.4) + (sx > 0 ? shW : 0), z + wh / 2, 1)))).intersect(CS.square([W - 6, Hw]).translate([-(W - 6) / 2, 0]));
+  const hearts = g.U(...frontWins.flatMap(([x, z]) => [-1, 1].map(sx => g.heart(x + sx * (ww / 2 + 3.4 + shW / 2), z + wh * 0.18, 1.5 * s + 0.4))));
+  const gumR = 3 * s + 0.8, gums = [];
+  const gumdrop = (x, y) => MF.hull([MF.cylinder(0.01, gumR, gumR, 24).translate([x, y, 0]), MF.sphere(gumR * 0.7, 20).translate([x, y, gumR * 0.9])]);
+  let gk = 0;
+  for (let x = -W / 2 + gumR + 1; x < W / 2 - gumR; x += gumR * 2.6) { if (Math.abs(x) < dW / 2 + caneX * 0.4 + gumR) continue; gums.push([gk++ % 2, gumdrop(x, yF - gumR * 0.5)]); }
+  for (const sx of [-1, 1]) for (let y = yF + gumR + 3; y < yB - gumR; y += gumR * 2.6) gums.push([gk++ % 2, gumdrop(sx * (W / 2 + gumR * 0.5), y)]);
+  candyA.push(front(caneRed), front(bow), ...gums.filter(([q]) => q === 0).map(([, s3]) => s3));
+  candyB.push(slab(wreath, yF - P, yF + 0.01), front(shutters.subtract(hearts)), ...gums.filter(([q]) => q === 1).map(([, s3]) => s3));
+  const icingExtra = MF.union([front(caneWhite), slab(hearts, yF - P * 0.6, yF + 0.01)]);
+  const candiesA = MF.union(candyA).subtract(walls), candiesB = MF.union(candyB).subtract(walls).subtract(candiesA);
 
   // ---------- colours ----------
   roof = roof.subtract(chimney).subtract(chimneyCap);
   const bodySolid = walls.add(chimney);
   const roofSolid = roof.subtract(candiesA).subtract(candiesB);
-  const icingSolid = icing.subtract(bodySolid).subtract(roof);
+  const icingSolid = icing.add(icingExtra).subtract(bodySolid).subtract(roof).subtract(candiesA).subtract(candiesB);
   const houseParts = ams ? [
     { id: 'house', label: 'Walls', color: bodyColor, solid: bodySolid },
     { id: 'roof', label: 'Roof', color: colorOf('roof'), solid: roofSolid },
     { id: 'icing', label: 'Icing', color: colorOf('icing'), solid: icingSolid },
-    { id: 'candyA', label: 'Candies', color: colorOf('candyA'), solid: candiesA },
-    { id: 'candyB', label: 'Candies (2nd)', color: colorOf('candyB'), solid: candiesB },
+    { id: 'candyA', label: 'Candies & canes', color: colorOf('candyA'), solid: candiesA },
+    { id: 'candyB', label: 'Candies, wreath & shutters', color: colorOf('candyB'), solid: candiesB },
   ] : [{ id: 'house', label: 'Gingerbread house', color: bodyColor, solid: MF.union([bodySolid, roof, icingSolid, candiesA, candiesB]) }];
   const swap = !ams && C.swapRoof !== false && colorOf('roof').toLowerCase() !== bodyColor.toLowerCase();
   const pieces = [{
@@ -141,6 +163,7 @@ export function buildHouse(ctx) {
     }
   }
   const open = CS.square([W - 2 * t, Dh - 2 * t], true);
-  const foot = CS.square([W, Dh + yard]).translate([-W / 2, yF - yard]);
+  const lip = Math.max(yard, gumR * 2), side = gumR * 2; // room for the gumdrops round the walls
+  const foot = CS.square([W + 2 * side, Dh + lip + side]).translate([-W / 2 - side, yF - lip]);
   return { pieces, open, foot, H: chTop + 3, baseExtra: { holes: holes.length ? CS.union(holes) : null }, baseColor: colorOf('snow') };
 }
