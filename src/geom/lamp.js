@@ -170,6 +170,14 @@ export function createLampBuilder(M, textCS) {
       let plate = outer;
       if (th && !isEmpty(th)) {
         th = th.translate([b.min[0], b.min[1]]).intersect(area);
+        // keep solid spaces between the openings: the top is seen face-on and prints lying on the bed, so a
+        // web thinner than minWeb between two openings grows to about minWeb instead of almost vanishing
+        // Wide openings (circles, cells, stars) shrink evenly so they keep their shape; narrow line
+        // openings (circuit traces, rain) keep their width. Webs still too thin after that are widened.
+        const shrink = 0.45;
+        const lines = th.subtract(th.offset(-0.8, 'Miter', 2).offset(0.8, 'Round', 2, 32)).decompose().filter(p => p.area() > 1.2);
+        th = th.offset(-shrink, 'Miter', 2);
+        if (lines.length) th = th.add(CS.union(lines));
         // the top lies on the bed, so any piece of it not joined to the rim would fall out: join each
         // one to the rim with a thin bar pointing away from the middle, or drop it if it is a crumb
         for (let pass = 0; pass < 4; pass++) {
