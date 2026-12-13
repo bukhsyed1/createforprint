@@ -67,7 +67,7 @@ export function defaultItems() {
       cards: false, names: 'Olivia\nNoah\nAva\nLiam', cardH: 12,
       tables: false, tableLabel: 'Table', tableFrom: 1, tableTo: 8, tableH: 46,
       stands: true, style: 'cutout', font: 'great-vibes', font2: '', smallRatio: 0.5, spacing: 0, bold: 1, border: 2.6, thick: 3, raise: 1.2,
-      color: '#c9a227', textColor: '', standColor: '', deco: deco(), printMode: 'noams', tol: 0.2,
+      color: '#c9a227', textColor: '', standColor: '', deco: deco(), printMode: 'noams', tol: 0.2, pocket: 1.6, pocketTol: 0.1,
     },
   };
 }

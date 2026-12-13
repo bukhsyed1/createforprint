@@ -31,13 +31,21 @@ export function itemPanels(ui) {
     shelf: () => ({ noams: 'Each letter prints in one colour on its own plate. A pattern on the back takes the letter\'s colour.', ams: 'The pattern on the back can have its own colour: the AMS changes to it and back.' }),
     pot: () => ({ noams: 'The name is raised in the pot\'s colour: a name on the side can\'t change colour without an AMS. A two-colour base still works: the printer pauses where the base ends, you swap the spool and press Resume.', ams: 'Pot, name and base each get their own colour in one print.' }),
     bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'Each colour prints on its own plate (no AMS needed). Text in its own colour prints flat, then presses into pockets in the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
-    party: () => ({ noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
+    party: () => ({ fit: 'Text in a second colour prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the backing. A drop of glue makes it permanent.', noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
   const BY_LAYER = { keychain: true, pot: true, party: true };
   const howItPrints = p => {
     const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
+    if (p === 'party') { // three ways: fit-together pieces, swap by layer, or AMS
+      const fit = o.printMode === 'fit';
+      return sec('How it prints',
+        cards('party.printMode', { fit: 'Fit-together pieces', noams: 'One spool, swap by layer', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : id === 'fit' ? '🧩' : '🔁')),
+        hint(HOW.party()[o.printMode] || HOW.party().noams),
+        fit ? [slider('Pocket depth', 'party.pocket', 0, Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
+          slider('Fit clearance', 'party.pocketTol', 0.05, 0.4, 0.05)] : null);
+    }
     return sec('How it prints',
       cards(`${p}.printMode`, { noams: BY_LAYER[p] ? 'One spool, swap by layer' : 'Fit-together pieces', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : BY_LAYER[p] ? '🔁' : '🧩')),
       hint(HOW[p]()[amsOn(p) ? 'ams' : 'noams']),
@@ -355,7 +363,7 @@ export function itemPanels(ui) {
         E.tables ? [row('Word above the number', textInput('party.tableLabel')), slider('From', 'party.tableFrom', 0, 99, 1, ''), slider('To', 'party.tableTo', 0, 99, 1, '', { hint: 'Up to 40 numbers at once.' }),
           slider('Number height', 'party.tableH', 20, 120, 1)] : null),
       sec('Stands', toggle('Print a stand for each card and number', 'party.stands'),
-        hint('A small block with a slot on top. The tongue under each card or number slides in.'), slider('Fit clearance', 'party.tol', 0.05, 0.5, 0.05)),
+        hint('A small block with a slot on top. The tongue under each card or number slides in.'), slider('Slot clearance', 'party.tol', 0.05, 0.5, 0.05)),
     ];
   };
   P.e_style = () => {

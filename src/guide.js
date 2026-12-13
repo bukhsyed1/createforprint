@@ -149,9 +149,9 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
       pot: ['If there is a saucer, set the pot in it.', 'For a real plant that gets watered, print in PETG.'],
       bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'Add a felt pad under the foot so it does not slide.'],
       keychain: ['Thread a split ring or ball chain through the hole.'],
-      party: ['Slide the tongue under each place card and table number into the slot of its stand.', 'Wrap the cake topper prongs in cling film or slide them into straws, then push the topper into the cake.'],
+      party: ['Press each text piece into the pocket in its backing (pieces marked "press in"); a small drop of super glue makes it permanent.', 'Slide the tongue under each place card and table number into the slot of its stand.', 'Wrap the cake topper prongs in cling film or slide them into straws, then push the topper into the cake.'],
     };
-    if (pieces.some(p => p.glued)) build.push('Press or glue the separate pieces onto the front. A small drop of super glue makes them permanent.');
+    if (product !== 'party' && pieces.some(p => p.glued)) build.push('Press or glue the separate pieces onto the front. A small drop of super glue makes them permanent.');
     build.push(...(ITEM_STEPS[product] || []).filter(s => pieces.some(p => p.glued) || !/glue on|press in/.test(s)));
   }
 

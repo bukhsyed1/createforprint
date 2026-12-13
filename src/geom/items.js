@@ -924,8 +924,20 @@ export function createItemBuilder(M, textCS) {
       const mb = m.bounds(), sb = s.bounds();
       return CS.union([m, s.translate([0, mb.max[1] + mainH * 0.04 - sb.min[1]])]);
     }
-    // a flat piece: backing + raised text; with a second colour the text is its own band of layers
+    // a flat piece: backing + raised text; with a second colour the text is its own band of layers.
+    // Fit-together: text in another colour prints as its own flat piece with a key under it that presses
+    // into a pocket in the backing (the pocket is the text's outline, tol wider).
+    const fitMode = E.printMode === 'fit';
     function flatPiece(id, label, text, base) {
+      if (fitMode && !isEmpty(text) && tcol.toLowerCase() !== E.color.toLowerCase()) {
+        const dp = Math.max(0, Math.min(E.pocket, thick - 0.8)), tol = Math.max(0.05, E.pocketTol);
+        let body = base.extrude(thick);
+        if (dp > 0.2) body = body.subtract(text.offset(tol, 'Round').extrude(dp + 0.2).translate([0, 0, thick - dp]));
+        const key = text.extrude(dp + raise).translate([0, 0, thick - dp]);
+        const b = { id, label, parts: [{ label, color: E.color, solid: body }], R: I4, explode: [0, 0, 0] };
+        const t = { id: id + '-text', label: `${label} text (${dp > 0.2 ? 'press in' : 'glue on'})`, parts: [{ label: 'Text', color: tcol, solid: key }], R: I4, explode: [0, 0, 12], glued: true, pressIn: dp > 0.2, follows: b };
+        return [b, t];
+      }
       const body = base.extrude(thick);
       const parts = colourParts([
         { label, color: E.color, solid: body },
@@ -1003,7 +1015,7 @@ export function createItemBuilder(M, textCS) {
           prongs.push(stem, tip);
         }
         base = base.add(CS.union(prongs));
-        pieces.push(flatPiece('topper', 'Cake topper', top, base));
+        pieces.push(...[flatPiece('topper', 'Cake topper', top, base)].flat());
       }
     }
 
@@ -1016,7 +1028,7 @@ export function createItemBuilder(M, textCS) {
       [t, d] = centre(t, d);
       const top = CS.union([t, d].filter(c => !isEmpty(c)));
       const tg = withTongue(joinUp(backing(top, bounds(t).h)), 22, 60);
-      pieces.push(flatPiece('card' + i, `Place card ${nm}`, top, tg.cs));
+      pieces.push(...[flatPiece('card' + i, `Place card ${nm}`, top, tg.cs)].flat());
       if (E.stands) pieces.push(stand('cardstand' + i, `Stand for ${nm}`, tg.w, false));
     });
 
@@ -1027,7 +1039,7 @@ export function createItemBuilder(M, textCS) {
         const t = bold(block(E.tableLabel, String(n), E.tableH));
         if (isEmpty(t)) continue;
         const tg = withTongue(joinUp(backing(t, bounds(t).h)), 30, 80);
-        pieces.push(flatPiece('table' + n, `Table ${n}`, t, tg.cs));
+        pieces.push(...[flatPiece('table' + n, `Table ${n}`, t, tg.cs)].flat());
         if (E.stands) pieces.push(stand('tablestand' + n, `Stand for table ${n}`, tg.w, true));
       }
     }
@@ -1037,7 +1049,9 @@ export function createItemBuilder(M, textCS) {
     let x = 0, y = 0, rowH = 0;
     const ROW = 340;
     for (const pc of pieces) {
+      if (pc.follows) { const o = pc.follows.offset; pc.parts = pc.parts.map(p => ({ ...p, solid: p.solid.translate(o) })); delete pc.follows; continue; } // text sits in its backing
       const all = pc.parts.length > 1 ? MF.union(pc.parts.map(p => p.solid)) : pc.parts[0].solid, b = all.boundingBox();
+      pc.offset = [x - b.min[0], y - b.max[1], 0];
       const w = b.max[0] - b.min[0], h = b.max[1] - b.min[1];
       if (x > 0 && x + w > ROW) { x = 0; y -= rowH + 10; rowH = 0; }
       pc.parts = pc.parts.map(p => ({ ...p, solid: p.solid.translate([x - b.min[0], y - b.max[1], 0]) }));
