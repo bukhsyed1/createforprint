@@ -35,6 +35,9 @@ const P = {
   hook: 'M12 3v9a4 4 0 1 1-8 0 M12 3a2 2 0 1 0 0 4',
   magnet: 'M6 15 2 11V8a10 10 0 0 1 20 0v3l-4 4-4-4V8a2 2 0 0 0-4 0v3Z M5 8l4 4 M15 12l4-4',
   pattern: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M8 9h.01 M12 7h.01 M16 9h.01 M9 13h.01 M15 13h.01 M12 16h.01',
+  cake: 'M4 21h16 M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7 M5 16c1.5 1 2.5 1 3.5 0s2.5-1 3.5 0 2.5 1 3.5 0 2.5-1 3.5 0 M12 12V8 M12 6a1.2 1.2 0 0 0 1.2-1.2C13.2 3.8 12 2.5 12 2.5s-1.2 1.3-1.2 2.3A1.2 1.2 0 0 0 12 6Z',
+  number: 'M4 9h16 M4 15h16 M10 3 8 21 M16 3l-2 18',
+  chair: 'M7 3v18 M17 3v18 M7 12h10 M7 8h10',
   capClosed: 'M4 10h16v3H4z M6 13v6h12v-6',
   capVented: 'M4 10h16v3H4z M8 11.5h.01 M12 11.5h.01 M16 11.5h.01 M6 13v6h12v-6',
   capOpen: 'M4 10h5v3H4z M15 10h5v3h-5z M6 13v6h12v-6',
@@ -62,9 +65,9 @@ export const ICON_FOR = {
   '📕': 'book', '⚪': 'circle', '🟰': 'stripes', '🏁': 'grid', '✏️': 'pencil', '🪴': 'sprout', '🙂': 'smile', '😊': 'laugh', '😴': 'sleepy',
   '😉': 'wink', '🐱': 'cat', '〰️': 'wave', '🫧': 'disc', '☁️': 'cloud', '🎨': 'palette', '🏷️': 'tag', '🖼️': 'frame', '🔘': 'dot',
   '💗': 'heart', '∅': 'none', '⭕': 'none', '✕': 'none', '🔦': 'flashlight', '🔑': 'key', '🪝': 'hook', '🧲': 'magnet', '✨': 'pattern',
-  '⬤': 'capClosed', '◯': 'capOpen', '▮▮': 'glue', '⧓': 'dovetail',
+  '🌟': 'halo', '🎂': 'cake', '🔢': 'number', '🪑': 'chair', '🫓': 'tag', '⌒': 'frame', '🍰': 'cake', '⬤': 'capClosed', '◯': 'capOpen', '▮▮': 'glue', '⧓': 'dovetail',
 };
-export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain' };
+export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain', party: 'cake' };
 
 const NS = 'http://www.w3.org/2000/svg';
 export function icon(name, size = 18, cls = 'ico') {

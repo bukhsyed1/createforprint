@@ -1,7 +1,7 @@
 // The personalised products besides the sign and the lamp. Each keeps its own design in state[id],
 // so switching between products never loses a design. Pure data: used by the app and the worker.
 
-export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain'];
+export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'party'];
 export const isItem = p => ITEM_IDS.includes(p);
 
 // Every product the app makes, in the order the product picker shows them.
@@ -13,12 +13,13 @@ export const PRODUCTS = {
   pot:       { label: 'Pen or plant pot', short: 'Pot',     emo: '🪴', desc: 'A round or angular cup with a name around it. Plant pots get a drain hole and a saucer.' },
   bookend:   { label: 'Bookends',       short: 'Bookends',  emo: '📚', desc: 'A pair of bookends shaped as letters, or panels with a name on the outside.' },
   keychain:  { label: 'Keychains',      short: 'Keychain',  emo: '🔑', desc: 'Name keychains. Type a list of names to make a whole set on one plate.' },
+  party:     { label: 'Cake topper & party set', short: 'Party', emo: '🎂', desc: 'A cake topper, place cards and table numbers in one matching style, for birthdays and weddings.' },
 };
 
 // a short file name for the current item: "organizer_Karsyn"
 export function itemTitle(st) {
   const o = st[st.product] || {};
-  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : o.text;
+  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : o.text;
   return (st.product + '_' + (words || '').trim()).replace(/\W+/g, '_').replace(/_+$/, '');
 }
 
@@ -61,6 +62,13 @@ export function defaultItems() {
       border: 2.6, thick: 2.4, raise: 1.4, ring: 'left', ringD: 4.5, copies: 1,
       color: '#ffffff', textColor: '', midColor: '', deco: deco(), printMode: 'noams',
     },
+    party: {
+      topper: true, topSmall: 'Happy Birthday', topMain: 'Emma', topW: 150, prongs: 2, prongLen: 60,
+      cards: false, names: 'Olivia\nNoah\nAva\nLiam', cardH: 12,
+      tables: false, tableLabel: 'Table', tableFrom: 1, tableTo: 8, tableH: 46,
+      stands: true, style: 'cutout', font: 'great-vibes', font2: '', smallRatio: 0.5, spacing: 0, bold: 1, border: 2.6, thick: 3, raise: 1.2,
+      color: '#c9a227', textColor: '', standColor: '', deco: deco(), printMode: 'noams', tol: 0.2,
+    },
   };
 }
 
@@ -72,6 +80,7 @@ export const ITEM_SIZE = {
   pot:       { label: 'Height of the pot', dim: 2, range: [30, 320], keys: [['dia', 30, 300], ['height', 30, 320], ['textH', 5, 200], ['corner', 2, 80]] },
   bookend:   { label: 'Height of the bookends', dim: 2, range: [60, 320], keys: [['height', 60, 320], ['footLen', 40, 250], ['panelW', 40, 300], ['textH', 10, 300], ['corner', 2, 80]] },
   keychain:  { label: 'Height of a capital letter', dim: null, range: [5, 30], keys: [['textH', 5, 30]] },
+  party:     { label: 'Width of the cake topper', dim: null, range: [60, 260], keys: [['topW', 60, 260], ['cardH', 6, 30], ['tableH', 20, 120]] },
 };
 
 export const SHELF_USES = {
@@ -95,6 +104,12 @@ export const ITEM_TEMPLATES = [
   T('bookend', 'Arch bookends', '🌈', 'Arch panels with a raised name on the outside.', { shape: 'arch', left: 'Olivia', right: 'Books', caps: false, font: 'pacifico', textH: 26, color: '#9b6dd6', deco: { type: 'star', size: 1, color: '', where: 'end' } }),
   T('keychain', 'Party favour set', '🎉', 'A list of names, each on its own keychain.', {}),
   T('keychain', 'Heart tag', '💖', 'A rounded tag with a name and a heart.', { names: 'Sophia', style: 'tag', font: 'fredoka-700', color: '#f49ac1', deco: { type: 'heart', size: 1, color: '', where: 'end' } }),
+  T('party', 'Birthday cake topper', '🎂', 'A script name under "Happy Birthday", on two prongs.', {}),
+  T('party', 'Wedding cake topper', '💍', '"Mr & Mrs" over the couple\'s name, with a heart.', { topSmall: 'Mr & Mrs', topMain: 'Parker', topW: 160, color: '#f5f0e6', deco: { type: 'heart', size: 0.8, color: '', where: 'end' } }),
+  T('party', 'Milestone age topper', '🥳', 'A big age with a word above it, in bold letters.', { topSmall: 'Happy', topMain: '30th', font: 'titan-one', bold: 0.4, smallRatio: 0.42, topW: 140, color: '#e8505b', style: 'bubble', deco: { type: 'star', size: 0.8, color: '', where: 'both' } }),
+  T('party', 'Wedding set', '💐', 'Cake topper, place cards and table numbers in one matching style.', { topSmall: 'Mr & Mrs', topMain: 'Parker', topW: 160, cards: true, names: 'Olivia\nNoah\nAva\nLiam\nSophia\nJames', tables: true, tableTo: 6, color: '#f5f0e6', textColor: '#c9a227', deco: { type: 'heart', size: 0.7, color: '', where: 'end' } }),
+  T('party', 'Birthday party set', '🎈', 'Topper and name cards for the guests, in bright bold letters.', { topSmall: 'Happy Birthday', topMain: 'Leo', font: 'titan-one', bold: 0.4, smallRatio: 0.38, style: 'bubble', color: '#4fa3e0', textColor: '#ffffff', cards: true, names: 'Mia\nNoah\nZoe\nEli', cardH: 11 }),
+  T('party', 'Table numbers', '🔢', 'Arched table numbers on stands, without the topper.', { topper: false, tables: true, tableTo: 12, style: 'arch', font: 'great-vibes', color: '#2f3640', textColor: '#f5f0e6' }),
 
   // ---- styled designs
   T('organizer', 'Scalloped vanity caddy', '🐚', 'Scalloped top, a white outline round tall letters.', { text: 'Bella', font: 'titan-one', top: 'scallop', outline: 3, outlineColor: '#ffffff', color: '#f49ac1', letterH: 60, boxH: 50, boxD: 70, cells: 3 }),

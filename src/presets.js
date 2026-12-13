@@ -4,6 +4,26 @@ import { defaultState, themeDeco } from './state.js';
 const T = (emo, label, desc, fn) => ({ emo, label, desc, make: () => { const s = defaultState(); fn(s); return s; } });
 
 export const TEMPLATES = [
+  // ---- halo-lit wall signs: the sign floats on a spacer, an LED strip behind lights the wall round it
+  T('🌟', 'Halo-lit name', 'A script name that floats off the wall, glowing round its edge', s => {
+    s.letter.shape = 'none'; s.letter.depth = 6; s.letter.backing = 7; s.letter.color = '#2f3640';
+    Object.assign(s.names[0], { text: 'Jennifer', font: 'pacifico', size: 110, x: 0, y: 0, rot: 0, bold: 2, raise: 2, color: '#f5f0e6', mount: 'top' });
+    s.nameCount = 1; s.deco.features = []; s.deco.counts = {}; s.texture.type = 'none';
+    s.led.mode = 'wall'; s.led.standoff = 20; s.led.spacerInset = 6; s.mount.type = 'keyhole'; s.mount.count = 2; s.mount.spacing = 120;
+  }),
+  T('🌟', 'Halo-lit initial', 'A big letter with a name, glowing on the wall behind', s => {
+    s.letter.char = 'M'; s.letter.font = 'titan-one'; s.letter.height = 240; s.letter.depth = 10; s.letter.color = '#f5f0e6';
+    Object.assign(s.names[0], { text: 'Maya', font: 'great-vibes', size: 80, rot: -10, bold: 1.2, color: '#c9a227' });
+    s.nameCount = 1; s.deco.features = []; s.deco.counts = {}; s.texture.type = 'none';
+    s.led.mode = 'wall'; s.led.standoff = 22; s.mount.type = 'keyhole'; s.mount.count = 2; s.mount.spacing = 90;
+  }),
+  T('🌟', 'Halo-lit family plaque', 'A round plaque with the family name, lit from behind', s => {
+    s.letter.shape = 'circle'; s.letter.height = 220; s.letter.depth = 8; s.letter.color = '#3b3f46'; s.nameCount = 2;
+    Object.assign(s.names[0], { text: 'The Parkers', font: 'great-vibes', size: 54, x: 0, y: 12, rot: 0, bold: 1, color: '#f5f0e6' });
+    Object.assign(s.names[1], { text: 'EST. 2026', font: 'anton', size: 18, x: 0, y: -40, rot: 0, bold: 0, color: '#c9a227' });
+    s.deco.features = []; s.deco.counts = {}; s.texture.type = 'none';
+    s.led.mode = 'wall'; s.led.standoff = 20; s.mount.type = 'keyhole'; s.mount.count = 2; s.mount.spacing = 80;
+  }),
   T('👶', 'Nursery initial', 'Letter + script name, crown, teddy, stars and clouds', () => {}),
   T('🎄', 'Christmas', 'Red letter, gold name, tree, gifts and snowflakes', s => {
     s.letter.color = '#c12e2e'; s.names[0].color = '#f2c230'; s.names[0].font = 'lobster'; s.deco = themeDeco('christmas');

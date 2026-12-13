@@ -1,4 +1,4 @@
-// Geometry for the personalised items: desk organizer, letter shelf, pen/plant pot, bookends, keychains.
+// Geometry for the personalised items: desk organizer, letter shelf, pen/plant pot, bookends, keychains, cake topper + event set.
 // Each piece is built where it stands in real life (Z up, front towards -Y) and carries the rotation
 // that lays it on the print bed, so every item prints without supports.
 import { warnFix } from './build.js';
@@ -893,6 +893,159 @@ export function createItemBuilder(M, textCS) {
     return pieces;
   }
 
+  // ---------------------------------------------------------------- cake topper + event set
+  // One style for the whole set: a cake topper, place cards and table numbers share the font, backing and
+  // colours. Everything prints flat with no supports. Cards and numbers slide into little stands
+  // (printed upright, the slot open at the top), so they stand on the table.
+  function party(E, W) {
+    const pieces = [];
+    const tcol = E.textColor || E.color, scol = E.standColor || E.color;
+    const thick = noAMS(E) ? onLayer(E.thick) : E.thick, raise = Math.max(0.6, E.raise);
+    const closing = (cs, r) => cs.offset(r, 'Round').offset(-r, 'Round');
+    const bounds = cs => { const b = cs.bounds(); return { ...b, w: b.max[0] - b.min[0], h: b.max[1] - b.min[1], cx: (b.min[0] + b.max[0]) / 2, cy: (b.min[1] + b.max[1]) / 2 }; };
+    // the backing behind the text, in the set's style
+    function backing(top, h) {
+      const b = bounds(top), bd = E.border;
+      if (E.style === 'tag') return roundRect(b.w + 2 * (bd + 4), b.h + 2 * (bd + 3), Math.min(b.w, b.h) * 0.3 + 4).translate([b.cx, b.cy]);
+      if (E.style === 'arch') {
+        const w = b.w + 2 * (bd + 5), hh = b.h + 2 * (bd + 3) + w * 0.18, r = w / 2;
+        const body = CS.square([w, Math.max(1, hh - r)]).translate([-w / 2, 0]).add(CS.circle(r, 96).translate([0, hh - r]));
+        return body.translate([b.cx, b.min[1] - bd - 3]);
+      }
+      if (E.style === 'bubble') return fillHoles(closing(top.offset(bd + 1.5, 'Round'), h * 0.35));
+      return fillHoles(closing(top.offset(bd, 'Round'), 1.5)); // follows the letters
+    }
+    // text block: an optional small line above a main line, both centred
+    function block(small, main, mainH, smallFont) {
+      const m = txtCap(E.font, main, mainH, E.spacing, 0);
+      const s = small && small.trim() ? txtCap(smallFont || E.font2 || E.font, small, mainH * E.smallRatio, 0, 0) : EMPTY();
+      if (isEmpty(s)) return m;
+      if (isEmpty(m)) return s;
+      const mb = m.bounds(), sb = s.bounds();
+      return CS.union([m, s.translate([0, mb.max[1] + mainH * 0.04 - sb.min[1]])]);
+    }
+    // a flat piece: backing + raised text; with a second colour the text is its own band of layers
+    function flatPiece(id, label, text, base) {
+      const body = base.extrude(thick);
+      const parts = colourParts([
+        { label, color: E.color, solid: body },
+        { label: 'Text', color: tcol, solid: isEmpty(text) ? null : text.extrude(raise + 0.2).translate([0, 0, thick - 0.2]) },
+      ]);
+      const pc = { id, label, parts, R: I4, explode: [0, 0, 0] };
+      if (noAMS(E) && parts.length > 1) pc.layers = [{ z: 0, color: E.color.toLowerCase() }, { z: thick, color: tcol.toLowerCase() }];
+      return pc;
+    }
+    // a tongue under a card or number that slides into its stand
+    const TONGUE = 7;
+    function withTongue(base, minW, maxW) {
+      const b = bounds(base), w = Math.min(Math.max(minW, b.w * 0.5), maxW, b.w);
+      return { cs: base.add(CS.square([w, TONGUE + 1.5]).translate([b.cx - w / 2, b.min[1] - TONGUE])), w };
+    }
+    function stand(id, label, tongueW, big) {
+      const tol = Math.max(0.1, E.tol), h = big ? 16 : 11, d = big ? 26 : 18, w = tongueW + 2 * (big ? 7 : 5);
+      const slot = CS.square([tongueW + 2 * tol, thick + 2 * tol], true);
+      let s = roundRect(w, d, Math.min(6, d / 2 - 0.5)).extrude(h);
+      s = s.subtract(slot.extrude(TONGUE + 0.6).translate([0, 0, h - TONGUE - 0.6]));
+      return { id, label, parts: [{ label: 'Stand', color: scol, solid: s }], R: I4, explode: [0, 0, 0] };
+    }
+    const bold = cs => (E.bold ? cs.offset(E.bold, 'Round') : cs);
+    // Lines that do not touch (a small line above the main one) are joined to the biggest part by two
+    // short bars, so the piece comes off the bed in one.
+    const atX = (cs, x, w) => { const s = cs.intersect(CS.square([w, 4000]).translate([x - w / 2, -2000])); return isEmpty(s) ? null : s.bounds(); };
+    function joinUp(base) {
+      const parts = base.decompose().sort((a, b) => b.area() - a.area());
+      if (parts.length < 2) return base;
+      let main = parts[0];
+      const bars = [];
+      for (const isl of parts.slice(1)) {
+        if (isl.area() < 4) continue;
+        const ib = bounds(isl), mb = bounds(main), above = ib.cy > mb.cy, bw = Math.max(3.5, E.border * 1.6);
+        if (ib.max[0] < mb.min[0] + 2 || ib.min[0] > mb.max[0] - 2) { // beside the main part: one bar to its nearest point
+          const p = [ib.cx, ib.cy];
+          let q = null, dq = Infinity;
+          for (const poly of main.toPolygons()) for (const v of poly) { const dd = (v[0] - p[0]) ** 2 + (v[1] - p[1]) ** 2; if (dd < dq) { dq = dd; q = v; } }
+          if (q) bars.push(CS.hull([CS.circle(bw / 2, 24).translate(p), CS.circle(bw / 2, 24).translate([q[0] + (p[0] < q[0] ? 1.5 : -1.5), q[1]])]));
+          main = main.add(isl);
+          continue;
+        }
+        for (const f of ib.w > 30 ? [0.3, 0.7] : [0.5]) {
+          const x = ib.min[0] + ib.w * f, a = atX(isl, x, bw), m = atX(main, x, bw);
+          if (!a) continue;
+          const y0 = above ? (m ? m.max[1] : mb.max[1]) - 1 : a.max[1] - 1, y1 = above ? a.min[1] + 1 : (m ? m.min[1] : mb.min[1]) + 1;
+          if (y1 > y0) bars.push(CS.square([bw, y1 - y0]).translate([x - bw / 2, y0]));
+        }
+        main = main.add(isl);
+      }
+      return bars.length ? base.add(CS.union(bars)) : base;
+    }
+
+    // ---- cake topper
+    if (E.topper) {
+      let g = block(E.topSmall, E.topMain || 'Name', 30);
+      if (!isEmpty(g)) {
+        const gb = bounds(g), target = Math.max(30, E.topW - 2 * (E.border + 2));
+        g = bold(g.scale(target / gb.w).translate([0, 0]));
+        let d = decoBeside(g, E.deco, Math.min(bounds(g).h * 0.6, 40), false);
+        [g, d] = centre(g, d);
+        let top = CS.union([g, d].filter(c => !isEmpty(c)));
+        const k = target / bounds(top).w; // the width setting covers the decoration too
+        if (k < 0.999) { g = g.scale(k); d = isEmpty(d) ? d : d.scale(k); top = top.scale(k); }
+        let base = joinUp(backing(top, bounds(g).h));
+        // prongs: start under the lowest part of the topper at each spot, so they join it
+        const bb = bounds(base), n = Math.max(1, Math.min(3, E.prongs | 0)), pw = 6, L = Math.max(20, E.prongLen);
+        const xs = n === 1 ? [bb.cx] : n === 2 ? [bb.min[0] + bb.w * 0.28, bb.max[0] - bb.w * 0.28] : [bb.min[0] + bb.w * 0.2, bb.cx, bb.max[0] - bb.w * 0.2];
+        const prongs = [];
+        for (const x of xs) {
+          const strip = base.intersect(CS.square([pw, 4000]).translate([x - pw / 2, -2000]));
+          const y0 = isEmpty(strip) ? bb.min[1] : strip.bounds().min[1];
+          const stem = CS.square([pw, L + 6]).translate([x - pw / 2, y0 - L]);
+          const tip = CS.hull([CS.square([pw, 1]).translate([x - pw / 2, y0 - L]), CS.circle(0.8, 16).translate([x, y0 - L - pw * 1.4])]);
+          prongs.push(stem, tip);
+        }
+        base = base.add(CS.union(prongs));
+        pieces.push(flatPiece('topper', 'Cake topper', top, base));
+      }
+    }
+
+    // ---- place cards
+    const names = E.cards ? E.names.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).slice(0, 60) : [];
+    names.forEach((nm, i) => {
+      let t = bold(txtCap(E.font, nm, E.cardH, E.spacing, 0));
+      if (isEmpty(t)) return;
+      let d = decoBeside(t, E.deco, E.cardH, false);
+      [t, d] = centre(t, d);
+      const top = CS.union([t, d].filter(c => !isEmpty(c)));
+      const tg = withTongue(joinUp(backing(top, bounds(t).h)), 22, 60);
+      pieces.push(flatPiece('card' + i, `Place card ${nm}`, top, tg.cs));
+      if (E.stands) pieces.push(stand('cardstand' + i, `Stand for ${nm}`, tg.w, false));
+    });
+
+    // ---- table numbers
+    if (E.tables) {
+      const from = Math.max(0, Math.min(E.tableFrom | 0, 99)), to = Math.max(from, Math.min(E.tableTo | 0, from + 39));
+      for (let n = from; n <= to; n++) {
+        const t = bold(block(E.tableLabel, String(n), E.tableH));
+        if (isEmpty(t)) continue;
+        const tg = withTongue(joinUp(backing(t, bounds(t).h)), 30, 80);
+        pieces.push(flatPiece('table' + n, `Table ${n}`, t, tg.cs));
+        if (E.stands) pieces.push(stand('tablestand' + n, `Stand for table ${n}`, tg.w, true));
+      }
+    }
+    if (!pieces.length) warnFix(W, 'Nothing to make yet: switch on the cake topper, place cards or table numbers.', { label: 'Make a cake topper', set: { 'party.topper': true } });
+
+    // lay the set out flat in rows for the preview
+    let x = 0, y = 0, rowH = 0;
+    const ROW = 340;
+    for (const pc of pieces) {
+      const all = pc.parts.length > 1 ? MF.union(pc.parts.map(p => p.solid)) : pc.parts[0].solid, b = all.boundingBox();
+      const w = b.max[0] - b.min[0], h = b.max[1] - b.min[1];
+      if (x > 0 && x + w > ROW) { x = 0; y -= rowH + 10; rowH = 0; }
+      pc.parts = pc.parts.map(p => ({ ...p, solid: p.solid.translate([x - b.min[0], y - b.max[1], 0]) }));
+      x += w + 10; rowH = Math.max(rowH, h);
+    }
+    return pieces;
+  }
+
   // ---------------------------------------------------------------- build + lay out on plates
   function build(st) {
     const t0 = performance.now();
@@ -902,10 +1055,11 @@ export function createItemBuilder(M, textCS) {
     else if (product === 'shelf') pieces = shelf(it, st, W);
     else if (product === 'pot') pieces = pot(it, W);
     else if (product === 'bookend') pieces = bookend(it, W);
+    else if (product === 'party') pieces = party(it, W);
     else pieces = keychain(it, W);
     pieces = pieces.filter(p => p.parts.length);
 
-    const bedW = st.fit.bedW, bedD = st.fit.bedD, EM = 6, gap = product === 'keychain' ? 4 : 8;
+    const bedW = st.fit.bedW, bedD = st.fit.bedD, EM = 6, gap = product === 'keychain' || product === 'party' ? 4 : 8;
     const printH = st.fit.bedH || 250;
     let fit = Infinity;
     const items = pieces.map(pc => {
@@ -965,7 +1119,7 @@ export function createItemBuilder(M, textCS) {
       }
       if (multi && !towers[p]) warnFix(W, `Plate ${p + 1} is full, so there is no room for the colour purge tower.`, { label: 'Make it a little smaller', scale: 0.9 });
     }
-    const result = { pieces: [], plates: plateNo, towers, warnings: W, fixes: W.fixes || [], placements: [], product, view: product === 'keychain' ? 'flat' : 'front', pauses: {}, noAMS: noAMS(it) };
+    const result = { pieces: [], plates: plateNo, towers, warnings: W, fixes: W.fixes || [], placements: [], product, view: product === 'keychain' || product === 'party' ? 'flat' : 'front', pauses: {}, noAMS: noAMS(it) };
     const transfer = [];
     let ams = 0;
     for (const x of items) {

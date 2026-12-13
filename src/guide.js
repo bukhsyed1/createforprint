@@ -51,7 +51,7 @@ export function licenceInfo(state) {
 }
 
 const PRODUCT = {
-  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain',
+  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
 };
 
 // Everything the Project tab and the PDF need, as plain data.
@@ -87,6 +87,7 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
     if (L.base.style === 'block' && L.base.feet) extras.push('4 small felt pads for the feet pockets');
   } else if (product === 'sign') {
     if (state.style === 'led') extras.push('LED strip or battery fairy lights to go inside the letter');
+    if (state.led?.mode === 'wall') extras.push(`USB LED strip (COB, ${mm(state.led.stripW)} mm wide or narrower), ${result.halo?.stripLen ? `about ${mm(result.halo.stripLen)} mm long, ` : ''}enough to go once round the wall spacer, and a USB power adapter`);
     if (state.led?.mode === 'halo') extras.push(`LED strip up to ${mm(state.led.grooveW)} mm wide for the groove on the back`);
     if (state.led?.mode === 'puck') extras.push(`Tap / puck light up to ${mm(state.led.puckD)} mm across`);
     const mt = state.mount || {};
@@ -100,6 +101,8 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
     extras.push('Screws for the keyholes, or strong double-sided tape');
   } else if (product === 'keychain') {
     extras.push('A split ring or ball chain');
+  } else if (product === 'party' && state.party?.topper) {
+    extras.push('Cling film or drinking straws for the cake topper prongs (PLA is not food-safe)');
   }
   if (pieces.some(p => p.glued)) extras.push('A little super glue for the press-in / glue-on pieces');
 
@@ -130,6 +133,7 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
     if (pieces.some(p => /\b[A-Z]\d+$/.test(p.name))) build.push(`The sign is split into pieces to fit the bed (named by row letter and column number, like A1, A2). Lay them out in order and ${state.joints?.type === 'straight' ? 'glue the edges together' : 'slide the joints together'}.`);
     if (state.assembly?.mode === 'pieces' && pieces.length > 1) build.push('Press each name and decoration into its matching pocket in the letter. The pockets are shaped like the pieces, so each one only fits in its own place. Add a drop of super glue if a piece is loose.');
     if (state.style === 'led') build.push('Fit the LED strip or fairy lights inside the hollow letter, then press the diffuser face on.');
+    if (state.led?.mode === 'wall') build.push('Glue the wall spacer centred on the back of the sign (super glue or strong double-sided tape). Peel the backing off the LED strip and wrap it once round the outside of the spacer, LEDs facing outwards, starting and ending at the bottom so the cable drops straight down. Hang the sign on the screws through the keyholes in the spacer.');
     if (state.led?.mode === 'halo') build.push('Stick the LED strip into the groove on the back and lead the cable through the channel.');
     if (state.led?.mode === 'puck') build.push('Press the puck light into the round pocket on the back.');
     if (result.pieces.some(pc => pc.asm?.base)) build.push('Slide the sign into the slot in the stand.');
@@ -145,15 +149,16 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
       pot: ['If there is a saucer, set the pot in it.', 'For a real plant that gets watered, print in PETG.'],
       bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'Add a felt pad under the foot so it does not slide.'],
       keychain: ['Thread a split ring or ball chain through the hole.'],
+      party: ['Slide the tongue under each place card and table number into the slot of its stand.', 'Wrap the cake topper prongs in cling film or slide them into straws, then push the topper into the cake.'],
     };
     if (pieces.some(p => p.glued)) build.push('Press or glue the separate pieces onto the front. A small drop of super glue makes them permanent.');
     build.push(...(ITEM_STEPS[product] || []).filter(s => pieces.some(p => p.glued) || !/glue on|press in/.test(s)));
   }
 
-  const set = product === 'keychain' && pieces.length > 1; // a set of separate keychains has no single finished size
+  const set = (product === 'keychain' || product === 'party') && pieces.length > 1; // a set of separate keychains has no single finished size
   if (set) overall = null;
   const [W, D, H] = overall || [0, 0, 0];
-  const summary = `${set ? `${pieces.length} keychains` : PRODUCT[product] || 'Design'} made with CreateForPrint (createforprint.com). ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
+  const summary = `${set ? (product === 'party' ? `Party set of ${pieces.length} pieces` : `${pieces.length} keychains`) : PRODUCT[product] || 'Design'} made with CreateForPrint (createforprint.com). ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
     (W ? ` Finished size about ${mm(W)} × ${mm(D)} × ${mm(H)} mm (${inch(W)} × ${inch(D)} × ${inch(H)} in, ${dims}).` : '');
   const plateList = plates.map(n => ({
     plate: n,

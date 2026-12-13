@@ -21,7 +21,7 @@ Needs [Node.js](https://nodejs.org) (LTS). Double-click **`Start CreateForPrint.
 | **Names** | Up to 3 names, each with its own font (10 script fonts plus all the others), color, size, position, rotation, arc, spacing, boldness, height, "through" or "on top" mounting, and an optional colored outline |
 | **Decor** | 12 themes, 24 motifs (crown, teddy, moon, clouds, stars, hearts, Christmas tree, snowflakes, rocket, planets, flowers, butterflies, paws, balloons…). Set counts and colors, place bigger "featured" motifs at an anchor, shuffle the layout, click a motif to edit it, drag it in 3D, add/duplicate/delete |
 | **Texture** | Raised surface patterns: honeycomb, circles, diamonds, squares, stripes, knurl, waves, stars, hearts, triangles |
-| **Light** | Halo LED-strip groove with a cable channel, puck-light pocket, or the full LED light-box style with a separate diffuser face |
+| **Light** | Halo wall glow (a wall spacer printed as its own piece holds the sign off the wall; a USB LED strip wraps round it and lights the wall round the sign's edge, and the keyholes move to the spacer), LED-strip groove with a cable channel, puck-light pocket, or the full LED light-box style with a separate diffuser face |
 | **Mount** | Keyhole slots, hanging holes, or magnet pockets |
 | **Stand** | Separate slotted stand with optional embossed text (e.g. a date) |
 | **Joints** | Automatically splits signs bigger than the bed into pieces with straight, dovetail or puzzle joints |
@@ -39,7 +39,7 @@ The filament list in the corner of the 3D view shows every color with its AMS sl
 
 ## Name gifts (product button, top bar)
 
-Five more products, each with its own tabs and templates. All print in one colour by default; a second colour for the name or a decoration is optional. Each product's Colours tab has **How it prints**: *Without AMS* (other colours print as flat glue-on pieces on their own plates, or, where colours change only with height, the Bambu 3MF pauses the printer for a filament swap) or *With AMS* (one multi-colour print). The desk organizer also has lipstick holes, palette slots and stepped lipstick tiers for makeup.
+Six more products, each with its own tabs and templates. All print in one colour by default; a second colour for the name or a decoration is optional. Each product's Colours tab has **How it prints**: *Without AMS* (other colours print as flat glue-on pieces on their own plates, or, where colours change only with height, the Bambu 3MF pauses the printer for a filament swap) or *With AMS* (one multi-colour print). The desk organizer also has lipstick holes, palette slots and stepped lipstick tiers for makeup.
 
 | Product | What it is |
 | --- | --- |
@@ -48,6 +48,7 @@ Five more products, each with its own tabs and templates. All print in one colou
 | **Pen or plant pot** | Round, hex or square cup with a raised or engraved name. Pen pots get dividers; plant pots get a drain hole and an optional saucer. Octagon shape too, and surfaces: ribbed, fluted, scalloped, spiral, wavy, diamonds, quilted, rings, lattice, knit, stones, honeycomb, bamboo, swirl, ripples or scales, plus a rim and foot. Silhouettes: straight, soft edges, barrel, round bowl, tulip or cauldron. Optional two-colour base band, a face (smile, happy, sleepy, wink, cat) and fuzzy skin. |
 | **Bookends** | A pair shaped as letters, or arch, rainbow, cloud, mountain, wave, steps, scalloped, tag or house panels with a raised or engraved name. |
 | **Keychains** | Type a list of names to print a whole set on one plate, with outline, bubble, cloud, layered, big-initial, tag, framed tag, round badge, heart or text-only backing. |
+| **Cake topper & party set** | A cake topper (a small line over a main line, on 1–3 prongs) plus matching place cards from a guest list and table numbers, all in one font, backing (follows the letters, bubble, rounded tag or arch) and colour. Everything prints flat with no supports; lines and decorations that don't touch are joined by bars. Cards and numbers have a tongue that slides into a printed stand. |
 
 All item templates and test variants slice in Bambu Studio without errors.
 ## LED lamps (🏮 LED lamp, top bar)

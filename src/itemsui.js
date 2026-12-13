@@ -11,6 +11,7 @@ const TABS = {
   pot:       [['p_shape', '🪴', 'Pot'], ['p_name', '✍️', 'Name'], ['p_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   bookend:   [['b_shape', '📚', 'Bookends'], ['b_text', '✍️', 'Text'], ['b_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   keychain:  [['k_names', '✍️', 'Names'], ['k_style', '🔑', 'Style'], ['k_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
+  party:     [['e_topper', '🎂', 'Cake topper'], ['e_cards', '🪑', 'Cards & tables'], ['e_style', '🎨', 'Style & colours'], ['printer', '🖨️', 'Printer']],
 };
 export const itemTabs = product => TABS[product];
 
@@ -30,10 +31,11 @@ export function itemPanels(ui) {
     shelf: () => ({ noams: 'Each letter prints in one colour on its own plate. A pattern on the back takes the letter\'s colour.', ams: 'The pattern on the back can have its own colour: the AMS changes to it and back.' }),
     pot: () => ({ noams: 'The name is raised in the pot\'s colour: a name on the side can\'t change colour without an AMS. A two-colour base still works: the printer pauses where the base ends, you swap the spool and press Resume.', ams: 'Pot, name and base each get their own colour in one print.' }),
     bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'Each colour prints on its own plate (no AMS needed). Text in its own colour prints flat, then presses into pockets in the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
+    party: () => ({ noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
-  const BY_LAYER = { keychain: true, pot: true };
+  const BY_LAYER = { keychain: true, pot: true, party: true };
   const howItPrints = p => {
     const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
     return sec('How it prints',
@@ -326,6 +328,46 @@ export function itemPanels(ui) {
   P.k_colors = () => [...head('Colours & decor', 'One colour by default. A second colour for the name works with or without an AMS.'),
     ...colours('keychain', 'Backing', S().keychain.style === 'text' ? null : 'Name', S().keychain.style === 'layered' ? [row('Middle layer', colorPicker('keychain.midColor', { allowNone: true, noneLabel: 'Same' }))] : [], { decoColour: amsOn('keychain') })];
 
+  // ---------------- cake topper + event set
+  P.e_topper = () => {
+    const E = S().party;
+    return [
+      ...head('Cake topper', 'A name or a few words on prongs that push into the cake. The place cards and table numbers use the same style.'),
+      howItPrints('party'),
+      sec('Cake topper', toggle('Make a cake topper', 'party.topper'),
+        E.topper ? [row('Small line on top', textInput('party.topSmall')), row('Main line', textInput('party.topMain')),
+          hint('Leave the small line empty for one line only. Short words read best from across the room.'),
+          ui.overallSize(),
+          slider('Prongs', 'party.prongs', 1, 3, 1, ''), slider('Prong length', 'party.prongLen', 30, 110, 1, 'mm', { hint: 'How far the prongs go into the cake: 50–70 mm suits most cakes.' })] : null),
+      sec('Font', row('Font', fontButton('party.font', 'Emma', 'party.topMain')), row('Small line font', E.font2 ? fontButton('party.font2', 'Happy', 'party.topSmall') : btn('Same as main line: change', () => set('party.font2', E.font))),
+        slider('Small line size', 'party.smallRatio', 0.25, 0.9, 0.01, '×'), slider('Letter spacing', 'party.spacing', -2, 4, 0.1, ''),
+        slider('Boldness', 'party.bold', 0, 2.5, 0.1, 'mm', { hint: 'Script fonts need some boldness so thin strokes are strong enough.' })),
+    ];
+  };
+  P.e_cards = () => {
+    const E = S().party;
+    return [
+      ...head('Place cards & table numbers', 'In the same font, backing and colours as the cake topper. Each one slides into its own little stand.'),
+      sec('Place cards', toggle('Make place cards', 'party.cards'),
+        E.cards ? [textArea('party.names', 6), hint('One guest per line, or separate them with commas. Up to 60 names.'),
+          slider('Letter height', 'party.cardH', 6, 30, 0.5)] : null),
+      sec('Table numbers', toggle('Make table numbers', 'party.tables'),
+        E.tables ? [row('Word above the number', textInput('party.tableLabel')), slider('From', 'party.tableFrom', 0, 99, 1, ''), slider('To', 'party.tableTo', 0, 99, 1, '', { hint: 'Up to 40 numbers at once.' }),
+          slider('Number height', 'party.tableH', 20, 120, 1)] : null),
+      sec('Stands', toggle('Print a stand for each card and number', 'party.stands'),
+        hint('A small block with a slot on top. The tongue under each card or number slides in.'), slider('Fit clearance', 'party.tol', 0.05, 0.5, 0.05)),
+    ];
+  };
+  P.e_style = () => {
+    const E = S().party;
+    return [
+      ...head('Style & colours', 'One look for the whole set.'),
+      sec('Backing', cards('party.style', { cutout: 'Follows the letters', bubble: 'Bubble', tag: 'Rounded tag', arch: 'Arch' }, id => emojiIcon({ cutout: '〰️', bubble: '🫧', tag: '🏷️', arch: '🖼️' }[id]), 'four'),
+        slider('Border', 'party.border', 1, 8, 0.1), slider('Backing thickness', 'party.thick', 2, 5, 0.1), slider('Raised text', 'party.raise', 0.6, 3, 0.1)),
+      ...colours('party', 'Backing', 'Text', [row('Stands', colorPicker('party.standColor', { allowNone: true, noneLabel: 'Same' }))], { decoColour: amsOn('party') }),
+    ];
+  };
+
   // ---------------- printer & export (all items)
   const TIPS = {
     organizer: ['The box needs no supports. Letters that stand up (with an AMS, or one colour) get a few small snap-off supports where they overhang, such as the top of an S; glue-on letters print flat and need none.',
@@ -334,6 +376,7 @@ export function itemPanels(ui) {
     pot: ['Prints standing up with no supports.', 'For a real plant pot that gets watered, PETG is better than PLA.', 'The saucer prints on its own plate.'],
     bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'A felt or rubber pad under the foot stops it sliding.', 'For heavy books, use 4 walls and 25% infill.'],
     keychain: ['Thread a split ring or ball chain through the hole.', 'Thin layers (0.12–0.16 mm) make script names crisp.'],
+    party: ['Everything prints flat with no supports. Thin layers (0.12–0.16 mm) make script letters crisp.', 'PLA is not food-safe: wrap the prongs in a little cling film, or slide them into drinking straws, before they go into the cake.', 'Glitter or silk filament makes a topper look shop-bought.'],
   };
   // where the printer pauses for a filament swap (colours that change by height, without an AMS)
   function pauseList(res) {

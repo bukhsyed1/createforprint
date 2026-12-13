@@ -270,6 +270,7 @@ export function createBuilder(M, getFont) {
     const L0 = st.letter, so = st.styleOpts, D = Math.max(2, L0.depth);
     const style = st.style;
     const hollow = style === 'led' || style === 'giftbox';
+    let result_halo = null;
 
     // names (2D)
     // The outline around a name follows only its outside edge. The holes inside letters (e, a, o…)
@@ -467,7 +468,9 @@ export function createBuilder(M, getFont) {
       tools.push(ext(CS.square([6, p[1] - lp[1] + 5]).translate([p[0] - 3, lp[1] - 5]), 4, -1));
     }
     const mt = st.mount;
-    if (mt.type !== 'none') {
+    // a halo-lit wall sign hangs by its wall spacer, so the hanging cuts go there instead
+    const onSpacer = !hollow && st.led.mode === 'wall';
+    if (mt.type !== 'none' && !onSpacer) {
       const b = backShape.bounds();
       // no room: first use one mount in the middle, then make the letter's strokes fatter
       const noRoom = mt.count > 1 ? { label: 'Use one in the middle', set: { 'mount.count': 1 } } : { label: 'Make the letter bolder', set: { 'letter.bold': (L0.bold || 0) + 3 } };
@@ -634,6 +637,48 @@ export function createBuilder(M, getFont) {
       }
     }
 
+    // ---- halo-lit wall sign: a spacer behind the sign holds it off the wall ----
+    // An LED strip wraps round the outside of the spacer, hidden behind the sign, so the light
+    // spills out round the edges onto the wall. The spacer prints back-down with straight walls: no supports.
+    if (onSpacer) {
+      const lw = st.led, S = Math.max(10, lw.standoff), wall = Math.max(1.6, lw.spacerWall), inset = Math.max(3, lw.spacerInset);
+      const back = solidOf(L), r = Math.max(4, inset);
+      const closed = back.offset(r, 'Round').offset(-r, 'Round');
+      let foot = closed.offset(-inset, 'Round').intersect(back.offset(-2, 'Round'));
+      foot = CS.union(foot.decompose().filter(c => c.area() > 60));
+      if (isEmpty(foot)) warnFix(warnings, 'The sign is too thin for a wall spacer behind it.', { label: 'Make the letter bolder', set: { 'letter.bold': (L0.bold || 0) + 4 } });
+      else {
+        const plateT = 2.4, inner = foot.offset(-wall, 'Round');
+        const ring = isEmpty(inner) ? foot : foot.subtract(inner);
+        let solid = MF.union([ext(foot, plateT, -S), ext(ring, S - plateT, -S + plateT)]);
+        const cutsS = [];
+        if (mt.type !== 'none') {
+          const b = foot.bounds(), cx = (b.min[0] + b.max[0]) / 2, ty = b.max[1] - Math.max(14, mt.fromTop * 0.6);
+          const targets = mt.count === 1 ? [[cx, ty]] : [[cx - mt.spacing / 2, ty], [cx + mt.spacing / 2, ty]];
+          const bosses = [];
+          for (const t0 of targets) {
+            const p = nearestInside(foot.offset(-7), t0);
+            if (!p) { warnFix(warnings, 'No room for a keyhole in the wall spacer.', mt.count > 1 ? { label: 'Use one in the middle', set: { 'mount.count': 1 } } : { label: 'Make the letter bolder', set: { 'letter.bold': (L0.bold || 0) + 4 } }); continue; }
+            if (mt.type === 'keyhole') {
+              bosses.push(ext(CS.union([CS.circle(8, 48).translate(p), CS.square([16, 12]).translate([p[0] - 8, p[1]]), CS.circle(8, 48).translate([p[0], p[1] + 12])]).intersect(foot), 7, -S));
+              cutsS.push(ext(CS.circle(5, 48).translate(p), 6.5, -S - 1));
+              cutsS.push(ext(CS.union([CS.square([4.5, 12]).translate([p[0] - 2.25, p[1]]), CS.circle(2.25, 32).translate([p[0], p[1] + 12])]), 4, -S - 1));
+              cutsS.push(ext(CS.union([CS.square([10, 12]).translate([p[0] - 5, p[1]]), CS.circle(5, 48).translate([p[0], p[1] + 12])]), 2.5, -S + 3));
+            } else cutsS.push(ext(CS.circle((mt.holeD || 4) / 2, 32).translate(p), plateT + 2, -S - 1));
+          }
+          if (bosses.length) solid = MF.union([solid, ...bosses]);
+          if (cutsS.length) solid = solid.subtract(MF.union(cutsS));
+        }
+        const spacer = mkPiece('spacer', 'Wall spacer', foot);
+        spacer.asm = { lift: 0, up: -1 };
+        addPart(spacer, 'spacer', 'Wall spacer', solid, lw.spacerColor || L0.color, LAYER.body, 0);
+        let per = 0; for (const poly of foot.toPolygons()) for (let i = 0; i < poly.length; i++) { const q = poly[i], w = poly[(i + 1) % poly.length]; per += Math.hypot(w[0] - q[0], w[1] - q[1]); }
+        result_halo = { stripLen: Math.round(per / 10) * 10, standoff: S };
+        if (S - plateT < lw.stripW + 1) warnFix(warnings, 'The LED strip is wider than the spacer is deep.', { label: 'Make the spacer deeper', set: { 'led.standoff': Math.ceil(lw.stripW + plateT + 3) } });
+        if (bs.on) warnFix(warnings, 'A halo-lit sign hangs on the wall, so the stand is not needed.', { label: 'Remove the stand', set: { 'base.on': false } });
+      }
+    }
+
     // ---- drop empties ----
     for (const pc of pieces) pc.parts = pc.parts.filter(p => p.solid && p.solid.volume() > 0.5);
 
@@ -768,6 +813,7 @@ export function createBuilder(M, getFont) {
     }
     if (gb) result.size = [gb.max[0] - gb.min[0], gb.max[1] - gb.min[1], gb.max[2] - gb.min[2]];
     result.faceTop = faceTop; result.facePiece = face.id; result.depth = D;
+    if (result_halo) result.halo = result_halo;
     result.ms = Math.round(performance.now() - t0);
     return { result, transfer };
   }

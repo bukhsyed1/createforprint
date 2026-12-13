@@ -82,7 +82,7 @@ export function defaultState() {
     names: [defaultName(0), defaultName(1), defaultName(2)],
     texture: { type: 'none', cell: 6, gap: 2, height: 0.6, margin: 4, angle: 30, color: '' },
     deco: themeDeco('baby'),
-    led: { mode: 'none', grooveW: 10, grooveD: 4, inset: 6, cableD: 6, puckD: 40, puckDepth: 8 },
+    led: { mode: 'none', grooveW: 10, grooveD: 4, inset: 6, cableD: 6, puckD: 40, puckDepth: 8, standoff: 20, spacerInset: 8, spacerWall: 2.4, stripW: 8, spacerColor: '' },
     mount: { type: 'none', count: 2, spacing: 80, fromTop: 25, holeD: 5, magnetD: 10, magnetH: 3, magnetCount: 4 },
     base: { on: false, depth: 60, height: 12, slotDepth: 8, tol: 0.4, margin: 8, color: '#ffffff', text: '', textFont: 'fredoka-700', textSize: 9, textColor: '#1f4e79' },
     assembly: { mode: 'pieces', depth: 4, tol: 0.15, faceDown: false },
