@@ -1,50 +1,52 @@
 <!DOCTYPE html>
 <!-- Brand assets for CreateForPrint. Open with ?asset=og | logo | logo-light | icon to render one of them.
-     design/render-brand.ps1 screenshots each one into public/ with a headless browser. -->
+     design/render-brand.ps1 screenshots each one into public/ with a headless browser.
+     Style follows the unslop redesign (Damir Sokolovsky, @heydamir, CC BY 4.0): warm graphite, one filament-orange accent. -->
 <html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=block">
 <style>
-  html, body { margin: 0; background: transparent; font-family: Inter, system-ui, sans-serif; }
+  html, body { margin: 0; background: transparent; font-family: 'Instrument Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
   .asset { display: none; }
-  .word { font-weight: 800; letter-spacing: -.035em; color: #fff; white-space: nowrap; }
-  .word .for { font-weight: 500; opacity: .62; letter-spacing: -.02em; }
-  .word .print { background: linear-gradient(90deg, #a78bfa, #67e8f9 55%, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .word { font-weight: 600; letter-spacing: -.02em; color: #efebe4; white-space: nowrap; }
+  .word .for { font-weight: 400; color: #aba59b; }
   /* Wide logo: mark + wordmark */
-  #logo, #logo-light { align-items: center; gap: 26px; padding: 18px 24px; }
-  #logo img, #logo-light img { width: 120px; height: 120px; }
-  #logo .word, #logo-light .word { font-size: 84px; }
-  #logo-light .word { color: #12131c; }
-  #logo-light .word .print { background: linear-gradient(90deg, #7c3aed, #0891b2 55%, #db2777); -webkit-background-clip: text; background-clip: text; }
+  #logo, #logo-light { align-items: center; gap: 28px; padding: 16px 24px; }
+  #logo img, #logo-light img { width: 124px; height: 124px; }
+  #logo .word, #logo-light .word { font-size: 88px; }
+  #logo-light .word { color: #1f1b16; }
+  #logo-light .word .for { color: #7b7266; }
   /* App icon: mark full-bleed (iOS / Android round it themselves) */
+  #icon { background: #252321; width: 100vw; height: 100vh; }
   #icon img { display: block; width: 100vw; height: 100vh; }
   /* Social share image 1200 x 630 */
-  #og { width: 1200px; height: 630px; position: relative; overflow: hidden; background: #07080f; color: #fff; }
-  #og .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .75; }
-  #og .b1 { width: 620px; height: 620px; left: -160px; top: -220px; background: #7c3aed; }
-  #og .b2 { width: 560px; height: 560px; left: 420px; top: 250px; background: #0891b2; opacity: .6; }
-  #og .b3 { width: 520px; height: 520px; right: -170px; top: -120px; background: #db2777; opacity: .55; }
-  #og .glass { position: absolute; inset: 56px; border-radius: 36px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); padding: 64px 72px; box-sizing: border-box; }
-  #og .row { display: flex; align-items: center; gap: 24px; }
-  #og .row img { width: 104px; height: 104px; }
-  #og .word { font-size: 76px; }
-  #og h1 { font-size: 50px; line-height: 1.12; font-weight: 700; letter-spacing: -.025em; margin: 56px 0 18px; max-width: 900px; }
-  #og p { font-size: 27px; margin: 0; color: rgba(255,255,255,.72); }
-  #og .chips { position: absolute; left: 72px; bottom: 60px; display: flex; gap: 12px; }
-  #og .chips span { font-size: 21px; font-weight: 500; padding: 9px 18px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); }
-  #og .url { position: absolute; right: 72px; bottom: 68px; font-size: 24px; font-weight: 600; color: rgba(255,255,255,.85); }
+  #og { width: 1200px; height: 630px; position: relative; overflow: hidden; background: #161514; color: #efebe4; box-sizing: border-box; padding: 64px; }
+  #og .row { display: flex; align-items: center; gap: 16px; }
+  #og .row img { width: 56px; height: 56px; }
+  #og .word { font-size: 36px; }
+  #og h1 { position: absolute; left: 64px; top: 176px; width: 520px; font-size: 56px; line-height: 62px; font-weight: 500; letter-spacing: -.025em; margin: 0; }
+  #og p { position: absolute; left: 64px; top: 452px; width: 500px; font-size: 24px; line-height: 34px; margin: 0; color: #aba59b; }
+  #og .url { position: absolute; left: 64px; bottom: 56px; font: 500 20px/1 'JetBrains Mono', monospace; color: #f59a5e; }
+  #og .stage { position: absolute; right: 48px; top: 48px; width: 528px; height: 534px; border-radius: 24px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 38%, #fbfaf8 0%, #eeece8 55%, #dedbd5 100%); }
+  #og .stage img { position: absolute; left: 16px; top: 24px; width: 496px; height: 400px; object-fit: contain; }
+  #og .spools { position: absolute; left: 20px; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+    background: rgba(255,255,255,.9); border: 1px solid rgba(31,27,22,.1); border-radius: 14px; color: #5e554a; font-size: 18px; }
+  #og .spool { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(31,27,22,.2); display: grid; place-items: center; }
+  #og .spool b { font: 500 11px/1 'JetBrains Mono', monospace; color: #1f1b16; background: rgba(255,255,255,.75); border-radius: 50%; width: 16px; height: 16px; display: grid; place-items: center; }
+  #og .spools span:last-child { margin-left: 6px; }
 </style></head>
 <body>
-  <div id="logo" class="asset"><img src="../public/favicon.svg" alt=""><span class="word">Create<span class="for">for</span><span class="print">Print</span></span></div>
-  <div id="logo-light" class="asset"><img src="../public/favicon.svg" alt=""><span class="word">Create<span class="for">for</span><span class="print">Print</span></span></div>
+  <div id="logo" class="asset"><img src="../public/favicon.svg" alt=""><span class="word">Create<span class="for">for</span>Print</span></div>
+  <div id="logo-light" class="asset"><img src="../public/favicon.svg" alt=""><span class="word">Create<span class="for">for</span>Print</span></div>
   <div id="icon" class="asset"><img src="../public/favicon.svg" alt=""></div>
   <div id="og" class="asset">
-    <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
-    <div class="glass">
-      <div class="row"><img src="../public/favicon.svg" alt=""><span class="word">Create<span class="for">for</span><span class="print">Print</span></span></div>
-      <h1>Design 3D-printable name signs and LED lamps in your browser</h1>
-      <p>Free, no account. Download print-ready 3MF and STL files.</p>
-      <div class="chips"><span>Name signs</span><span>LED lamps</span><span>Bambu Studio ready</span></div>
-      <div class="url">createforprint.com</div>
+    <div class="row"><img src="../public/favicon.svg" alt=""><span class="word">Create<span class="for">for</span>Print</span></div>
+    <h1>Name signs, lamps and gifts, ready for your 3D printer</h1>
+    <p>Design it in your browser, download a print-ready 3MF or STL. Free, no account.</p>
+    <div class="url">createforprint.com</div>
+    <div class="stage">
+      <img src="../public/products/sign.webp" alt="">
+      <div class="spools"><span class="spool" style="background:#8fbfe0"><b>1</b></span><span class="spool" style="background:#f2f0ec"><b>2</b></span><span class="spool" style="background:#e2b53b"><b>3</b></span><span class="spool" style="background:#8a4b2a"><b>4</b></span><span>Name sign · 4 filaments</span></div>
     </div>
   </div>
   <script>
