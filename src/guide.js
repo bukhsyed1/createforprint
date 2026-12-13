@@ -41,7 +41,7 @@ const LICENCES = {
 };
 export function licenceInfo(state) {
   const mk = state.fit?.mark || {};
-  const owner = (mk.owner || mk.text || '').trim();
+  const owner = (mk.owner || '').trim(); // no owner set: no copyright line
   const L = LICENCES[mk.licence];
   return {
     owner, id: state.markId || '', short: L ? L[0] : '', text: L ? L[1] : '',
@@ -194,7 +194,7 @@ function licLines(g) {
   if (l.id) out.push(`Design ID: ${l.id}${g.marked.length && l.mark ? `. The pieces carry a small "${l.mark} #${l.id}" mark on their hidden side (${g.marked.join(', ')}).` : '.'}`);
   return out;
 }
-function licHTML(g) { const a = licLines(g); return a.length ? `<h3>Licence</h3>${a.map(x => `<p>${he(x)}</p>`).join('')}` : ''; }
+function licHTML(g) { const a = licLines(g); return a.length ? `<h3>${g.lic.text || g.lic.copyright ? 'Licence' : 'Design ID'}</h3>${a.map(x => `<p>${he(x)}</p>`).join('')}` : ''; }
 export function profileHTML(g) {
   return `<ul>${[
     `Set up for the ${g.printerName}`,
@@ -320,7 +320,7 @@ export async function guidePDF(g, pictures) {
   }
 
   const ll = licLines(g);
-  if (ll.length) { heading('Licence', 20); for (const x of ll) para(x, 9.5); }
+  if (ll.length) { heading(g.lic.text || g.lic.copyright ? 'Licence' : 'Design ID', 20); for (const x of ll) para(x, 9.5); }
 
   // footer on every page
   const n = doc.getNumberOfPages();

@@ -142,7 +142,7 @@ ${Object.entries(pc.settings || {}).map(([k, v]) => `  <metadata key="${esc(k)}"
  <metadata name="Application">BambuStudio-02.00.00.00</metadata>
  <metadata name="BambuStudio:3mfVersion">1</metadata>
  <metadata name="Title">${esc(title)}</metadata>
- <metadata name="Designer">CreateForPrint</metadata>${info ? projectMeta(info) : ''}
+ <metadata name="Designer">${esc(info?.lic?.owner || 'CreateForPrint')}</metadata>${info ? projectMeta(info) : ''}
  <resources>
   ${mainObjs.join('\n  ')}
  </resources>
