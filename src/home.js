@@ -1,3 +1,4 @@
+import { icon, PRODUCT_ICON } from './icons.js';
 // Home page: shows the designs saved in this browser under "Continue where you left off".
 // Light on purpose: no 3D engine here, so the page opens instantly.
 import { PAGES, pageUrl, LS } from './pages.js';
@@ -29,7 +30,7 @@ if (items.length) {
     a.className = 'ccard'; a.href = pageUrl(p);
     const thumb = read(LS.thumb(p));
     const art = document.createElement('div'); art.className = 'art';
-    if (thumb) { const img = new Image(); img.src = thumb; img.alt = ''; art.append(img); } else art.textContent = PRODUCTS[p].emo;
+    if (thumb) { const img = new Image(); img.src = thumb; img.alt = ''; art.append(img); } else art.append(icon(PRODUCT_ICON[p], 28));
     const txt = document.createElement('div');
     const b = document.createElement('b'); b.textContent = PAGES[p].label;
     const s = document.createElement('small'); s.textContent = t ? `Edited ${ago(t)}` : 'Your saved design';

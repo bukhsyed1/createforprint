@@ -40,8 +40,8 @@ for (const [id, p] of Object.entries(PAGES)) {
 // ---- the home page: a card per product
 const { PRODUCTS } = await import('../src/items.js');
 const cards = Object.entries(PAGES).map(([id, p]) => `        <a class="pcard" href="${pageUrl(id)}" data-product="${id}">
-          <div class="art"><img src="/products/${id}.webp" alt="" width="320" height="240" loading="lazy" onerror="this.remove()" /><span class="emo" aria-hidden="true">${PRODUCTS[id].emo}</span></div>
-          <h3>${esc(p.label)}</h3><p>${esc(p.blurb)}</p><span class="go">Start designing →</span>
+          <div class="art"><img src="/products/${id}.webp" alt="" width="320" height="240" loading="lazy" onerror="this.remove()" /></div>
+          <h3>${esc(p.label)}</h3><p>${esc(p.blurb)}</p><span class="go">Start designing</span>
         </a>`).join('\n');
 const homeLd = {
   '@context': 'https://schema.org',

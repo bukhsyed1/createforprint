@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<!-- Made by scripts/pages.mjs from scripts/studio.html: edit those, not this file. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Free 3D printable name pen cup and plant pot designer — CreateForPrint</title>
   <meta name="description" content="Design a 3D-printable pen cup or plant pot with a name, 17 surface textures, faces and a saucer. Free, no account. Download print-ready 3MF and STL files." />
-  <meta name="theme-color" content="#07080f" />
+  <meta name="theme-color" content="#161514" />
   <link rel="canonical" href="https://createforprint.com/pot/" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
@@ -27,27 +26,29 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","@id":"https://createforprint.com/pot/#app","name":"CreateForPrint Pen or plant pot designer","url":"https://createforprint.com/pot/","applicationCategory":"DesignApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"description":"Design a 3D-printable pen cup or plant pot with a name, 17 surface textures, faces and a saucer. Free, no account. Download print-ready 3MF and STL files.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@id":"https://createforprint.com/#org"},"isPartOf":{"@id":"https://createforprint.com/#site"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CreateForPrint","item":"https://createforprint.com/"},{"@type":"ListItem","position":2,"name":"Pen or plant pot","item":"https://createforprint.com/pot/"}]}]}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body data-product="pot">
-  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="topbar">
-    <h1 class="brand-h"><a class="brand" href="/" title="All products"><img class="logo" src="/favicon.svg" alt="" width="26" height="26" /><b>Create<span class="for">for</span><span class="print">Print</span></b></a><span class="sr-only"> — free pen or plant pot designer for 3D printing</span></h1>
+    <h1 class="brand-h"><a class="brand" href="/" title="All products"><img class="logo" src="/favicon.svg" alt="" width="26" height="26" /><b>Create<span class="for">for</span>Print</b></a><span class="sr-only"> — free pen or plant pot designer for 3D printing</span></h1>
     <button class="product-btn" id="product" title="Choose what to make"></button>
     <div class="top-actions">
-      <button id="btn-undo" class="icon-btn" title="Undo (Ctrl+Z)">↶</button>
-      <button id="btn-redo" class="icon-btn" title="Redo (Ctrl+Y)">↷</button>
-      <span class="sep"></span>
-      <button id="btn-about" class="btn ghost" title="What CreateForPrint is and how to use it">About</button>
-      <button id="btn-templates" class="btn ghost">Templates</button>
-      <button id="btn-new" class="btn ghost">New</button>
-      <button id="btn-open" class="btn ghost">Open…</button>
-      <button id="btn-save" class="btn ghost">Save design</button>
-      <button id="btn-png" class="btn ghost">Picture</button>
+      <button id="btn-more" class="icon-btn more-btn" title="More" aria-label="More actions" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.5"/></svg></button>
+      <div class="tools" id="tools">
+        <button id="btn-undo" class="icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="tool-label">Undo</span></button>
+        <button id="btn-redo" class="icon-btn" title="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span class="tool-label">Redo</span></button>
+        <span class="sep"></span>
+        <button id="btn-about" class="btn ghost" title="What CreateForPrint is and how to use it">About</button>
+        <button id="btn-templates" class="btn ghost">Templates</button>
+        <button id="btn-new" class="btn ghost">New</button>
+        <button id="btn-open" class="btn ghost">Open…</button>
+        <button id="btn-save" class="btn ghost">Save design</button>
+        <button id="btn-png" class="btn ghost">Picture</button>
+      </div>
       <span class="sep"></span>
       <div class="export-wrap">
-        <button id="btn-export" class="btn primary">Export for printing</button>
+        <button id="btn-export" class="btn primary">Export<span class="long"> for printing</span></button>
         <div id="export-menu" class="menu hidden">
           <button data-export="bambu"><b>3MF for Bambu Studio</b><small>Colors assigned to filament slots, pieces on plates</small></button>
           <button data-export="generic"><b>3MF (other slicers)</b><small>Orca, Prusa, Cura — one colored object per part</small></button>

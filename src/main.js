@@ -18,6 +18,7 @@ import { LAMP_TEMPLATES } from './lamppresets.js';
 import { PRODUCTS, ITEM_IDS, isItem, ITEM_SIZE, ITEM_TEMPLATES, itemTitle } from './items.js';
 import { itemTabs, itemPanels } from './itemsui.js';
 import { PAGES, pageUrl, LS } from './pages.js';
+import { icon, iconHTML, ICON_FOR, PRODUCT_ICON } from './icons.js';
 
 // ------------------------------------------------------------------ state + history
 // Every product has its own page (name-sign/, pot/, …), and each page keeps its own design in the
@@ -143,7 +144,7 @@ function toast(msg) {
 function syncProduct() {
   const lamp = state.product === 'lamp';
   const pr = PRODUCTS[state.product] || PRODUCTS.sign, pb = $('#product');
-  pb.innerHTML = ''; pb.append(h('span', { class: 'emo' }, pr.emo), h('span', {}, pr.label), h('small', {}, '▾'));
+  pb.innerHTML = ''; pb.append(icon(PRODUCT_ICON[state.product] || 'sign', 18), h('span', {}, pr.label), icon('chevron', 14, 'ico chev'));
   if (!tabsFor().some(t => t[0] === tab)) tab = tabsFor()[0][0];
   $('#scene').classList.toggle('hidden', !lamp);
   syncScene();
@@ -229,7 +230,7 @@ worker.onmessage = ev => {
   } else if (m.type === 'error') {
     if (m.id === buildId) { clearTimeout(busyTimer); $('#busy').classList.add('hidden'); $('.stage').classList.remove('stale'); } // export stays locked: the preview is not this design
     $('#status').textContent = 'Could not build this design';
-    $('#warnings').innerHTML = `<div>⚠ ${m.message}. Try undo (Ctrl+Z).</div>`;
+    $('#warnings').innerHTML = `<div>${iconHTML('alert', 16)}<span>${m.message}. Try undo (Ctrl+Z).</span></div>`;
   } else if (m.type === 'fontok') {
     requestBuild(); renderPanel();
   } else if (m.type === 'fonterr') {
@@ -364,7 +365,7 @@ function renderWarnings() {
   const fixes = result.fixes || [];
   for (const w of [...new Set(result.warnings)].slice(0, 4)) {
     const f = fixes.find(x => x.text === w);
-    box.append(h('div', { class: f?.info ? 'note' : '' }, h('span', {}, (f?.info ? 'ℹ ' : '⚠ ') + w),
+    box.append(h('div', { class: f?.info ? 'note' : '' }, icon(f?.info ? 'info' : 'alert', 16), h('span', {}, w),
       f && !f.info ? h('button', { class: 'fixbtn', onclick: () => applyFix(f) }, 'Fix: ' + (f.label || 'fix it')) : null));
   }
 }
@@ -379,7 +380,7 @@ function applyFix(f) { fixing = { key: fixKey(f.text), tries: 1, label: f.label 
 function checkFixing() {
   if (!fixing || result.id !== buildId) return;
   const f = (result.fixes || []).find(x => !x.info && fixKey(x.text) === fixing.key);
-  if (!f) { toast('Fixed ✓'); fixing = null; return; }
+  if (!f) { toast('Fixed'); fixing = null; return; }
   if (fixing.tries >= 4) { fixing = null; toast('That could not be fixed completely. Try Undo, or change the setting by hand.'); return; }
   fixing.tries++; doFix(f);
 }
@@ -532,7 +533,7 @@ function patternIcon(id) {
   }[id] || '';
   return svg('0 0 48 48', `<defs><pattern id="p-${id}" width="10" height="10" patternUnits="userSpaceOnUse">${p}</pattern></defs><rect x="6" y="6" width="36" height="36" rx="6" fill="#e6e9ef"/><rect x="6" y="6" width="36" height="36" rx="6" fill="url(#p-${id})"/>`);
 }
-function emojiIcon(e) { return h('span', { style: { fontSize: '26px', lineHeight: '46px' } }, e); }
+function emojiIcon(e) { return icon(ICON_FOR[e] || 'circle', 28, 'ico card-ico'); } // option-card icons: one line set, no emoji
 
 // ------------------------------------------------------------------ fonts
 const allFonts = () => [...FONTS, ...customFonts];
@@ -727,7 +728,7 @@ P.decor = () => {
   const d = state.deco;
   const out = [h('h2', {}, 'Decorations'), h('p', { class: 'sub' }, 'Little motifs pressed into the letter, each in its own color. Click one in the 3D view to select it, drag it to move it.')];
   out.push(sec('Theme', themeCards(), h('div', { class: 'btnrow' },
-    btn('🎲 Shuffle positions', () => update(s => { s.deco.seed = (s.deco.seed || 1) + 1; s.deco.manual = false; s.deco.items = []; selected = -1; })),
+    btn('Shuffle positions', () => update(s => { s.deco.seed = (s.deco.seed || 1) + 1; s.deco.manual = false; s.deco.items = []; selected = -1; })),
     d.manual ? btn('↺ Back to automatic layout', () => update(s => { s.deco.manual = false; s.deco.items = []; selected = -1; })) : null)));
   // selected item editor
   if (selected >= 0 && (d.manual ? d.items[selected] : result?.placements[selected])) {
@@ -957,7 +958,7 @@ function lampPatternIcon(id) {
   const d = polys.map(p => 'M' + p.map(([x, y]) => `${x.toFixed(1)},${(70 - y).toFixed(1)}`).join('L') + 'Z').join('');
   return svg('0 0 120 70', `<rect width="120" height="70" fill="${state.lamp.sleeveColor}"/><path d="${d}" fill="${state.lamp.glow.on ? state.lamp.glow.color : '#ffe9a8'}" fill-rule="nonzero"/>`);
 }
-const SCENES = { desk: '🌙 Desk at night', bedside: '🛏️ Bedside', shelf: '📚 Shelf', day: '☀️ Daylight', studio: 'Studio (plain)' };
+const SCENES = { desk: 'Desk at night', bedside: 'Bedside', shelf: 'Shelf', day: 'Daylight', studio: 'Studio (plain)' };
 const LIGHTS = ['#ffd9a0', '#fff1d6', '#ffffff', '#cfe3ff', '#ff9a8a', '#9dffb0', '#8ab8ff', '#e4a0ff'];
 
 P.lshape = () => {
@@ -990,7 +991,7 @@ P.lpattern = () => {
     L.pattern === 'motifs' ? sec('Motif', h('div', { class: 'cards four' }, Object.keys(MOTIFS).map(id =>
       h('button', { class: 'card' + (L.motif === id ? ' on' : ''), onclick: () => set('lamp.motif', id) }, motifIcon(id), MOTIFS[id].label || id)))) : null,
     sec('Make it yours',
-      h('div', { class: 'btnrow' }, btn('🎲 New variation', () => set('lamp.seed', (L.seed % 997) + 1), 'primary'), btn('◀ Previous', () => set('lamp.seed', Math.max(1, L.seed - 1)))),
+      h('div', { class: 'btnrow' }, btn('New variation', () => set('lamp.seed', (L.seed % 997) + 1), 'primary'), btn('◀ Previous', () => set('lamp.seed', Math.max(1, L.seed - 1)))),
       hint(`Variation #${L.seed}. Each number gives a different arrangement of the same pattern.`),
       slider('Amount', 'lamp.density', 0.3, 2.5, 0.05, '×'),
       slider('Size of shapes', 'lamp.scale', 0.5, 2.5, 0.05, '×'),
@@ -1234,10 +1235,10 @@ function openAbout() {
     h('h3', {}, 'Design personalised 3D prints'),
     h('p', { class: 'lead' }, 'CreateForPrint is a free design tool that runs in your browser. Make a name sign, an LED lamp, a desk organizer, letter shelves, a pen or plant pot, bookends or keychains, then download print-ready STL or 3MF files for Bambu Studio and other slicers.'),
     h('div', { class: 'facts' },
-      h('span', {}, '✓ Free, no account, no sign-up'), h('span', {}, '✓ Your designs stay on your computer'),
-      h('span', {}, '✓ No AMS needed: one colour per plate'), h('span', {}, `✓ ${TEMPLATES.length + LAMP_TEMPLATES.length + ITEM_TEMPLATES.length} templates for ${ALL_PRODUCTS.length} kinds of print`)),
+      h('span', {}, 'Free, no account, no sign-up'), h('span', {}, 'Your designs stay on your computer'),
+      h('span', {}, 'No AMS needed: one colour per plate'), h('span', {}, `${TEMPLATES.length + LAMP_TEMPLATES.length + ITEM_TEMPLATES.length} templates for ${ALL_PRODUCTS.length} kinds of print`)),
     h('div', { class: 'makes' },
-      Object.values(PRODUCTS).map(p => h('div', {}, h('div', { class: 'emo' }, p.emo), h('b', {}, p.label), h('small', {}, p.desc)))),
+      Object.entries(PRODUCTS).map(([k, p]) => h('div', {}, icon(PRODUCT_ICON[k], 20), h('b', {}, p.label), h('small', {}, p.desc)))),
     h('h4', {}, 'How to use it'),
     h('ol', { class: 'how' },
       step('1', 'Start', 'Pick a template, or choose what to make with the button at the top, and type a name.'),
@@ -1250,15 +1251,24 @@ function openAbout() {
     h('div', { class: 'btnrow' }, btn('Start designing', closeModal, 'primary'), btn('Browse templates', () => { closeModal(); openTemplates(); }))));
 }
 $('#btn-about').addEventListener('click', openAbout);
+// phones: the secondary actions live behind the More button; any choice (or a tap elsewhere) closes it
+{
+  const bar = $('.topbar'), more = $('#btn-more');
+  const setMore = open => { bar.classList.toggle('tools-open', open); more.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  more.addEventListener('click', e => { e.stopPropagation(); setMore(!bar.classList.contains('tools-open')); });
+  $('#tools').addEventListener('click', e => { if (e.target.closest('button')) setMore(false); });
+  document.addEventListener('click', e => { if (!e.target.closest('#tools')) setMore(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setMore(false); });
+}
 $('#btn-templates').addEventListener('click', openTemplates);
 function openTemplates() {
   const grid = (list, product) => h('div', { class: 'tpl-grid' }, list.map(t => h('button', {
     class: 'tpl', onclick: async () => { closeModal(); if (await loadPart(t.make(), product, `The "${t.label}" template`)) fitSoon(), toast(`Loaded the ${t.label} template`); },
-  }, h('div', { class: 'emo' }, t.emo), h('b', {}, t.label), h('small', {}, t.desc))));
+  }, h('b', {}, t.label), h('small', {}, t.desc))));
   const lists = { sign: TEMPLATES, lamp: LAMP_TEMPLATES, ...Object.fromEntries(ITEM_IDS.map(p => [p, ITEM_TEMPLATES.filter(t => t.product === p)])) };
   const list = lists[PAGE];
   openModal(h('div', {},
-    h('h3', {}, `${PRODUCTS[PAGE].emo} ${PRODUCTS[PAGE].label} templates`),
+    h('h3', {}, `${PRODUCTS[PAGE].label} templates`),
     h('div', { class: 'hint' }, `${list.length} templates, all fully editable. A template replaces your current ${nameOf(PAGE)} design; Undo brings it back.`),
     grid(list, PAGE),
     h('div', { class: 'hint', style: { marginTop: '14px' } }, 'Looking for something else? ', h('a', { href: '/' }, 'See all products'), ', each with its own templates.')));
@@ -1288,7 +1298,7 @@ function openProducts() {
     h('div', { class: 'hint' }, 'Every kind has its own page and keeps its own design, so nothing is lost when you switch.'),
     h('div', { class: 'tpl-grid' }, Object.entries(PRODUCTS).map(([id, p]) => h('a', {
       class: 'tpl' + (id === PAGE ? ' on' : ''), href: pageUrl(id), onclick: e => { if (id === PAGE) { e.preventDefault(); closeModal(); } else pushHistory(); },
-    }, h('div', { class: 'emo' }, p.emo), h('b', {}, p.label), h('small', {}, p.desc)))),
+    }, icon(PRODUCT_ICON[id], 20), h('b', {}, p.label), h('small', {}, p.desc)))),
     h('div', { class: 'btnrow' }, h('a', { class: 'btn ghost', href: '/' }, '← All products'))));
 }
 $('#product').addEventListener('click', openProducts);

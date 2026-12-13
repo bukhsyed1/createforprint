@@ -6,7 +6,7 @@
   <title>CreateForPrint — free 3D print designer for name signs, lamps and name gifts</title>
   <meta name="claude:search" content="CreateForPrint designs 3D-printable name signs, LED table lamps, desk organizers, letter shelves, pots, bookends and keychains. The home page lists every product, each with its own designer page, and shows the designs you were working on. A dark frosted-glass look over violet, cyan and pink light." />
   <meta name="description" content="Free, no account: design 3D-printable name signs, LED lamps, desk organizers, letter shelves, pots, bookends and keychains in your browser and download print-ready STL and 3MF files." />
-  <meta name="theme-color" content="#07080f" />
+  <meta name="theme-color" content="#161514" />
   <link rel="canonical" href="https://createforprint.com/" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
@@ -29,22 +29,27 @@
   <script type="application/ld+json">{{LD}}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" />
   <link rel="stylesheet" href="/src/home.css" />
 </head>
 <body class="home">
-  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="hbar">
-    <a class="brand" href="/"><img class="logo" src="/favicon.svg" alt="" width="28" height="28" /><b>Create<span class="for">for</span><span class="print">Print</span></b></a>
+    <a class="brand" href="/"><img class="logo" src="/favicon.svg" alt="" width="28" height="28" /><b>Create<span class="for">for</span>Print</b></a>
     <nav><a href="#make">Products</a><a href="/about.html">About</a><a href="/contact.html">Contact</a></nav>
   </header>
 
   <main>
     <section class="hero">
-      <div class="kicker">Free · no account · runs in your browser</div>
-      <h1>Design personalised 3D prints <span class="grad">in minutes</span></h1>
-      <p class="lead">Name signs, LED lamps, desk organizers, pots, bookends and keychains. Pick what to make, type a name, make it yours and download a file that is ready to print.</p>
-      <div class="cta"><a class="btn primary" href="#make">Choose what to make</a><a class="btn glass" href="/name-sign/">Start with a name sign</a></div>
+      <div class="hero-copy">
+        <h1>Name signs, lamps and gifts, ready for your 3D printer</h1>
+        <p class="lead">Pick what to make, type a name and shape it in a live 3D preview. Then download a 3MF with every piece laid out on its plate, or plain STL files.</p>
+        <div class="cta"><a class="btn primary" href="#make">Choose what to make</a><a class="btn ghost" href="/name-sign/">Start with a name sign</a></div>
+        <p class="meta">Free · no account · runs in your browser</p>
+      </div>
+      <figure class="hero-stage" aria-label="A name sign designed in CreateForPrint">
+        <img src="/products/sign.webp" alt="A blue J-shaped name sign with the name Jennifer, stars, clouds, a crown and a teddy" width="640" height="480" fetchpriority="high" />
+        <figcaption class="spools"><span class="spool" style="--c:#8fbfe0"><b>1</b></span><span class="spool" style="--c:#f2f0ec"><b>2</b></span><span class="spool" style="--c:#e2b53b"><b>3</b></span><span class="spool" style="--c:#8a4b2a"><b>4</b></span><span>Name sign · four filaments, or print it in one</span></figcaption>
+      </figure>
     </section>
 
     <section id="continue" class="continue hidden" aria-labelledby="continue-h">
