@@ -70,8 +70,8 @@ async function runLatest() {
     try {
       const { result, transfer } = (item ? itemBuilder : lamp ? lampBuilder : builder).build(st);
       const mk = st.fit?.mark;
-      if (mk?.on && mk.text) { // hidden maker's mark; never let it stop the build
-        try { const t0 = performance.now(); applyMark(mem.M, builder.textCS, result, { text: mk.text.slice(0, 24), id: st.markId }); result.markMs = Math.round(performance.now() - t0); } catch (e) { console.warn('mark skipped', e); }
+      { // hidden maker's mark: always on for now (a blank text falls back to the site's name); never let it stop the build
+        try { const t0 = performance.now(); applyMark(mem.M, builder.textCS, result, { text: (String(mk?.text || '').trim() || 'CreateForPrint').slice(0, 24), id: st.markId }); result.markMs = Math.round(performance.now() - t0); } catch (e) { console.warn('mark skipped', e); }
       }
       postMessage({ type: 'result', id: job.id, result }, transfer);
       try { mem.free(); } catch { /* ignore */ }

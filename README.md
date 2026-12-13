@@ -74,7 +74,7 @@ The sleeve is made printable automatically:
 
 * Wall strips too thin to print open up.
 * Loose bits, like the centre of an "O", get thin bridges.
-* Any spot that would start in mid-air gets a small post down to solid wall. **Support tiny points** (Pattern tab) also puts a thin bar under tiny downward points, such as heart notches, so Bambu Studio shows no "floating regions" notice.
+* Every lamp prints without supports. Any spot that would start in mid-air (including tiny downward points such as heart notches) or hang out flat on one side gets a thin post down to solid wall, checked layer by layer like a slicer, so Bambu Studio shows no "floating regions" notice. The hidden maker's mark is always on.
 * The 3MF carries each part's own print settings: the glow diffuser prints as one thin wall with no infill, for an even glow. It is modelled as a real shell: open at the bottom (a flat rim that stands on the base) and closed only on top.
 * The lamp always stands level on its flat base. If a tall, narrow, triangular or top-heavy lamp could tip over, the base widens into a stand automatically (a note says by how much).
 

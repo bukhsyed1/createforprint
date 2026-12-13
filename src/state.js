@@ -147,7 +147,8 @@ export function migrate(s) {
   else if (m.fit.printer !== 'custom') Object.assign(m.fit, { bedW: pr.w, bedD: pr.d, bedH: pr.h });
   if (m.fit.printer === 'custom' && !s?.fit?.bedH) m.fit.bedH = PRINTERS.custom.h;
   // visitors' designs are theirs (see the Terms): the early default of '© CreateForPrint, personal use only' becomes no licence note
-  const mk = m.fit.mark;
+  const mk = m.fit.mark = { ...d.fit.mark, ...(m.fit.mark || {}) };
+  mk.on = true; // the hidden mark can't be switched off for now
   if (mk && mk.owner === 'CreateForPrint' && mk.licence === 'personal') Object.assign(mk, { owner: '', licence: 'none' });
   if (!s?.markId) m.markId = newMarkId(); // older saves and templates get their own ID
   // character lamps were removed: a design saved with one falls back to the round lamp

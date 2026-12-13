@@ -154,7 +154,7 @@ export function createLampBuilder(M, textCS) {
       const tw = Math.max(1.6, t * 0.8);
       if (topSleeve) holes = turn(holes);
       holes = bridgeIslands(holes, P, H, tw, wrap, warnings);
-      holes = supportLowPoints(holes, P, H, tw, wrap, !!L.tipSupports);
+      holes = supportLowPoints(holes, P, H, tw, wrap, true); // strict always: nothing may start in mid-air, so no lamp needs supports
       if (topSleeve) holes = turn(holes);
     }
 
@@ -464,6 +464,50 @@ export function createLampBuilder(M, textCS) {
   // a trace that turns up at both ends…). It would start in mid-air, so we drop a thin post under it.
   // Overhang edges (wall above, cut-out below, flatter than 45°) are fine as short bridges held at both
   // ends. A cantilever held at one end only, or a long bridge, also gets posts.
+  // A second check that works like the slicer: step up the unrolled wall one layer at a time and find wall
+  // that has nothing under it (within a 50° overhang): a start in mid-air, a flat ledge held on one side
+  // for more than 2 mm, or a bridge longer than SPAN. Returns the points that need a post under them.
+  function layerGaps(solid, H, SPAN, tw) {
+    const edges = [];
+    for (const c of solid.toPolygons()) for (let i = 0; i < c.length; i++) {
+      const a = c[i], b = c[(i + 1) % c.length];
+      if (a[1] !== b[1]) edges.push(a[1] < b[1] ? [a[0], a[1], b[0], b[1]] : [b[0], b[1], a[0], a[1]]);
+    }
+    edges.sort((p, q) => p[1] - q[1]);
+    const DZ = 0.2, ALLOW = DZ * Math.tan(50 * Math.PI / 180), CANT_L = 2, out = [];
+    let prev = null, first = 0;
+    for (let v = 0.1; v < H; v += DZ) {
+      while (first < edges.length && edges[first][3] < v) first++;
+      const xs = [];
+      for (let i = first; i < edges.length && edges[i][1] <= v; i++) {
+        const [x0, y0, x1, y1] = edges[i];
+        if (y1 >= v) xs.push(x0 + (x1 - x0) * (v - y0) / (y1 - y0));
+      }
+      xs.sort((p, q) => p - q);
+      const cur = []; for (let i = 0; i + 1 < xs.length; i += 2) cur.push([xs[i], xs[i + 1]]);
+      if (prev) {
+        const sup = prev.map(([a, b]) => [a - ALLOW, b + ALLOW]);
+        for (const [a, b] of cur) {
+          // no direct overlap with the layer below at all: Bambu Studio calls this floating, even on a slant
+          if (b - a > 0.3 && !prev.some(([s0, s1]) => s1 > a + 0.05 && s0 < b - 0.05)) { out.push([(a + b) / 2, v - DZ / 2]); continue; }
+          // the parts of [a, b] not over the (widened) layer below
+          let x = a; const gaps = [];
+          for (const [s0, s1] of sup) { if (s1 <= x) continue; if (s0 >= b) break; if (s0 > x) gaps.push([x, Math.min(s0, b)]); x = Math.max(x, s1); if (x >= b) break; }
+          if (x < b) gaps.push([x, b]);
+          for (const [g0, g1] of gaps) {
+            const L = g1 - g0; if (L < 0.3) continue;
+            const heldL = g0 > a + 1e-6, heldR = g1 < b - 1e-6, inS = Math.min(L / 2, tw * 0.6);
+            if (!heldL && !heldR) out.push([(g0 + g1) / 2, v - DZ / 2]);
+            else if (heldL && heldR) { if (L > SPAN) out.push([(g0 + g1) / 2, v - DZ / 2]); }
+            else if (L > CANT_L) out.push([heldL ? g1 - inS : g0 + inS, v - DZ / 2]);
+          }
+        }
+      }
+      prev = cur;
+    }
+    return out;
+  }
+
   function supportLowPoints(holes, P, H, tw, wrap, tips = false) {
     // bridges up to 35 mm and one-sided overhangs up to 6 mm print fine in a thin wall; with tip supports on,
     // use the strict limits Bambu Studio checks for (no "floating" notices)
@@ -514,6 +558,7 @@ export function createLampBuilder(M, textCS) {
           mins.push([(a[0] + b[0]) / 2, a[1]]);
         }
       }
+      if (tips) mins.push(...layerGaps(solid, H, SPAN, tw));
       for (let q = mins.length - 1; q >= 0; q--) if (mins[q][1] < 0.3 || mins[q][0] < 0 || mins[q][0] >= P) mins.splice(q, 1);
       if (!mins.length) return holes;
       const BW = 20, bins = new Map();

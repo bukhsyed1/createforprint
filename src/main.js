@@ -878,8 +878,8 @@ function printerSelect() {
 function protectSec() {
   const mk = state.fit.mark || {};
   return sec('Protect this design',
-    toggle('Hidden maker\'s mark', 'fit.mark.on', { hint: 'Your name and this design\'s ID, sunk 0.6 mm into the underside or back of each piece where it is flat and thick enough. It does not show from the front, and every print carries it, even prints from a copied file.' }),
-    mk.on ? row('Mark text', textInput('fit.mark.text', { max: 24, placeholder: 'CreateForPrint' })) : null,
+    h('div', { class: 'hint' }, 'Every piece gets a hidden maker\'s mark: the mark text and this design\'s ID, sunk 0.6 mm into the underside or back where it is flat and thick enough. It does not show from the front, and every print carries it, even prints from a copied file.'),
+    row('Mark text', textInput('fit.mark.text', { max: 24, placeholder: 'CreateForPrint' })),
     row('Owner', textInput('fit.mark.owner', { max: 40, placeholder: 'Your name or shop' })),
     row('Licence', selectBox('fit.mark.licence', LICENCES_UI)),
     h('div', { class: 'hint' }, 'Design ID ', h('b', {}, state.markId), '. It is in the mark, the exported files and the build guide, so you can tell a copy came from this design. A 3MF or STL can always be opened and changed in a slicer: these marks trace a copy, they cannot lock the file.'));
@@ -999,8 +999,7 @@ P.lpattern = () => {
     sec('Solid edges',
       slider('Top edge', 'lamp.marginTop', 0, 40, 0.5), slider('Bottom edge', 'lamp.marginBottom', 0, 40, 0.5),
       hint('Loose bits (like the middle of an "O") get thin bridges automatically so nothing falls out.'),
-      toggle('Support tiny points', 'lamp.tipSupports'),
-      hint('Small downward points of wall (the notch of a heart, the tips between petals) print fine on their own, but Bambu Studio warns about "floating regions". Turn this on to add a thin bar under each one: no warning, but the bars show in the light.')),
+      hint('Every lamp prints without supports: any point of wall that would start in mid-air gets a thin bar under it.')),
   ];
 };
 

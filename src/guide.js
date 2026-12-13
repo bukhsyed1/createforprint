@@ -46,7 +46,7 @@ export function licenceInfo(state) {
   return {
     owner, id: state.markId || '', short: L ? L[0] : '', text: L ? L[1] : '',
     copyright: owner ? `© ${new Date().getFullYear()} ${owner}` : '',
-    mark: mk.on && mk.text ? mk.text : '',
+    mark: String(mk.text || '').trim() || 'CreateForPrint',
   };
 }
 
