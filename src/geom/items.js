@@ -1064,9 +1064,17 @@ export function createItemBuilder(M, textCS) {
   // A flat magnet with raised text, a monogram or an icon. The magnet hides inside (the printer pauses
   // just before the layer that covers it, you drop the magnets in and press Resume), sits in a pocket on
   // the back, or the back stays flat for magnet tape. Prints face up, no supports.
+  // An uploaded logo, traced in the browser: pixel outlines (y down), even-odd, so holes stay holes.
+  function logoCS(L) {
+    if (!L || !L.polys || !L.polys.length) return null;
+    const polys = L.polys.map(f => { const o = []; for (let i = 0; i + 1 < f.length; i += 2) o.push([f[i], -f[i + 1]]); return o; }).filter(p => p.length > 2);
+    const cs = CS.evenOdd(polys);
+    return isEmpty(cs) ? null : cs;
+  }
   function magnet(G, W) {
     const thick0 = onLayer(G.thick), raise = Math.max(0.6, G.raise), lh = LAYER;
-    const tcol = G.textColor || G.color, icol = (!noAMS(G) && G.iconColor) || tcol, ecol = (!noAMS(G) && G.edgeColor) || tcol;
+    const fitMode = G.printMode === 'fit', own = !noAMS(G) || fitMode; // separate pieces can each have their own colour
+    const tcol = G.textColor || G.color, icol = (own && G.iconColor) || tcol, ecol = (own && G.edgeColor) || tcol;
     const closing = (cs, r) => cs.offset(r, 'Round').offset(-r, 'Round');
     const bnd = cs => { const b = cs.bounds(); return { ...b, w: b.max[0] - b.min[0], h: b.max[1] - b.min[1], cx: (b.min[0] + b.max[0]) / 2, cy: (b.min[1] + b.max[1]) / 2 }; };
     // the second line sits under the first
@@ -1085,9 +1093,10 @@ export function createItemBuilder(M, textCS) {
       if (nb) text = nm.translate([(ib.min[0] + ib.max[0]) / 2 - (nb.min[0] + nb.max[0]) / 2, ib.min[1] - H * 0.15 - nb.max[1]]);
     } else {
       text = under(txtCap(G.font, G.line1, H, G.spacing, G.bold), l2(), H * 0.25);
-      if (G.kind === 'icon' && MOTIFS[G.icon]) {
-        let m = motifCS(G.icon); const mb = bnd(m);
-        m = m.scale(H * 1.6 * G.iconSize / Math.max(mb.w, mb.h)); const m2 = bnd(m);
+      const logo = G.kind === 'logo' ? logoCS(G.logo) : null;
+      if (logo || (G.kind === 'icon' && MOTIFS[G.icon])) {
+        let m = logo || motifCS(G.icon); const mb = bnd(m);
+        m = logo ? m.scale(G.logoW / mb.w) : m.scale(H * 1.6 * G.iconSize / Math.max(mb.w, mb.h)); const m2 = bnd(m);
         const tb = isEmpty(text) ? { min: [0, 0], max: [0, 0] } : text.bounds();
         icon = G.iconAt === 'left'
           ? m.translate([tb.min[0] - H * 0.4 - m2.max[0], (tb.min[1] + tb.max[1]) / 2 - m2.cy])
@@ -1096,6 +1105,7 @@ export function createItemBuilder(M, textCS) {
     }
     [text, icon] = centre(text, icon);
     let top = CS.union([text, icon].filter(c => !isEmpty(c)));
+    if (G.kind === 'logo' && !logoCS(G.logo)) warnFix(W, 'Upload your logo on the Design tab (PNG, JPG or SVG).', null);
     if (isEmpty(top)) { warnFix(W, 'Type a name or pick an icon.', null); return []; }
     { const b = bnd(top); top = top.translate([-b.cx, -b.cy]); text = isEmpty(text) ? text : text.translate([-b.cx, -b.cy]); icon = isEmpty(icon) ? icon : icon.translate([-b.cx, -b.cy]); }
     const tb = bnd(top), bd = G.border, edgeRoom = G.edge === 'none' ? 0 : G.edge === 'line' ? G.edgeW + 1.2 : G.edgeW * 2.4 + 2;
@@ -1160,21 +1170,29 @@ export function createItemBuilder(M, textCS) {
     // heights: the magnet sits seal layers above the bed, under at least 4 layers
     const z0 = G.magnet === 'inside' ? Math.max(1, G.seal | 0) * lh : 0;
     const cavH = onLayer(G.magT + 0.2);
-    const need = G.magnet === 'tape' || !spots.length ? 0.8 : z0 + cavH + 0.8;
+    // fit-together: the raised design in other colours prints as its own pieces that press into pockets
+    const front = [{ label: 'Edge', color: ecol, cs: edge }, { label: G.kind === 'monogram' ? 'Letter' : G.kind === 'logo' ? 'Logo' : 'Icon', color: icol, cs: icon }, { label: 'Text', color: tcol, cs: text }].filter(f => !isEmpty(f.cs));
+    const loose = fitMode ? front.filter(f => f.color.toLowerCase() !== G.color.toLowerCase()) : [];
+    const dp = loose.length ? Math.max(0, G.pocket) : 0, ptol = Math.max(0.05, G.pocketTol);
+    const need = (G.magnet === 'tape' || !spots.length ? 0.8 : z0 + cavH + 0.8) + (dp > 0.2 ? dp : 0);
     const thick = Math.max(thick0, onLayer(need));
     let body = base.extrude(thick);
     if (spots.length) body = body.subtract(MF.union(spots.map(p => MF.cylinder(cavH + (G.magnet === 'inside' ? 0 : 0.01), mr, mr, 48).translate([p[0], p[1], z0 - (G.magnet === 'inside' ? 0 : 0.01)]))));
     const up = cs => (isEmpty(cs) ? null : cs.extrude(raise + 0.2).translate([0, 0, thick - 0.2]));
-    const parts = colourParts([
-      { label: 'Magnet', color: G.color, solid: body },
-      { label: 'Edge', color: ecol, solid: up(edge) },
-      { label: 'Icon', color: icol, solid: up(icon) },
-      { label: 'Text', color: tcol, solid: up(text) },
-    ]);
+    const groups = new Map(); // loose parts, one piece per colour
+    for (const f of loose) { const k = f.color.toLowerCase(); if (!groups.has(k)) groups.set(k, { color: k, labels: [], cs: [] }); const g = groups.get(k); g.labels.push(f.label); g.cs.push(f.cs); }
+    const keys = [];
+    for (const g of groups.values()) {
+      const cs = CS.union(g.cs);
+      if (dp > 0.2) body = body.subtract(cs.offset(ptol, 'Round').extrude(dp + 0.2).translate([0, 0, thick - dp]));
+      keys.push({ label: `${g.labels.join(' + ')} (${dp > 0.2 ? 'press in' : 'glue on'})`, color: g.color, solid: dp > 0.2 ? cs.extrude(dp + raise).translate([0, 0, thick - dp]) : cs.extrude(raise).translate([0, 0, thick]), pressIn: dp > 0.2 });
+    }
+    const parts = colourParts([{ label: 'Magnet', color: G.color, solid: body }, ...front.filter(f => !loose.includes(f)).map(f => ({ label: f.label, color: f.color, solid: up(f.cs) }))]);
     const pieces = [];
     const copies = Math.max(1, Math.min(30, G.copies | 0));
     for (let c = 0; c < copies; c++) {
-      const pc = { id: 'magnet' + c, label: copies > 1 ? `Magnet ${c + 1}` : 'Magnet', parts: parts.map(p => ({ ...p })), R: I4, explode: [0, 0, 0] };
+      const name = copies > 1 ? `Magnet ${c + 1}` : 'Magnet';
+      const pc = { id: 'magnet' + c, label: name, parts: parts.map(p => ({ ...p })), R: I4, explode: [0, 0, 0], copy: c };
       if (noAMS(G) && parts.length > 1) {
         const bands = [{ z: 0, color: G.color.toLowerCase() }, { z: thick, color: tcol.toLowerCase() }];
         pc.layers = bands.filter((b, j) => !j || b.color !== bands[j - 1].color);
@@ -1182,11 +1200,12 @@ export function createItemBuilder(M, textCS) {
       if (G.magnet === 'inside' && spots.length) pc.magnetZ = +(z0 + cavH).toFixed(3);
       pc.magnets = G.magnet === 'tape' ? 0 : spots.length;
       pieces.push(pc);
+      keys.forEach((k, j) => pieces.push({ id: `magnet${c}-key${j}`, label: `${name} ${k.label}`, parts: [{ label: k.label.replace(/ \(.*/, ''), color: k.color, solid: k.solid }], R: I4, explode: [0, 0, 10], glued: true, pressIn: k.pressIn, copy: c }));
     }
     // lay copies out in rows for the preview
     const bb = bnd(base);
     const perRow = Math.max(1, Math.floor(300 / (bb.w + 8)));
-    pieces.forEach((pc, i) => { const dx = (i % perRow) * (bb.w + 8), dy = -Math.floor(i / perRow) * (bb.h + 8); pc.parts = pc.parts.map(p => ({ ...p, solid: p.solid.translate([dx, dy, 0]) })); });
+    pieces.forEach(pc => { const i = pc.copy, dx = (i % perRow) * (bb.w + 8), dy = -Math.floor(i / perRow) * (bb.h + 8); pc.parts = pc.parts.map(p => ({ ...p, solid: p.solid.translate([dx, dy, 0]) })); });
     return pieces;
   }
 

@@ -67,6 +67,7 @@ export function defaultItems() {
       kind: 'text', line1: 'Jessica', line2: '', icon: 'heart', iconSize: 1, iconAt: 'top', font: 'pacifico', font2: '', textH: 16, line2Ratio: 0.45, spacing: 0, bold: 0,
       shape: 'cutout', border: 3, corner: 8, edge: 'none', edgeW: 1.2, thick: 3.6, raise: 1.2, copies: 1,
       magnet: 'inside', magD: 10, magT: 2, magN: 0, seal: 2, tol: 0.15,
+      logo: null, logoW: 40, logoOpt: { threshold: 0.5, invert: false, detail: 0.6 }, pocket: 1.2, pocketTol: 0.1,
       color: '#e8505b', textColor: '#ffffff', iconColor: '', edgeColor: '', printMode: 'noams',
     },
     party: {

@@ -4,6 +4,7 @@ import { MOTIFS, oneColor } from './geom/motifs.js';
 import { SHELF_USES } from './items.js';
 import { pauseHeights } from './export.js';
 import { isBambu, multiColour, colourNote } from './printers.js';
+import { loadImage, traceImage } from './logotrace.js';
 
 const TABS = {
   organizer: [['o_box', '🗂️', 'Box'], ['o_name', '✍️', 'Name'], ['o_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
@@ -33,21 +34,21 @@ export function itemPanels(ui) {
     pot: () => ({ noams: 'The name is raised in the pot\'s colour: a name on the side can\'t change colour without an AMS. A two-colour base still works: the printer pauses where the base ends, you swap the spool and press Resume.', ams: 'Pot, name and base each get their own colour in one print.' }),
     bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'Each colour prints on its own plate (no AMS needed). Text in its own colour prints flat, then presses into pockets in the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
     party: () => ({ fit: 'Text in a second colour prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the backing. A drop of glue makes it permanent.', noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
-    magnet: () => ({ noams: 'Prints in one go with one spool. Raised text and edges in a second colour are their own band of layers: the printer pauses where they start, you swap the spool and press Resume. The edge and icon take the text\'s colour.', ams: 'The AMS changes colours by itself, so the edge and the icon can each have their own colour.' }),
+    magnet: () => ({ fit: 'The raised design in other colours prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the magnet. The edge, icon and text can each have their own colour.', noams: 'Prints in one go with one spool. Raised text and edges in a second colour are their own band of layers: the printer pauses where they start, you swap the spool and press Resume. The edge and icon take the text\'s colour.', ams: 'The AMS changes colours by itself, so the edge and the icon can each have their own colour.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
   const BY_LAYER = { keychain: true, pot: true, party: true, magnet: true };
   const howItPrints = p => {
     const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
-    if (p === 'party') { // three ways: fit-together pieces, swap by layer, or AMS
+    if (p === 'party' || p === 'magnet') { // three ways: fit-together pieces, swap by layer, or AMS
       const fit = o.printMode === 'fit';
       return sec('How it prints',
-        cards('party.printMode', { fit: 'Fit-together pieces', noams: 'One spool, swap by layer', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : id === 'fit' ? '🧩' : '🔁')),
-        hint(HOW.party()[o.printMode] || HOW.party().noams),
+        cards(`${p}.printMode`, { fit: 'Fit-together pieces', noams: 'One spool, swap by layer', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : id === 'fit' ? '🧩' : '🔁')),
+        hint(HOW[p]()[o.printMode] || HOW[p]().noams),
         o.printMode === 'ams' && !multiColour(S().fit) ? h('div', { class: 'callout' }, colourNote(S().fit)) : null,
-        fit ? [slider('Pocket depth', 'party.pocket', 0, Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
-          slider('Fit clearance', 'party.pocketTol', 0.05, 0.4, 0.05)] : null);
+        fit ? [slider('Pocket depth', `${p}.pocket`, 0, p === 'magnet' ? 3 : Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: p === 'magnet' ? '0 = no pocket: glue the pieces on flat. A deeper pocket makes the magnet a little thicker.' : '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
+          slider('Fit clearance', `${p}.pocketTol`, 0.05, 0.4, 0.05)] : null);
     }
     return sec('How it prints',
       cards(`${p}.printMode`, { noams: BY_LAYER[p] ? 'One spool, swap by layer' : 'Fit-together pieces', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : BY_LAYER[p] ? '🔁' : '🧩')),
@@ -342,15 +343,36 @@ export function itemPanels(ui) {
 
   // ---------------- fridge magnets
   const ICONS = DECOS.filter(k => k !== 'dot');
+  // the uploaded picture stays in memory (not in the saved design), so the tracing can be redone
+  let logoPic = null;
+  const retrace = () => { if (!logoPic) return; const o = S().magnet.logoOpt; const tr = traceImage(logoPic, o); ui.update(s => { s.magnet.logo = { ...tr, name: s.magnet.logo?.name || 'logo' }; }); };
+  function logoSec(G) {
+    const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml,image/webp', style: { display: 'none' } });
+    file.addEventListener('change', async () => {
+      const f = file.files[0]; if (!f) return;
+      try { logoPic = await loadImage(f); } catch { alert('That picture could not be opened. Try a PNG, JPG or SVG.'); return; }
+      const tr = traceImage(logoPic, S().magnet.logoOpt);
+      ui.update(s => { s.magnet.logo = { ...tr, name: f.name.slice(0, 60) }; s.magnet.kind = 'logo'; });
+    });
+    const has = G.logo?.polys?.length;
+    const opt = (label, key, min, max, step) => slider(label, `magnet.logoOpt.${key}`, min, max, step, '', { onSet: (v, commit) => { set(`magnet.logoOpt.${key}`, v, commit); if (commit !== false) retrace(); } });
+    return sec('Your logo', file, h('div', { class: 'btnrow' }, btn(has ? 'Upload another picture' : 'Upload a picture', () => file.click(), has ? '' : 'primary')),
+      hint(has ? `${G.logo.name}: ${G.logo.polys.length} outline${G.logo.polys.length === 1 ? '' : 's'}.` : 'PNG, JPG or SVG. A simple one-colour logo or drawing works best. The picture stays on your computer.'),
+      has ? [slider('Logo width', 'magnet.logoW', 10, 150, 1), segmented('magnet.iconAt', { top: 'Above the text', left: 'Left of the text' }),
+        logoPic ? [opt('Light or dark cut-off', 'threshold', 0.1, 0.9, 0.01), toggle('Use the light parts instead', 'magnet.logoOpt.invert', { onSet: v => { set('magnet.logoOpt.invert', v); retrace(); } }), opt('Detail', 'detail', 0, 1, 0.05)]
+          : hint('Upload the picture again to change how it is traced.'),
+        hint('Transparent pictures use their shape; others use their dark parts. Leave the text lines empty for the logo alone.')] : null);
+  }
   P.g_design = () => {
     const G = S().magnet;
     return [
       ...head('Design', 'A name, a monogram or an icon with words. Everything is raised on the front.'),
       howItPrints('magnet'),
-      sec('What it shows', cards('magnet.kind', { text: 'Name or text', monogram: 'Monogram', icon: 'Icon + text' }, id => emojiIcon({ text: '✍️', monogram: '🔠', icon: '⭐' }[id])),
+      sec('What it shows', cards('magnet.kind', { text: 'Name or text', monogram: 'Monogram', icon: 'Icon + text', logo: 'Your logo' }, id => emojiIcon({ text: '✍️', monogram: '🔠', icon: '⭐', logo: '🖼️' }[id])),
         G.kind === 'monogram'
           ? [row('Name', textInput('magnet.line1', { max: 30 })), hint('Its first letter is the big monogram. The name goes underneath, or type another line below.'), row('Line under the letter', textInput('magnet.line2', { max: 30, placeholder: 'Same as the name' }))]
           : [row('First line', textInput('magnet.line1', { max: 30 })), row('Second line', textInput('magnet.line2', { max: 30, placeholder: 'A year, a place… (optional)' }))]),
+      G.kind === 'logo' ? logoSec(G) : null,
       G.kind === 'icon' ? sec('Icon', cards('magnet.icon', Object.fromEntries(ICONS.map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])), id => motifIcon(id), 'four'),
         segmented('magnet.iconAt', { top: 'Above the text', left: 'Left of the text' }), slider('Icon size', 'magnet.iconSize', 0.5, 2, 0.05, '×')) : null,
       sec('Font', row(G.kind === 'monogram' ? 'Letter' : 'First line', fontButton('magnet.font', 'Aa', 'magnet.line1')),
@@ -399,12 +421,12 @@ export function itemPanels(ui) {
     ];
   };
   P.g_colors = () => {
-    const G = S().magnet, ams = amsOn('magnet');
+    const G = S().magnet, ams = amsOn('magnet') || G.printMode === 'fit';
     return [...head('Colours', 'The magnet in one colour, the raised design in another.'),
       sec('Colours', row('Magnet', colorPicker('magnet.color')), row('Text', colorPicker('magnet.textColor', { allowNone: true, noneLabel: 'Same' })),
-        ams && G.kind !== 'text' ? row(G.kind === 'monogram' ? 'Big letter' : 'Icon', colorPicker('magnet.iconColor', { allowNone: true, noneLabel: 'Same' })) : null,
+        ams && G.kind !== 'text' ? row(G.kind === 'monogram' ? 'Big letter' : G.kind === 'logo' ? 'Logo' : 'Icon', colorPicker('magnet.iconColor', { allowNone: true, noneLabel: 'Same' })) : null,
         ams && G.edge !== 'none' ? row('Edge', colorPicker('magnet.edgeColor', { allowNone: true, noneLabel: 'Same' })) : null,
-        hint(ams ? AMS_HINT : 'Without an AMS the raised design is one colour: the edge and icon take the text\'s colour.')),
+        hint(G.printMode === 'fit' ? 'Each colour that differs from the magnet prints as its own piece and presses into a pocket.' : ams ? AMS_HINT : 'Swapping by layer, the raised design is one colour: the edge and icon take the text\'s colour.')),
     ];
   };
 
