@@ -11,7 +11,7 @@ import { TEMPLATES } from './presets.js';
 import { Viewer } from './viewer.js';
 import { bambu3MF, generic3MF, stlZip, download, filamentSlots } from './export.js';
 import { projectGuide, guideHTML, profileHTML, guidePDF, guideCSV, licenceInfo } from './guide.js';
-import { isBambu, slicerOf } from './printers.js';
+import { isBambu, slicerOf, multiColour, colourNote } from './printers.js';
 import { LAMP_SHAPES } from './geom/lamp.js';
 import { LAMP_PATTERNS } from './geom/lamppatterns.js';
 import { LAMP_TEMPLATES } from './lamppresets.js';
@@ -614,7 +614,8 @@ P.style = () => [
       ? [hint('Each colour prints on its own plate (no AMS needed), then the names and decorations press into pockets in the letter.'),
         slider('Pocket depth', 'assembly.depth', 1, 10, 0.5), slider('Fit clearance', 'assembly.tol', 0.05, 0.4, 0.05),
         toggle('Print the letter face down (smooth front)', 'assembly.faceDown')]
-      : hint('Everything prints in one go with the AMS changing colours. Uses more filament for colour changes.')),
+      : [hint('Everything prints in one go with the AMS changing colours. Uses more filament for colour changes.'),
+        multiColour(state.fit) ? null : h('div', { class: 'callout' }, colourNote(state.fit))]),
   sec('Base height', slider(state.letter.shape === 'none' ? 'Height of the backing' : 'Height of the letter / shape', 'letter.depth', 2, 80, 0.5, 'mm',
     { hint: `How tall the base stands under the names. Lower uses less filament and prints faster; 6–10 mm is plenty for a desk or shelf sign.${state.assembly.mode === 'pieces' ? ` Keep it at least ${(state.assembly.depth + 1.5).toFixed(1)} mm for the ${state.assembly.depth} mm pockets.` : ''}` })),
   sec('Background shape', cards('letter.shape', SHAPES, shapeIcon)),
@@ -817,7 +818,7 @@ P.light = () => {
           result?.halo ? hint(`You need about ${result.halo.stripLen} mm of LED strip to go once round the spacer.`) : null] : null,
         state.led.mode === 'halo' ? [hint('A groove on the back for an LED strip, plus a channel for the cable. The sign sits flat on the wall, so the glow is only a thin line. For a real wall glow, pick "Halo wall glow".'),
           slider('Groove width', 'led.grooveW', 4, 20, 0.5), slider('Groove depth', 'led.grooveD', 1, 15, 0.5), slider('Distance from edge', 'led.inset', 2, 30, 0.5)] : null,
-        state.led.mode === 'puck' ? [hint('A round pocket on the back for a tap/puck light, with a cable channel.'),
+        state.led.mode === 'puck' ? [hint('A round pocket on the back for a puck light, with a cable channel. It starts sized for the Bambu Lab LED Lamp Kit 001 puck (59.5 mm across, 8.3 mm thick); measure your own light to use something else.'),
           slider('Pocket diameter', 'led.puckD', 15, 120, 1), slider('Pocket depth', 'led.puckDepth', 2, 40, 0.5)] : null),
     !led ? sec('Want a glowing face?', h('div', { class: 'btnrow' }, btn('Switch to LED light style', () => set('style', 'led'), 'primary'))) : null,
   ];
@@ -877,8 +878,19 @@ function printerSelect() {
   s.addEventListener('change', () => update(st => {
     fitSoon(); st.fit.printer = s.value;
     if (s.value !== 'custom') Object.assign(st.fit, { bedW: PRINTERS[s.value].w, bedD: PRINTERS[s.value].d, bedH: PRINTERS[s.value].h });
+    printerModes(st);
   }));
   return s;
+}
+// A printer that can't change colours by itself can't do "one multi-colour print": every product switches
+// to its way without an AMS (fit-together pieces, or pauses to swap the spool). With one that can, the
+// colour limit follows the printer.
+function printerModes(st) {
+  const mc = (PRINTERS[st.fit.printer] || PRINTERS.custom).mc;
+  if (!multiColour(st.fit)) {
+    if (st.assembly?.mode === 'multicolor') st.assembly.mode = 'pieces';
+    for (const k of ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'party', 'magnet']) if (st[k]?.printMode === 'ams') st[k].printMode = k === 'party' ? 'fit' : 'noams';
+  } else if (mc?.n > 1 && st.fit.maxColors < mc.n) st.fit.maxColors = mc.n;
 }
 // export buttons: Bambu printers get the Bambu Studio 3MF first, the others the 3MF for their own slicer
 // Hidden maker's mark, design ID and licence: they go into the print and into every exported file.
@@ -910,6 +922,8 @@ P.printer = () => {
     state.fit.printer === 'custom'
       ? [slider('Bed width', 'fit.bedW', 100, 600, 1), slider('Bed depth', 'fit.bedD', 100, 600, 1), slider('Build height', 'fit.bedH', 100, 600, 1)]
       : hint(`Bed: ${state.fit.bedW} × ${state.fit.bedD} mm, ${state.fit.bedH} mm tall`),
+    (() => { const mc = (PRINTERS[state.fit.printer] || PRINTERS.custom).mc; return mc?.opt ? toggle(`I have the ${mc.sys}`, 'fit.changer', { onSet: v => update(st => { st.fit.changer = v; printerModes(st); }) }) : null; })(),
+    hint(colourNote(state.fit)),
     hint('Not listed? Pick "Custom size" and enter your bed.'));
   if (itemPrinter) return P.iprinter(printerSec);
   if (state.product === 'lamp') return [
@@ -1058,7 +1072,7 @@ P.lkit = () => {
   const L = state.lamp;
   return [
     h('h2', {}, 'LED & base'), h('p', { class: 'sub' }, 'The base holds the LED puck and leads its cable out.'),
-    sec('LED puck', hint('Made for the Bambu Lab LED Lamp Kit 001 (round puck, about 59 mm × 8 mm). Measure your own light to use something else.'),
+    sec('LED puck', hint('Starts at the Bambu Lab LED Lamp Kit 001 puck: 59.5 mm across and 8.3 mm thick, with a 1.5 m USB cable. Measure your own light to use something else.'),
       slider('Puck diameter', 'lamp.kit.puckD', 30, 110, 0.1), slider('Puck height', 'lamp.kit.puckH', 3, 25, 0.1)),
     sec('Base', segmented('lamp.base.style', { twist: 'Twist-lock ring', block: 'Solid block' }),
       L.base.style === 'block'

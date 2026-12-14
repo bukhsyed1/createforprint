@@ -34,7 +34,7 @@ export function defaultName(i) {
   const texts = ['Jennifer', 'Marci', 'Liam'];
   return {
     text: texts[i] || 'Name', font: 'pacifico', size: 55, x: 0, y: i === 0 ? 0 : -45 * i, rot: i === 0 ? -15 : -10,
-    curve: 0, spacing: 0, bold: 0.6, raise: 4, mount: 'bed', color: i === 0 ? '#ffffff' : ['#ffffff', '#f2c230', '#e8505b'][i],
+    curve: 0, spacing: 0, bold: 0, raise: 4, mount: 'bed', color: i === 0 ? '#ffffff' : ['#ffffff', '#f2c230', '#e8505b'][i],
     outline: { on: false, width: 2.5, color: '#1f4e79', raise: 2 },
   };
 }
@@ -82,12 +82,12 @@ export function defaultState() {
     names: [defaultName(0), defaultName(1), defaultName(2)],
     texture: { type: 'none', cell: 6, gap: 2, height: 0.6, margin: 4, angle: 30, color: '' },
     deco: themeDeco('baby'),
-    led: { mode: 'none', grooveW: 10, grooveD: 4, inset: 6, cableD: 6, puckD: 40, puckDepth: 8, standoff: 20, spacerInset: 8, spacerWall: 2.4, stripW: 8, spacerColor: '' },
+    led: { mode: 'none', grooveW: 10, grooveD: 4, inset: 6, cableD: 6, puckD: 60, puckDepth: 9, standoff: 20, spacerInset: 8, spacerWall: 2.4, stripW: 8, spacerColor: '' },
     mount: { type: 'none', count: 2, spacing: 80, fromTop: 25, holeD: 5, magnetD: 10, magnetH: 3, magnetCount: 4 },
     base: { on: false, depth: 60, height: 12, slotDepth: 8, tol: 0.4, margin: 8, color: '#ffffff', text: '', textFont: 'fredoka-700', textSize: 9, textColor: '#1f4e79' },
     assembly: { mode: 'pieces', depth: 4, tol: 0.15, faceDown: false },
     joints: { mode: 'auto', cutsX: 0, cutsY: 0, type: 'dovetail', tol: 0.25 },
-    fit: { printer: 'a2l', bedW: 330, bedD: 320, bedH: 325, maxColors: 4, mark: { on: true, text: 'CreateForPrint', owner: '', licence: 'none' } },
+    fit: { printer: 'a2l', bedW: 330, bedD: 320, bedH: 325, maxColors: 4, changer: true, mark: { on: true, text: 'CreateForPrint', owner: '', licence: 'none' } },
     markId: newMarkId(), // this design's ID: in the hidden mark, the exported files and the build guide
     product: 'sign',
     lamp: defaultLamp(),
@@ -100,7 +100,7 @@ export function defaultLamp() {
   return {
     shape: 'cylinder', width: 90, depth: 90, height: 130, corner: 10, petals: 8, wall: 2, taper: 1, twist: 0,
     pattern: 'mountains', seed: 3, density: 1, scale: 1, line: 1.6, motif: 'heart', marginTop: 8, marginBottom: 8, flip: false, tipSupports: false,
-    text: { on: false, text: 'Jennifer', font: 'pacifico', size: 24, pos: 0.5, around: 0, spacing: 0, bold: 0.6, clear: 2.5 },
+    text: { on: false, text: 'Jennifer', font: 'pacifico', size: 24, pos: 0.5, around: 0, spacing: 0, bold: 0, clear: 2.5 },
     sleeveColor: '#1f2a44', baseColor: '', capColor: '',
     glow: { on: true, color: '#ffffff', thick: 0.8 },
     base: { style: 'twist', height: 20, flare: 2, cable: 'bottom', cableW: 8, cableH: 5, feet: false },

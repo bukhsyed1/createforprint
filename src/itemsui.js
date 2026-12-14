@@ -3,7 +3,7 @@
 import { MOTIFS, oneColor } from './geom/motifs.js';
 import { SHELF_USES } from './items.js';
 import { pauseHeights } from './export.js';
-import { isBambu } from './printers.js';
+import { isBambu, multiColour, colourNote } from './printers.js';
 
 const TABS = {
   organizer: [['o_box', '🗂️', 'Box'], ['o_name', '✍️', 'Name'], ['o_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
@@ -43,12 +43,14 @@ export function itemPanels(ui) {
       return sec('How it prints',
         cards('party.printMode', { fit: 'Fit-together pieces', noams: 'One spool, swap by layer', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : id === 'fit' ? '🧩' : '🔁')),
         hint(HOW.party()[o.printMode] || HOW.party().noams),
+        o.printMode === 'ams' && !multiColour(S().fit) ? h('div', { class: 'callout' }, colourNote(S().fit)) : null,
         fit ? [slider('Pocket depth', 'party.pocket', 0, Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
           slider('Fit clearance', 'party.pocketTol', 0.05, 0.4, 0.05)] : null);
     }
     return sec('How it prints',
       cards(`${p}.printMode`, { noams: BY_LAYER[p] ? 'One spool, swap by layer' : 'Fit-together pieces', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : BY_LAYER[p] ? '🔁' : '🧩')),
       hint(HOW[p]()[amsOn(p) ? 'ams' : 'noams']),
+      amsOn(p) && !multiColour(S().fit) ? h('div', { class: 'callout' }, colourNote(S().fit)) : null,
       pockets ? [slider('Pocket depth', `${p}.pocket`, 0, p === 'organizer' ? 3 : 8, 0.2, 'mm', { hint: p === 'organizer' ? '0 = no pocket: glue the pieces on flat. The box wall limits how deep it can go.' : '0 = no pocket: glue the text on flat.' }),
         slider('Fit clearance', `${p}.tol`, 0.05, 0.4, 0.05)] : null);
   };

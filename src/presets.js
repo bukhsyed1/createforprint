@@ -7,19 +7,19 @@ export const TEMPLATES = [
   // ---- halo-lit wall signs: the sign floats on a spacer, an LED strip behind lights the wall round it
   T('🌟', 'Halo-lit name', 'A script name that floats off the wall, glowing round its edge', s => {
     s.letter.shape = 'none'; s.letter.depth = 6; s.letter.backing = 7; s.letter.color = '#2f3640';
-    Object.assign(s.names[0], { text: 'Jennifer', font: 'pacifico', size: 110, x: 0, y: 0, rot: 0, bold: 2, raise: 2, color: '#f5f0e6', mount: 'top' });
+    Object.assign(s.names[0], { text: 'Jennifer', font: 'pacifico', size: 110, x: 0, y: 0, rot: 0, bold: 0, raise: 2, color: '#f5f0e6', mount: 'top' });
     s.nameCount = 1; s.deco.features = []; s.deco.counts = {}; s.texture.type = 'none';
     s.led.mode = 'wall'; s.led.standoff = 20; s.led.spacerInset = 6; s.mount.type = 'keyhole'; s.mount.count = 2; s.mount.spacing = 120;
   }),
   T('🌟', 'Halo-lit initial', 'A big letter with a name, glowing on the wall behind', s => {
     s.letter.char = 'M'; s.letter.font = 'titan-one'; s.letter.height = 240; s.letter.depth = 10; s.letter.color = '#f5f0e6';
-    Object.assign(s.names[0], { text: 'Maya', font: 'great-vibes', size: 80, rot: -10, bold: 1.2, color: '#c9a227' });
+    Object.assign(s.names[0], { text: 'Maya', font: 'great-vibes', size: 80, rot: -10, bold: 0, color: '#c9a227' });
     s.nameCount = 1; s.deco.features = []; s.deco.counts = {}; s.texture.type = 'none';
     s.led.mode = 'wall'; s.led.standoff = 22; s.mount.type = 'keyhole'; s.mount.count = 2; s.mount.spacing = 90;
   }),
   T('🌟', 'Halo-lit family plaque', 'A round plaque with the family name, lit from behind', s => {
     s.letter.shape = 'circle'; s.letter.height = 220; s.letter.depth = 8; s.letter.color = '#3b3f46'; s.nameCount = 2;
-    Object.assign(s.names[0], { text: 'The Parkers', font: 'great-vibes', size: 54, x: 0, y: 12, rot: 0, bold: 1, color: '#f5f0e6' });
+    Object.assign(s.names[0], { text: 'The Parkers', font: 'great-vibes', size: 54, x: 0, y: 12, rot: 0, bold: 0, color: '#f5f0e6' });
     Object.assign(s.names[1], { text: 'EST. 2026', font: 'anton', size: 18, x: 0, y: -40, rot: 0, bold: 0, color: '#c9a227' });
     s.deco.features = []; s.deco.counts = {}; s.texture.type = 'none';
     s.led.mode = 'wall'; s.led.standoff = 20; s.mount.type = 'keyhole'; s.mount.count = 2; s.mount.spacing = 80;
@@ -32,8 +32,8 @@ export const TEMPLATES = [
   }),
   T('💞', 'Two-name heart', 'Heart shape with two names — weddings & couples', s => {
     s.letter.shape = 'heart'; s.letter.height = 170; s.letter.aspect = 1.12; s.letter.color = '#f49ac1'; s.nameCount = 2;
-    Object.assign(s.names[0], { text: 'Anna', font: 'great-vibes', size: 50, x: 0, y: 28, rot: -8, color: '#ffffff', bold: 1 });
-    Object.assign(s.names[1], { text: 'James', font: 'great-vibes', size: 50, x: 0, y: -22, rot: -8, color: '#ffffff', bold: 1 });
+    Object.assign(s.names[0], { text: 'Anna', font: 'great-vibes', size: 50, x: 0, y: 28, rot: -8, color: '#ffffff', bold: 0 });
+    Object.assign(s.names[1], { text: 'James', font: 'great-vibes', size: 50, x: 0, y: -22, rot: -8, color: '#ffffff', bold: 0 });
     s.deco = themeDeco('love'); s.deco.features = []; s.deco.counts = { heart: 5, sparkle: 4 };
     s.style = 'layered'; s.styleOpts.secondColor = '#ffffff';
   }),
@@ -104,7 +104,7 @@ export const TEMPLATES = [
   T('💍', 'Wedding "est." sign', 'Two names joined by "&" and a year', s => {
     s.letter.shape = 'rect'; s.letter.height = 130; s.letter.aspect = 2; s.letter.depth = 6; s.letter.round = 6; s.letter.color = '#f5f0e6';
     s.nameCount = 2; s.style = 'layered'; s.styleOpts.secondColor = '#000000'; s.styleOpts.outlineW = 4;
-    Object.assign(s.names[0], { text: 'Anna & James', font: 'great-vibes', size: 46, x: 0, y: 14, rot: 0, color: '#000000', bold: 1 });
+    Object.assign(s.names[0], { text: 'Anna & James', font: 'great-vibes', size: 46, x: 0, y: 14, rot: 0, color: '#000000', bold: 0 });
     Object.assign(s.names[1], { text: 'EST. 2026', font: 'fredoka-700', size: 16, x: 0, y: -34, rot: 0, color: '#000000' });
     s.deco = themeDeco('none'); s.deco.counts = { heart: 2 }; s.deco.colors.heart = { main: '#000000' };
   }),
