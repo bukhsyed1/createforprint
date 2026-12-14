@@ -163,7 +163,7 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
   const set = (product === 'keychain' || product === 'party' || product === 'magnet') && pieces.length > 1; // a set of separate keychains has no single finished size
   if (set) overall = null;
   const [W, D, H] = overall || [0, 0, 0];
-  const summary = `${set ? (product === 'party' ? `Party set of ${pieces.length} pieces` : product === 'magnet' ? `${pieces.length} fridge magnets` : `${pieces.length} keychains`) : PRODUCT[product] || 'Design'} made with CreateForPrint (createforprint.com). ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
+  const summary = `${set ? (product === 'party' ? `Party set of ${pieces.length} pieces` : product === 'magnet' ? `${pieces.length} fridge magnets` : `${pieces.length} keychains`) : PRODUCT[product] || 'Design'} made with CreateForPrint. ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
     (W ? ` Finished size about ${mm(W)} × ${mm(D)} × ${mm(H)} mm (${inch(W)} × ${inch(D)} × ${inch(H)} in, ${dims}).` : '');
   const plateList = plates.map(n => ({
     plate: n,
@@ -336,7 +336,7 @@ export async function guidePDF(g, pictures) {
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); soft();
-    doc.text(`${g.title}${g.lic.id ? ` · Design ID ${g.lic.id}` : ''}${g.lic.copyright ? ` · ${g.lic.copyright}` : ''} · made with CreateForPrint (createforprint.com)`, M, PH - 8);
+    doc.text(`${g.title}${g.lic.id ? ` · Design ID ${g.lic.id}` : ''}${g.lic.copyright ? ` · ${g.lic.copyright}` : ''} · made with CreateForPrint`, M, PH - 8);
     doc.text(`${i} / ${n}`, PW - M, PH - 8, { align: 'right' });
   }
   return new Uint8Array(doc.output('arraybuffer'));

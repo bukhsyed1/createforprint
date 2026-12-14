@@ -252,7 +252,7 @@ export function generic3MF(result, bed, title = '', lic = null) {
   }
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
- <metadata name="Application">CreateForPrint (createforprint.com)</metadata>${title ? `
+ <metadata name="Application">CreateForPrint</metadata>${title ? `
  <metadata name="Title">${esc(title)}</metadata>` : ''}${lic?.owner ? `
  <metadata name="Designer">${esc(lic.owner)}</metadata>` : ''}${lic?.copyright ? `
  <metadata name="Copyright">${esc(lic.copyright)}</metadata>` : ''}${lic?.text || lic?.id ? `
