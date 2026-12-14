@@ -10,6 +10,7 @@ const TABS = {
   shelf:     [['s_letters', '🔤', 'Letters'], ['s_shelves', '🚗', 'Shelves'], ['s_colors', '🎨', 'Colours & hanging'], ['printer', '🖨️', 'Printer']],
   pot:       [['p_shape', '🪴', 'Pot'], ['p_name', '✍️', 'Name'], ['p_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   bookend:   [['b_shape', '📚', 'Bookends'], ['b_text', '✍️', 'Text'], ['b_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
+  magnet:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_magnet', '🧲', 'Magnet'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   keychain:  [['k_names', '✍️', 'Names'], ['k_style', '🔑', 'Style'], ['k_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   party:     [['e_topper', '🎂', 'Cake topper'], ['e_cards', '🪑', 'Cards & tables'], ['e_style', '🎨', 'Style & colours'], ['printer', '🖨️', 'Printer']],
 };
@@ -32,10 +33,11 @@ export function itemPanels(ui) {
     pot: () => ({ noams: 'The name is raised in the pot\'s colour: a name on the side can\'t change colour without an AMS. A two-colour base still works: the printer pauses where the base ends, you swap the spool and press Resume.', ams: 'Pot, name and base each get their own colour in one print.' }),
     bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'Each colour prints on its own plate (no AMS needed). Text in its own colour prints flat, then presses into pockets in the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
     party: () => ({ fit: 'Text in a second colour prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the backing. A drop of glue makes it permanent.', noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
+    magnet: () => ({ noams: 'Prints in one go with one spool. Raised text and edges in a second colour are their own band of layers: the printer pauses where they start, you swap the spool and press Resume. The edge and icon take the text\'s colour.', ams: 'The AMS changes colours by itself, so the edge and the icon can each have their own colour.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
-  const BY_LAYER = { keychain: true, pot: true, party: true };
+  const BY_LAYER = { keychain: true, pot: true, party: true, magnet: true };
   const howItPrints = p => {
     const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
     if (p === 'party') { // three ways: fit-together pieces, swap by layer, or AMS
@@ -338,6 +340,74 @@ export function itemPanels(ui) {
   P.k_colors = () => [...head('Colours & decor', 'One colour by default. A second colour for the name works with or without an AMS.'),
     ...colours('keychain', 'Backing', S().keychain.style === 'text' ? null : 'Name', S().keychain.style === 'layered' ? [row('Middle layer', colorPicker('keychain.midColor', { allowNone: true, noneLabel: 'Same' }))] : [], { decoColour: amsOn('keychain') })];
 
+  // ---------------- fridge magnets
+  const ICONS = DECOS.filter(k => k !== 'dot');
+  P.g_design = () => {
+    const G = S().magnet;
+    return [
+      ...head('Design', 'A name, a monogram or an icon with words. Everything is raised on the front.'),
+      howItPrints('magnet'),
+      sec('What it shows', cards('magnet.kind', { text: 'Name or text', monogram: 'Monogram', icon: 'Icon + text' }, id => emojiIcon({ text: '✍️', monogram: '🔠', icon: '⭐' }[id])),
+        G.kind === 'monogram'
+          ? [row('Name', textInput('magnet.line1', { max: 30 })), hint('Its first letter is the big monogram. The name goes underneath, or type another line below.'), row('Line under the letter', textInput('magnet.line2', { max: 30, placeholder: 'Same as the name' }))]
+          : [row('First line', textInput('magnet.line1', { max: 30 })), row('Second line', textInput('magnet.line2', { max: 30, placeholder: 'A year, a place… (optional)' }))]),
+      G.kind === 'icon' ? sec('Icon', cards('magnet.icon', Object.fromEntries(ICONS.map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])), id => motifIcon(id), 'four'),
+        segmented('magnet.iconAt', { top: 'Above the text', left: 'Left of the text' }), slider('Icon size', 'magnet.iconSize', 0.5, 2, 0.05, '×')) : null,
+      sec('Font', row(G.kind === 'monogram' ? 'Letter' : 'First line', fontButton('magnet.font', 'Aa', 'magnet.line1')),
+        G.font2 ? row(G.kind === 'monogram' ? 'Name' : 'Second line', fontButton('magnet.font2', 'Aa', 'magnet.line2')) : btn(G.kind === 'monogram' ? 'Another font for the name' : 'Another font for the second line', () => set('magnet.font2', G.kind === 'monogram' ? 'pacifico' : 'anton')),
+        G.font2 ? btn('Same font for both', () => set('magnet.font2', '')) : null,
+        slider('Letter height', 'magnet.textH', 6, 60, 0.5, 'mm', { hint: 'The height of a capital letter in the first line.' }),
+        G.kind !== 'monogram' && G.line2 ? slider('Second line size', 'magnet.line2Ratio', 0.25, 1, 0.01, '×') : null,
+        slider('Letter spacing', 'magnet.spacing', -2, 4, 0.1, ''), slider('Boldness', 'magnet.bold', 0, 2, 0.1, 'mm', { hint: 'Off by default. Thin script fonts at small sizes print better a little bolder.' })),
+      sec('Copies', slider('How many', 'magnet.copies', 1, 30, 1, '', { hint: 'Copies share plates, as many as fit.' })),
+    ];
+  };
+  P.g_shape = () => {
+    const G = S().magnet;
+    return [
+      ...head('Shape & edge', 'Cut out round the design, or on a shape.'),
+      sec('Shape', cards('magnet.shape', { cutout: 'Cut-out', circle: 'Circle', square: 'Rounded square', oval: 'Oval', hexagon: 'Hexagon', heart: 'Heart', tag: 'Luggage tag' }, id => shapeIcon({
+        cutout: '<path d="M8 30 Q12 14 20 22 T32 18 T42 28 Q36 36 24 32 T8 30Z" fill="FILL"/>', circle: '<circle cx="24" cy="24" r="17" fill="FILL"/>',
+        square: '<rect x="8" y="10" width="32" height="28" rx="6" fill="FILL"/>', oval: '<ellipse cx="24" cy="24" rx="19" ry="13" fill="FILL"/>',
+        hexagon: '<path d="M24 6 L40 15 V33 L24 42 L8 33 V15Z" fill="FILL"/>', heart: '<path d="M24 40 C8 28 6 18 14 12 C19 9 23 12 24 15 C25 12 29 9 34 12 C42 18 40 28 24 40Z" fill="FILL"/>',
+        tag: '<path d="M6 24 L14 12 H42 V36 H14Z" fill="FILL"/>',
+      }[id], 'currentColor')),
+        slider('Border round the design', 'magnet.border', 1, 12, 0.5), G.shape === 'square' ? slider('Corner rounding', 'magnet.corner', 0, 20, 0.5) : null),
+      sec('Edge', cards('magnet.edge', { none: 'None', line: 'Line', double: 'Double line', dots: 'Dots' }, id => shapeIcon({
+        none: '<rect x="8" y="10" width="32" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".4"/>',
+        line: '<rect x="8" y="10" width="32" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="3"/>',
+        double: '<rect x="7" y="9" width="34" height="30" rx="7" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="13" y="15" width="22" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+        dots: '<g fill="currentColor">' + [[10, 12], [18, 12], [26, 12], [34, 12], [38, 20], [38, 28], [34, 36], [26, 36], [18, 36], [10, 36], [10, 28], [10, 20]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2"/>`).join('') + '</g>',
+      }[id], '')),
+        G.edge !== 'none' ? slider('Edge width', 'magnet.edgeW', 0.8, 3, 0.1) : null),
+      sec('Thickness', slider('Magnet thickness', 'magnet.thick', 1.6, 8, 0.2, 'mm', { hint: 'With the magnet inside it grows by itself if the magnet needs more room.' }), slider('Raised by', 'magnet.raise', 0.6, 3, 0.1)),
+    ];
+  };
+  P.g_magnet = () => {
+    const G = S().magnet, res = ui.result(), n = res?.pieces?.[0]?.magnets ?? 0;
+    return [
+      ...head('Magnet', 'Round neodymium disc magnets, hidden inside or in a pocket, or magnet tape on a flat back.'),
+      sec('Where the magnet goes', cards('magnet.magnet', { inside: 'Hidden inside', pocket: 'Pocket on the back', tape: 'Flat back (tape)' }, id => emojiIcon({ inside: '🧲', pocket: '⭕', tape: '🎞️' }[id])),
+        hint({ inside: 'The printer pauses just before the layer that covers the holes: drop a magnet into each and press Resume. The Bambu Studio file already has the pause. All magnets should face the same way.', pocket: 'An open pocket on the back. Press or glue a magnet in after printing. No pause.', tape: 'A flat back for magnet tape or sheet. Thinner and quicker, with no pause.' }[G.magnet])),
+      G.magnet !== 'tape' ? sec('Magnet size',
+        segmented('magnet.magD', { 6: '6 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm', 15: '15 mm', 20: '20 mm' }),
+        segmented('magnet.magT', { 1: '1 mm', 1.5: '1.5', 2: '2 mm', 3: '3 mm', 5: '5 mm' }),
+        hint('Diameter × thickness of your magnets. 10 × 2 mm discs are a common, cheap size.'),
+        segmented('magnet.magN', { 0: 'Auto', 1: '1', 2: '2', 3: '3' }), hint(`${n} magnet${n === 1 ? '' : 's'} in each.`),
+        G.magnet === 'inside' ? slider('Layers behind the magnet', 'magnet.seal', 1, 4, 1, '', { hint: 'Fewer layers hold the fridge more strongly; 2 layers (0.4 mm) is a good balance.' }) : null,
+        slider('Hole clearance', 'magnet.tol', 0.05, 0.4, 0.05)) : null,
+    ];
+  };
+  P.g_colors = () => {
+    const G = S().magnet, ams = amsOn('magnet');
+    return [...head('Colours', 'The magnet in one colour, the raised design in another.'),
+      sec('Colours', row('Magnet', colorPicker('magnet.color')), row('Text', colorPicker('magnet.textColor', { allowNone: true, noneLabel: 'Same' })),
+        ams && G.kind !== 'text' ? row(G.kind === 'monogram' ? 'Big letter' : 'Icon', colorPicker('magnet.iconColor', { allowNone: true, noneLabel: 'Same' })) : null,
+        ams && G.edge !== 'none' ? row('Edge', colorPicker('magnet.edgeColor', { allowNone: true, noneLabel: 'Same' })) : null,
+        hint(ams ? AMS_HINT : 'Without an AMS the raised design is one colour: the edge and icon take the text\'s colour.')),
+    ];
+  };
+
   // ---------------- cake topper + event set
   P.e_topper = () => {
     const E = S().party;
@@ -386,6 +456,7 @@ export function itemPanels(ui) {
     pot: ['Prints standing up with no supports.', 'For a real plant pot that gets watered, PETG is better than PLA.', 'The saucer prints on its own plate.'],
     bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'A felt or rubber pad under the foot stops it sliding.', 'For heavy books, use 4 walls and 25% infill.'],
     keychain: ['Thread a split ring or ball chain through the hole.', 'Thin layers (0.12–0.16 mm) make script names crisp.'],
+    magnet: ['Prints face up with no supports.', 'Use round neodymium disc magnets; measure yours, the hole is 0.15 mm wider by default. All magnets should face the same way.', 'A hidden magnet holds best under 2 layers (0.4 mm). Thicker covers are stronger but hold less.'],
     party: ['Everything prints flat with no supports. Thin layers (0.12–0.16 mm) make script letters crisp.', 'PLA is not food-safe: wrap the prongs in a little cling film, or slide them into drinking straws, before they go into the cake.', 'Glitter or silk filament makes a topper look shop-bought.'],
   };
   // where the printer pauses for a filament swap (colours that change by height, without an AMS)
@@ -393,7 +464,7 @@ export function itemPanels(ui) {
     const list = pauseHeights(res, S().fit.printer);
     if (!list.length) return [];
     const bambu = isBambu(S().fit.printer);
-    return [h('div', { class: 'hint' }, h('b', {}, 'Filament swaps'), h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, ...list.map(p => h('li', {},
+    return [h('div', { class: 'hint' }, h('b', {}, list.some(p => p.magnet) ? 'Pauses' : 'Filament swaps'), h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, ...list.map(p => p.magnet ? h('li', {}, `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, drop a magnet into each hole (all facing the same way)`) : h('li', {},
       `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, load `, h('span', { class: 'dot', style: { background: p.color, display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', verticalAlign: 'middle', border: '1px solid #0004' } }), ` ${p.color}`))),
       bambu ? 'The Bambu Studio file already has these pauses. When the printer stops, unload the filament, load the next colour and press Resume.'
         : 'In your slicer, add a pause (or "colour change") at these heights in the layer preview, assuming 0.2 mm layers.')];

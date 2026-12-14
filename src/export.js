@@ -221,6 +221,11 @@ export function pauseHeights(result, printerId = 'a2l') {
     const n = Math.max(0, Math.ceil((l.z - first) / lh - 1e-6)) + 1;
     out.push({ plate: +plate, z: +(first + n * lh).toFixed(3), from: l.z, color: l.color });
   }
+  // fridge magnets: stop just before the layer that covers the magnet holes, to drop the magnets in
+  for (const [plate, m] of Object.entries(result.magnetPauses || {})) {
+    const n = Math.max(0, Math.ceil((m.z - first) / lh - 1e-6)) + 1;
+    out.push({ plate: +plate, z: +(first + n * lh).toFixed(3), from: m.z, color: m.color, magnet: true, n: m.n });
+  }
   return out.sort((a, b) => a.plate - b.plate || a.z - b.z);
 }
 // Bambu Studio "Add pause" at those layers (type 1 = pause; M400 U1 is the printer's pause command)
@@ -229,7 +234,7 @@ function pauseXML(result, printerId) {
   if (!list.length) return null;
   const byPlate = new Map();
   for (const p of list) { if (!byPlate.has(p.plate)) byPlate.set(p.plate, []); byPlate.get(p.plate).push(p); }
-  const plates = [...byPlate.entries()].map(([pl, ps]) => `<plate>\n<plate_info id="${pl + 1}"/>\n${ps.map(p => `<layer top_z="${p.z}" type="1" extruder="1" color="${p.color.toUpperCase()}" extra="" gcode="M400 U1"/>`).join('\n')}\n<mode value="SingleExtruder"/>\n</plate>`);
+  const plates = [...byPlate.entries()].map(([pl, ps]) => `<plate>\n<plate_info id="${pl + 1}"/>\n${ps.map(p => `<layer top_z="${p.z}" type="1" extruder="1" color="${p.color.toUpperCase()}" extra="${p.magnet ? 'Insert the magnets' : ''}" gcode="M400 U1"/>`).join('\n')}\n<mode value="${result.pauses?.[pl] || !result.ams ? 'SingleExtruder' : 'MultiAsSingle'}"/>\n</plate>`);
   return `<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n${plates.join('\n')}\n</custom_gcodes_per_layer>\n`;
 }
 

@@ -57,6 +57,7 @@ const P = {
   pot: 'M5 9h14l-1.5 11h-11Z M4 6h16v3H4z',
   bookend: 'M4 20h16 M5 20V8l5-4v16 M14 20V9h5v11',
   keychain: 'M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M12 13v8 M12 17h3 M12 20h2',
+  magnet: 'M6 4h4v8a2 2 0 0 0 4 0V4h4v8a6 6 0 0 1-12 0Z M6 8h4 M14 8h4',
 };
 
 // emoji the option cards used, mapped to an icon (anything else falls back to a plain circle)
@@ -67,7 +68,7 @@ export const ICON_FOR = {
   '💗': 'heart', '∅': 'none', '⭕': 'none', '✕': 'none', '🔦': 'flashlight', '🔑': 'key', '🪝': 'hook', '🧲': 'magnet', '✨': 'pattern',
   '🌟': 'halo', '🎂': 'cake', '🔢': 'number', '🪑': 'chair', '🫓': 'tag', '⌒': 'frame', '🍰': 'cake', '⬤': 'capClosed', '◯': 'capOpen', '▮▮': 'glue', '⧓': 'dovetail',
 };
-export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain', party: 'cake' };
+export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain', magnet: 'magnet', party: 'cake' };
 
 const NS = 'http://www.w3.org/2000/svg';
 export function icon(name, size = 18, cls = 'ico') {

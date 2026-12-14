@@ -45,6 +45,12 @@ export const PAGES = {
     description: 'Make 3D-printable name keychains: type a list of names to get a whole set on one plate. Free, no account. Download print-ready 3MF and STL files.',
     blurb: 'Name keychains. Type a list of names to make a whole set on one plate.',
   },
+  magnet: {
+    slug: 'fridge-magnet', label: 'Fridge magnets',
+    title: 'Free 3D printable fridge magnet maker — CreateForPrint',
+    description: 'Make 3D-printable fridge magnets with a name, a monogram or an icon. The magnet hides inside or sits in a pocket. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'A name, a monogram or an icon with words, with the magnet hidden inside.',
+  },
   party: {
     slug: 'cake-topper', label: 'Cake topper & party set',
     title: 'Free 3D printable cake topper, place card and table number maker — CreateForPrint',

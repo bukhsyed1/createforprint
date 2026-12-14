@@ -1,8 +1,8 @@
 # CreateForPrint
 
-> CreateForPrint is a free design tool that runs in the browser. People design personalised 3D prints — name signs, LED table lamps, desk organizers, letter toy shelves, pen and plant pots, bookends, keychains and cake toppers — and download print-ready 3MF files for Bambu Studio, 3MF files for other slicers, or STL files. No account, no sign-up; designs stay on the user's computer.
+> CreateForPrint is a free design tool that runs in the browser. People design personalised 3D prints — name signs, LED table lamps, desk organizers, letter toy shelves, pen and plant pots, bookends, keychains, fridge magnets and cake toppers — and download print-ready 3MF files for Bambu Studio, 3MF files for other slicers, or STL files. No account, no sign-up; designs stay on the user's computer.
 
-Everything is designed with the mouse: pick a product on the home page (each has its own designer page), start from one of 116 templates or from scratch, type a name, choose fonts, shapes, surface textures, decorations and colours, and export. Every design prints in one colour by default; second colours are optional and need an AMS or a filament swap. Pieces are laid out on print plates for the chosen printer (26 popular models from Bambu Lab, Prusa, Creality, Elegoo, Anycubic, QIDI, Sovol, Flashforge and Voron, or a custom bed). Bambu Lab printers get a ready Bambu Studio 3MF; the others get a 3MF for PrusaSlicer, OrcaSlicer, Creality Print or Cura.
+Everything is designed with the mouse: pick a product on the home page (each has its own designer page), start from one of 124 templates or from scratch, type a name, choose fonts, shapes, surface textures, decorations and colours, and export. Every design prints in one colour by default; second colours are optional and need an AMS or a filament swap. Pieces are laid out on print plates for the chosen printer (26 popular models from Bambu Lab, Prusa, Creality, Elegoo, Anycubic, QIDI, Sovol, Flashforge and Voron, or a custom bed). Bambu Lab printers get a ready Bambu Studio 3MF; the others get a 3MF for PrusaSlicer, OrcaSlicer, Creality Print or Cura.
 
 The page registers WebMCP tools (navigator.modelContext) so an in-browser agent can list products and templates, load a template, set the name, change options, read the design and start an export.
 
@@ -16,6 +16,7 @@ The page registers WebMCP tools (navigator.modelContext) so an in-browser agent 
 - [Pen or plant pot designer](https://createforprint.com/pot/): a pen cup or planter with a name, in many shapes and surface textures
 - [Bookends designer](https://createforprint.com/bookends/): a pair of bookends shaped as letters, or panels with a name on the outside
 - [Keychains designer](https://createforprint.com/keychains/): name keychains. Type a list of names to make a whole set on one plate
+- [Fridge magnet designer](https://createforprint.com/fridge-magnet/): a name, a monogram or an icon with words, with the magnet hidden inside or in a pocket
 - [Cake topper & party set designer](https://createforprint.com/cake-topper/): a cake topper with matching place cards and table numbers on stands
 - [Home page as Markdown](https://createforprint.com/index.md): a text summary of the home page
 - [About](https://createforprint.com/about.html): what CreateForPrint is, who it is for, and common questions

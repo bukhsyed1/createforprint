@@ -51,7 +51,7 @@ export function licenceInfo(state) {
 }
 
 const PRODUCT = {
-  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
+  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', magnet: 'Fridge magnet', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
 };
 
 // Everything the Project tab and the PDF need, as plain data.
@@ -75,7 +75,7 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
     if (r) { r.count++; if (!r.plates.includes(p.plate)) r.plates.push(p.plate); } else rows.push({ ...p, key, count: 1, plates: [p.plate] });
   }
   const plates = [...new Set(pieces.map(p => p.plate))].sort((a, b) => a - b);
-  const pauses = pauseHeights(result, state.fit?.printer);
+  const allPauses = pauseHeights(result, state.fit?.printer), pauses = allPauses.filter(p => !p.magnet), magnetStops = allPauses.filter(p => p.magnet);
   const ams = !!result.ams || (!pauses.length && result.pieces.some(pc => !pc.layers && new Set(pc.parts.map(p => String(p.color).toLowerCase())).size > 1));
   const supports = pieces.some(p => p.supports);
 
@@ -101,6 +101,9 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
     extras.push('Screws for the keyholes, or strong double-sided tape');
   } else if (product === 'keychain') {
     extras.push('A split ring or ball chain');
+  } else if (product === 'magnet') {
+    const G = state.magnet || {}, n = result.pieces.reduce((s, pc) => s + (pc.magnets || 0), 0);
+    extras.push(G.magnet === 'tape' ? 'Magnet tape or sheet for the back' : `${n} round neodymium magnet${n > 1 ? 's' : ''}, ${G.magD} × ${G.magT} mm`);
   } else if (product === 'party' && state.party?.topper) {
     extras.push('Cling film or drinking straws for the cake topper prongs (PLA is not food-safe)');
   }
@@ -113,6 +116,7 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
   else if (plates.length > 1) print.push(`There are ${plates.length} plates. Slice all plates and print them one after another.`);
   if (ams) print.push('Some pieces use several colours. Load the colours into the AMS in the order of the filament list in Bambu Studio (or re-map them on the Prepare tab).');
   if (pauses.length) print.push(`The printer pauses ${pauses.length === 1 ? 'once' : pauses.length + ' times'} for a filament change (see the list below). When it stops, unload the filament, load the next colour and press Resume.`);
+  for (const m of magnetStops) print.push(`Plate ${m.plate + 1}: the printer pauses at ${m.z.toFixed(2)} mm, just before the layer that closes the magnet holes. Drop a magnet into each hole (${m.n} per magnet; all facing the same way, so they stick to the fridge), then press Resume.`);
   print.push(supports ? 'Supports are already switched on only for the pieces that need them. Everything else prints without supports.' : 'Every piece is already turned the best way up and prints without supports.');
   print.push('PLA is fine for everything. 0.2 mm layers and the default 15% infill work well.');
 
@@ -149,16 +153,17 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
       pot: ['If there is a saucer, set the pot in it.', 'For a real plant that gets watered, print in PETG.'],
       bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'Add a felt pad under the foot so it does not slide.'],
       keychain: ['Thread a split ring or ball chain through the hole.'],
+      magnet: [state.magnet?.magnet === 'pocket' ? 'Glue a magnet into each pocket on the back with a drop of super glue.' : state.magnet?.magnet === 'tape' ? 'Stick magnet tape across the back.' : 'Nothing to put together: the magnets are sealed inside.'],
       party: ['Press each text piece into the pocket in its backing (pieces marked "press in"); a small drop of super glue makes it permanent.', 'Slide the tongue under each place card and table number into the slot of its stand.', 'Wrap the cake topper prongs in cling film or slide them into straws, then push the topper into the cake.'],
     };
     if (product !== 'party' && pieces.some(p => p.glued)) build.push('Press or glue the separate pieces onto the front. A small drop of super glue makes them permanent.');
     build.push(...(ITEM_STEPS[product] || []).filter(s => pieces.some(p => p.glued) || !/glue on|press in/.test(s)));
   }
 
-  const set = (product === 'keychain' || product === 'party') && pieces.length > 1; // a set of separate keychains has no single finished size
+  const set = (product === 'keychain' || product === 'party' || product === 'magnet') && pieces.length > 1; // a set of separate keychains has no single finished size
   if (set) overall = null;
   const [W, D, H] = overall || [0, 0, 0];
-  const summary = `${set ? (product === 'party' ? `Party set of ${pieces.length} pieces` : `${pieces.length} keychains`) : PRODUCT[product] || 'Design'} made with CreateForPrint (createforprint.com). ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
+  const summary = `${set ? (product === 'party' ? `Party set of ${pieces.length} pieces` : product === 'magnet' ? `${pieces.length} fridge magnets` : `${pieces.length} keychains`) : PRODUCT[product] || 'Design'} made with CreateForPrint (createforprint.com). ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
     (W ? ` Finished size about ${mm(W)} × ${mm(D)} × ${mm(H)} mm (${inch(W)} × ${inch(D)} × ${inch(H)} in, ${dims}).` : '');
   const plateList = plates.map(n => ({
     plate: n,

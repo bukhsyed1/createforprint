@@ -1,7 +1,7 @@
 // The personalised products besides the sign and the lamp. Each keeps its own design in state[id],
 // so switching between products never loses a design. Pure data: used by the app and the worker.
 
-export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'party'];
+export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'party'];
 export const isItem = p => ITEM_IDS.includes(p);
 
 // Every product the app makes, in the order the product picker shows them.
@@ -12,6 +12,7 @@ export const PRODUCTS = {
   shelf:     { label: 'Letter shelf',   short: 'Shelf',     emo: '🚗', desc: 'Hollow wall letters with shelves for toy cars, figures or treasures. One letter per print.' },
   pot:       { label: 'Pen or plant pot', short: 'Pot',     emo: '🪴', desc: 'A round or angular cup with a name around it. Plant pots get a drain hole and a saucer.' },
   bookend:   { label: 'Bookends',       short: 'Bookends',  emo: '📚', desc: 'A pair of bookends shaped as letters, or panels with a name on the outside.' },
+  magnet:    { label: 'Fridge magnets', short: 'Magnet', emo: '🧲', desc: 'A name, a monogram or an icon with words, with the magnet hidden inside.' },
   keychain:  { label: 'Keychains',      short: 'Keychain',  emo: '🔑', desc: 'Name keychains. Type a list of names to make a whole set on one plate.' },
   party:     { label: 'Cake topper & party set', short: 'Party', emo: '🎂', desc: 'A cake topper, place cards and table numbers in one matching style, for birthdays and weddings.' },
 };
@@ -19,7 +20,7 @@ export const PRODUCTS = {
 // a short file name for the current item: "organizer_Karsyn"
 export function itemTitle(st) {
   const o = st[st.product] || {};
-  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : o.text;
+  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : st.product === 'magnet' ? o.line1 : o.text;
   return (st.product + '_' + (words || '').trim()).replace(/\W+/g, '_').replace(/_+$/, '');
 }
 
@@ -62,6 +63,12 @@ export function defaultItems() {
       border: 2.6, thick: 2.4, raise: 1.4, ring: 'left', ringD: 4.5, copies: 1,
       color: '#ffffff', textColor: '', midColor: '', deco: deco(), printMode: 'noams',
     },
+    magnet: {
+      kind: 'text', line1: 'Jessica', line2: '', icon: 'heart', iconSize: 1, iconAt: 'top', font: 'pacifico', font2: '', textH: 16, line2Ratio: 0.45, spacing: 0, bold: 0,
+      shape: 'cutout', border: 3, corner: 8, edge: 'none', edgeW: 1.2, thick: 3.6, raise: 1.2, copies: 1,
+      magnet: 'inside', magD: 10, magT: 2, magN: 0, seal: 2, tol: 0.15,
+      color: '#e8505b', textColor: '#ffffff', iconColor: '', edgeColor: '', printMode: 'noams',
+    },
     party: {
       topper: true, topSmall: 'Happy Birthday', topMain: 'Emma', topW: 150, prongs: 2, prongLen: 60,
       cards: false, names: 'Olivia\nNoah\nAva\nLiam', cardH: 12,
@@ -80,6 +87,7 @@ export const ITEM_SIZE = {
   pot:       { label: 'Height of the pot', dim: 2, range: [30, 320], keys: [['dia', 30, 300], ['height', 30, 320], ['textH', 5, 200], ['corner', 2, 80]] },
   bookend:   { label: 'Height of the bookends', dim: 2, range: [60, 320], keys: [['height', 60, 320], ['footLen', 40, 250], ['panelW', 40, 300], ['textH', 10, 300], ['corner', 2, 80]] },
   keychain:  { label: 'Height of a capital letter', dim: null, range: [5, 30], keys: [['textH', 5, 30]] },
+  magnet:    { label: 'Height of a capital letter', dim: null, range: [6, 60], keys: [['textH', 6, 60]] },
   party:     { label: 'Width of the cake topper', dim: null, range: [60, 260], keys: [['topW', 60, 260], ['cardH', 6, 30], ['tableH', 20, 120]] },
 };
 
@@ -102,6 +110,14 @@ export const ITEM_TEMPLATES = [
   T('pot', 'Hexagon plant pot', '🌵', 'Six-sided pot with a drain hole and a saucer.', { use: 'plant', shape: 'hex', text: 'Mia', font: 'fredoka-700', color: '#f5f0e6', dia: 110, height: 95, textH: 16 }),
   T('bookend', 'Initial bookends', '🔠', 'Two big letters that hold up the books.', {}),
   T('bookend', 'Arch bookends', '🌈', 'Arch panels with a raised name on the outside.', { shape: 'arch', left: 'Olivia', right: 'Books', caps: false, font: 'pacifico', textH: 26, color: '#9b6dd6', deco: { type: 'star', size: 1, color: '', where: 'end' } }),
+  T('magnet', 'Name magnet', '🧲', 'A script name cut out round its letters, the magnet sealed inside.', {}),
+  T('magnet', 'Year magnet', '📅', 'A name with a year under it on a rounded square with a raised edge.', { line1: 'The Parkers', line2: 'EST. 2026', font: 'great-vibes', font2: 'anton', textH: 14, line2Ratio: 0.5, shape: 'square', edge: 'line', color: '#2f3640', textColor: '#f5f0e6' }),
+  T('magnet', 'Monogram magnet', '🔠', 'A big first letter with the name under it, on a circle with a double edge.', { kind: 'monogram', line1: 'Amelia', font: 'titan-one', font2: 'pacifico', textH: 14, shape: 'circle', edge: 'double', color: '#f5f0e6', textColor: '#e8505b' }),
+  T('magnet', 'Heart magnet', '💗', 'A name on a heart with a dotted edge.', { line1: 'Mia', font: 'pacifico', textH: 14, shape: 'heart', edge: 'dots', color: '#f49ac1', textColor: '#ffffff' }),
+  T('magnet', 'Travel souvenir', '✈️', 'An icon over a place and a year, on a luggage tag.', { kind: 'icon', icon: 'sun', line1: 'Maldives', line2: '2026', font: 'lobster', font2: 'anton', textH: 10, shape: 'tag', edge: 'line', color: '#4fa3e0', textColor: '#ffffff' }),
+  T('magnet', 'Pet magnet', '🐾', 'A paw beside your pet\'s name, cut out round both.', { kind: 'icon', icon: 'paw', iconAt: 'left', line1: 'Biscuit', font: 'fredoka-700', textH: 14, color: '#8a5a3b', textColor: '#f5f0e6' }),
+  T('magnet', 'Christmas magnet set', '🎄', 'A tree over the year, a set of six for gifts.', { kind: 'icon', icon: 'tree', line1: 'Merry Christmas', line2: '2026', font: 'great-vibes', font2: 'anton', textH: 9, shape: 'oval', edge: 'dots', copies: 6, color: '#2e7d4f', textColor: '#ffffff' }),
+  T('magnet', 'Tape-back magnet', '🎞️', 'A flat back for magnet tape: thinner and quicker, no pause.', { magnet: 'tape', thick: 2.4, shape: 'square', edge: 'line', line1: 'Home', font: 'titan-one', color: '#f2c230', textColor: '#2f3640' }),
   T('keychain', 'Party favour set', '🎉', 'A list of names, each on its own keychain.', {}),
   T('keychain', 'Heart tag', '💖', 'A rounded tag with a name and a heart.', { names: 'Sophia', style: 'tag', font: 'fredoka-700', color: '#f49ac1', deco: { type: 'heart', size: 1, color: '', where: 'end' } }),
   T('party', 'Birthday cake topper', '🎂', 'A script name under "Happy Birthday", on two prongs.', {}),

@@ -13,6 +13,7 @@ CreateForPrint (https://createforprint.com/) is a free design tool that runs in 
 | [Pen or plant pot](https://createforprint.com/pot/) | A cup with a name on the front, in many shapes and surface textures; plant pots get a drain hole and a saucer |
 | [Bookends](https://createforprint.com/bookends/) | A pair shaped as letters, or panels with a name on the outside |
 | [Keychains](https://createforprint.com/keychains/) | Name keychains: type a list of names to make a whole set on one plate |
+| [Fridge magnets](https://createforprint.com/fridge-magnet/) | A name, monogram or icon magnet with the magnet hidden inside |
 | [Cake topper & party set](https://createforprint.com/cake-topper/) | A cake topper with matching place cards and table numbers |
 
 ## How it works
