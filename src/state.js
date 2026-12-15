@@ -135,6 +135,7 @@ export function migrate(s) {
     return b === undefined ? a : b;
   };
   const m = merge(d, s);
+  if (s?.layered && s.layered.tuck === undefined) m.layered.tuck = false; // older plaques keep their decorations whole
   if (s?.deco?.counts) m.deco.counts = { ...s.deco.counts }; // a design's own decoration counts replace the defaults
   while (m.names.length < 3) m.names.push(defaultName(m.names.length));
   // drop decorations that no longer exist (e.g. the one-colour rainbow)

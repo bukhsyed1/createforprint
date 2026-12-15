@@ -3,6 +3,7 @@ if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwa
 import { FONTS, fontById, registerPreviewFonts } from './fonts.js';
 import { defaultState, migrate, getPath, setPath, STYLES, SHAPES, PRINTERS, SWATCHES, themeDeco } from './state.js';
 import { MOTIFS, THEMES, oneColor } from './geom/motifs.js';
+import { LACE } from './geom/lace.js';
 // one-colour decorations first: they print as one solid piece with no small separate parts
 const MOTIF_ORDER = [...Object.keys(MOTIFS).filter(oneColor), ...Object.keys(MOTIFS).filter(t => !oneColor(t))];
 const motifLabels = () => Object.fromEntries(MOTIF_ORDER.map(k => [k, MOTIFS[k].label]));
@@ -481,7 +482,7 @@ function svg(viewBox, inner) { const s = document.createElementNS(svgNS, 'svg');
 function motifIcon(type) {
   const layers = icons[type];
   if (!layers) return svg('0 0 10 10', '');
-  const cols = state.deco.colors[type] || MOTIFS[type].colors;
+  const cols = state.deco.colors[type] || (MOTIFS[type] || LACE[type]).colors;
   const paths = layers.map(l => {
     const d = l.polys.map(p => 'M' + p.map(([x, y]) => `${(x).toFixed(3)},${(-y).toFixed(3)}`).join('L') + 'Z').join('');
     const c = cols[l.role] || '#999';

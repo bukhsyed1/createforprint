@@ -3,6 +3,7 @@
 // that lays it on the print bed, so every item prints without supports.
 import { warnFix } from './build.js';
 import { MOTIFS, makeMotif } from './motifs.js';
+import { LACE, makeLace } from './lace.js';
 
 
 // column-major 4×4 rotations (exact for multiples of 90°)
@@ -140,6 +141,7 @@ export function createItemBuilder(M, textCS) {
   // Returns null when nothing has another colour (then the item prints as one piece anyway).
   // fit: { depth, tol } turns glue-on pieces into fit-together pieces, as on the name sign: each piece gets
   // a key on its back (its own outline, depth deep) that presses into a pocket in the body, tol wider.
+  const ccw = p => p.reduce((a, v, i) => { const w = p[(i + 1) % p.length]; return a + v[0] * w[1] - w[0] * v[1]; }, 0) > 0; // an outer outline, not a hole
   function glueOn(body, front, cut, R, id, explode, fit = null) {
     front = front.filter(f => f.solid && vol(f.solid) > 1e-3);
     const bc = body.color.toLowerCase();
@@ -153,7 +155,8 @@ export function createItemBuilder(M, textCS) {
         const foot = s.slice(z0 + 0.05); // the piece's back, where it meets the body
         if (isEmpty(foot)) continue;
         pc.parts[0].solid = s.add(foot.extrude(fit.depth + 0.05).translate([0, 0, z0 - fit.depth])).transform(Rt);
-        pockets.push(foot.offset(fit.tol, 'Round').extrude(fit.depth + 0.15).translate([0, 0, z0 - fit.depth - 0.15]).transform(Rt));
+        const hole = pc.fillPocket ? CS.nonZero(foot.toPolygons().filter(ccw)) : foot;
+        pockets.push(hole.offset(fit.tol, 'Round').extrude(fit.depth + 0.15).translate([0, 0, z0 - fit.depth - 0.15]).transform(Rt));
         pc.label = pc.label.replace('(glue on)', '(press in)'); pc.pressIn = true;
       }
       if (pockets.length) pieces[0].parts[0].solid = pieces[0].parts[0].solid.subtract(MF.union(pockets));
@@ -168,14 +171,14 @@ export function createItemBuilder(M, textCS) {
       const s = f.solid.subtract(used); used = used.add(f.solid);
       if (vol(s) < 1e-3) continue;
       const c = f.color.toLowerCase(), key = f.group ? `${f.group}|${c}` : c; // a group keeps its own piece, even in a shared colour
-      if (!groups.has(key)) groups.set(key, { color: c, labels: [], solids: [] });
+      if (!groups.has(key)) groups.set(key, { color: c, labels: [], solids: [], fill: f.fill });
       const g = groups.get(key); if (!g.labels.includes(f.label)) g.labels.push(f.label); g.solids.push(s);
     }
     const pieces = [{ id, parts: [{ label: body.label, color: bc, solid: body.solid }], R: I4, explode: [0, 0, 0] }];
     let i = 0;
     for (const g of groups.values()) {
       const lab = g.labels.join(' + ');
-      pieces.push({ id: `${id}-glue${i++}`, label: `${lab} (glue on)`, parts: [{ label: lab, color: g.color, solid: g.solids.length > 1 ? MF.union(g.solids) : g.solids[0] }], R, explode, glued: true });
+      pieces.push({ id: `${id}-glue${i++}`, label: `${lab} (glue on)`, parts: [{ label: lab, color: g.color, solid: g.solids.length > 1 ? MF.union(g.solids) : g.solids[0] }], R, explode, glued: true, fillPocket: g.fill });
     }
     return pieces;
   }
@@ -1371,39 +1374,52 @@ export function createItemBuilder(M, textCS) {
     const frame = base.subtract(base.offset(-fw, 'Round'));
     const inner = base.offset(-fw, 'Round');
     // motifs scattered round the words, each kind rising through its own number of layers
-    const kinds = (G.decos || []).filter(d => d && d.type && d.type !== 'none' && MOTIFS[d.type]).slice(0, 4);
+    const motifOf = k => MOTIFS[k] || LACE[k];
+    const kinds = (G.decos || []).filter(d => d && d.type && d.type !== 'none' && motifOf(d.type)).slice(0, 4);
     const decos = [];
     if (kinds.length && G.count > 0) {
-      let free = inner.offset(-gap, 'Round').subtract(text.offset(gap + G.halo, 'Round'));
+      // tucked: decorations may run past the frame's inner edge, where the frame covers them
+      const words = text.offset(gap + G.halo, 'Round');
+      const free = (G.tuck ? inner.offset(-1, 'Round') : inner.offset(-gap, 'Round')).subtract(words);
       const fb = bnd(free);
       let seed = (G.seed | 0) * 7919 + 17; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       const shapes = new Map();
       const unit = k => {
         if (!shapes.has(k)) {
-          const ls = makeMotif(CS, k), m = CS.union(ls.map(l => l.cs)), b = bnd(m), f = c => c.translate([-b.cx, -b.cy]).scale(1 / Math.max(b.w, b.h));
+          const ls = LACE[k] ? makeLace(CS, k) : makeMotif(CS, k), m = CS.union(ls.map(l => l.cs)), b = bnd(m), f = c => c.translate([-b.cx, -b.cy]).scale(1 / Math.max(b.w, b.h));
           // each colour region as you see it from above: later regions sit on top of earlier ones
           const regions = ls.map((l, i) => ({ role: l.role || 'main', cs: f(i < ls.length - 1 ? l.cs.subtract(CS.union(ls.slice(i + 1).map(q => q.cs))) : l.cs) })).filter(r => !isEmpty(r.cs));
-          shapes.set(k, { all: f(m), regions });
+          const all = f(m);
+          // lace is placed by its plain outline (quick); the pierced shape is only cut once a spot is found
+          const sil = LACE[k] ? CS.nonZero(all.toPolygons().filter(ccw)).simplify(0.008) : all;
+          shapes.set(k, { all, sil, regions });
         }
         return shapes.get(k);
       };
+      // thickened regions may overlap: the later one keeps the shared strip
+      const cutRegions = rs => rs.map((r, i) => i < rs.length - 1 ? { ...r, cs: r.cs.subtract(CS.union(rs.slice(i + 1).map(q => q.cs))) } : r).filter(r => !isEmpty(r.cs));
       const want = Math.min(80, G.count | 0);
       // quick tests first: a circle round each motif keeps them apart; the exact outline is checked last
       const polys = free.toPolygons();
       const inside = (x, y) => { let c = 0; for (const P of polys) for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], q = P[j]; if ((a[1] > y) !== (q[1] > y) && x < (q[0] - a[0]) * (y - a[1]) / (q[1] - a[1]) + a[0]) c++; } return c % 2 === 1; };
       const placed = [];
+      let turn = 0, miss = 0; // a kind that finds no room after many tries gives way to the next
       for (let tries = 0; decos.length < want && tries < want * 60; tries++) {
-        const kd = kinds[decos.length % kinds.length];
+        if (++miss > 150) { turn++; miss = 0; }
+        const kd = kinds[(decos.length + turn) % kinds.length];
         const s = G.decoSize * (kd.size || 1) * (0.75 + 0.5 * rnd()), r = s * 0.5;
         const x = fb.min[0] + rnd() * fb.w, y = fb.min[1] + rnd() * fb.h;
         if (!inside(x, y) || placed.some(p => Math.hypot(p[0] - x, p[1] - y) < (p[2] + r) * 0.82 + gap)) continue;
-        const u = unit(kd.type), rot = (rnd() - 0.5) * 2 * (G.tilt ?? 25), place = c => c.scale(s).rotate(rot).translate([x, y]);
-        const m = place(u.all);
-        if (!isEmpty(m.subtract(free))) continue;
+        const u = unit(kd.type), rot = (rnd() - 0.5) * 2 * (G.tilt ?? 25), lace = LACE[kd.type];
+        const grow = lace ? Math.max(0, (0.9 - s * lace.rib) / 2) : 0; // bars of at least 0.9 mm, about two lines of plastic
+        const place = c => { let q = c.scale(s); if (grow > 0.01) q = q.offset(grow, 'Round'); q = q.rotate(rot).translate([x, y]); return G.tuck ? q.intersect(inner) : q; };
+        
+        const m = place(u.sil);
+        if (G.tuck ? m.area() < u.sil.area() * s * s * 0.6 || !isEmpty(m.intersect(words)) : !isEmpty(m.subtract(free))) continue;
         const near = decos.filter((d, i) => Math.hypot(placed[i][0] - x, placed[i][1] - y) < placed[i][2] + r + gap);
-        if (near.length && !isEmpty(m.offset(gap, 'Round').intersect(CS.union(near.map(d => d.cs))))) continue;
-        decos.push({ cs: m, h: Math.max(1, Math.min(N, kd.layers | 0 || 1)), kind: kd, ki: kinds.indexOf(kd), regions: u.regions.map(r => ({ role: r.role, cs: place(r.cs) })) });
-        placed.push([x, y, r]);
+        if (near.length && !isEmpty(m.offset(gap, 'Round').intersect(CS.union(near.map(d => d.sil))))) continue;
+        decos.push({ cs: lace ? place(u.all).simplify(0.04) : m, sil: m, h: Math.max(1, Math.min(N, kd.layers | 0 || 1)), kind: kd, ki: kinds.indexOf(kd), regions: cutRegions(u.regions.map(r => ({ role: r.role, cs: lace ? place(r.cs).simplify(0.04) : place(r.cs) }))) });
+        placed.push([x, y, r]); miss = 0;
       }
       if (decos.length < want * 0.6) warnFix(W, `Only ${decos.length} of ${want} decorations fit. Leave more room round the words, or make them smaller.`, { label: 'More room', set: { 'layered.room': Math.round(G.room * 1.3) } });
     }
@@ -1446,9 +1462,9 @@ export function createItemBuilder(M, textCS) {
       dc = 'layer';
     }
     // each kind of decoration: in one colour, or in its own several colours (a flower with a yellow middle)
-    const kindName = d => (MOTIFS[d.kind.type]?.label || 'Decoration').replace(' (1 color)', '');
+    const kindName = d => (motifOf(d.kind.type)?.label || 'Decoration').replace(' (1 color)', '');
     const decoBits = d => {
-      const M = MOTIFS[d.kind.type], name = kindName(d);
+      const M = motifOf(d.kind.type), name = kindName(d);
       if (dc === 'layer') return [{ color: col(d.h), cs: d.cs, label: name, group: `k${d.ki}` }];
       const multi = (d.kind.style || ((M?.roles.length || 1) > 1 ? 'multi' : 'one')) === 'multi' && d.regions.length > 1;
       if (!multi) return [{ color: (d.kind.color || (G.decoColors === 'one' && G.decoColor) || M?.colors?.main || col(d.h)).toLowerCase(), cs: d.cs, label: name, group: `k${d.ki}` }];
@@ -1461,11 +1477,13 @@ export function createItemBuilder(M, textCS) {
       // fit-together: each raised element prints flat in the colour of its top layer, and presses into a pocket
       // in the base. Elements in the base's colour print with the base.
       const els = [{ label: 'Frame', color: col(fH), cs: frame, h: fH }, { label: 'Words', color: col(tH), cs: textCS, h: tH }];
-      for (const d of decos) for (const bit of decoBits(d)) els.push({ label: bit.label, group: bit.group, color: bit.color, cs: bit.cs, h: d.h });
+      for (const d of decos) for (const bit of decoBits(d)) els.push({ label: bit.label, group: bit.group, color: bit.color, cs: bit.cs, h: d.h, fill: !!LACE[d.kind.type] });
       const same = els.filter(e => e.color === col(0)), other = els.filter(e => e.color !== col(0));
       let body = baseS;
       if (same.length) body = MF.union([body, ...same.map(e => e.cs.subtract(holes).extrude(e.h * lt).translate([0, 0, bt]))]);
-      const front = other.map(e => ({ label: e.label, group: e.group, color: e.color, solid: e.cs.subtract(holes).extrude(e.h * lt).translate([0, 0, bt]) }));
+      // openwork sits in one open pocket of its whole outline, not round dozens of tiny posts
+      const fillOk = !same.some(e => e.fill);
+      const front = other.map(e => ({ label: e.label, group: e.group, fill: e.fill && fillOk, color: e.color, solid: e.cs.subtract(holes).extrude(e.h * lt).translate([0, 0, bt]) }));
       const depth = Math.min(Math.max(0, G.pocket ?? 1.2), Math.max(0, bt - 0.8));
       const got = glueOn({ label: 'Base', color: col(0), solid: body }, front, MF.cube([1, 1, 1]).translate([0, 0, -500]), I4, 'layered', [0, 0, 6], depth > 0.2 ? { depth: onLayer(depth), tol: Math.max(0.05, G.pocketTol ?? 0.1) } : null);
       if (got) { pc.parts = got[0].parts; extra = got.slice(1); for (const e of extra) if (!/^(Frame|Words)/.test(e.label)) e.ownPlate = true; } // each kind of decoration, and each of its colours, on its own plate
