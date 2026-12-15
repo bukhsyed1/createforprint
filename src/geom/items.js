@@ -1143,8 +1143,8 @@ export function createItemBuilder(M, textCS) {
       const w = tb.w + 2 * pad + 4, hh = tb.h + 2 * pad + 4, notch = hh * 0.5;
       base = CS.hull([roundRect(w, hh, 3).translate([notch * 0.3, 0]), CS.circle(hh * 0.18, 32).translate([-w / 2 - notch * 0.2, 0])]);
     } else if (G.shape === 'bone') { // a dog bone: a bar with two round knobs at each end
-      const w = tb.w + 2 * pad + 2, hh = tb.h + 2 * pad, r = hh * 0.36;
-      base = CS.union([roundRect(w, hh * 0.78, hh * 0.2), ...[-1, 1].flatMap(sx2 => [-1, 1].map(sy => CS.circle(r, 48).translate([sx2 * w / 2, sy * hh * 0.28])))]);
+      const w = tb.w + 2 * pad + 2, hh = tb.h + 2 * pad, r = hh * 0.4; // the bar itself is tall enough for the design
+      base = CS.union([roundRect(w, hh, hh * 0.2), ...[-1, 1].flatMap(sx2 => [-1, 1].map(sy => CS.circle(r, 48).translate([sx2 * w / 2, sy * hh * 0.36])))]);
     } else if (G.shape === 'arch') { // a door-shaped arch: a rounded top over straight sides
       const w = tb.w + 2 * pad + 4, hh = tb.h + 2 * pad + 4, cap = Math.min(w / 2, hh * 0.45);
       base = CS.union([roundRect(w, hh, Math.min(G.corner, w / 4)), CS.circle(1, 128).scale([w / 2, cap]).translate([0, hh / 2 - 0.01])]).translate([0, -cap * 0.4]);
@@ -1198,6 +1198,15 @@ export function createItemBuilder(M, textCS) {
     const tb = mount === 'screws' ? { ...tb0, w: tb0.w + 4 * sr + 2 * Math.max(3, bd) } : tb0;
     const shapeOf = mount === 'screws' ? CS.union([top, CS.circle(sr + 1, 32).translate([-sx, 0]), CS.circle(sr + 1, 32).translate([sx, 0])]) : top;
     let base = outlineAround(G, tb, pad, shapeOf, H);
+    if (G.shape !== 'cutout') { // a curved or pointed shape can still cut a corner of the design: grow it until everything clears the edge line
+      const need = top.offset(edgeRoom + 0.8, 'Round');
+      const bh = bnd(base).h, dys = G.shape === 'heart' ? [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, 6, 7, 8, 9, 10, 11, 12].map(k => k * 0.025 * bh) : [0]; // a heart can also sit higher, so the design clears its notch
+      for (let i = 0; i < 40; i++) {
+        const b1 = i ? base.scale(1.03 ** i) : base, dy = dys.find(d => need.subtract(b1.translate([0, d])).area() <= 0.05);
+        if (dy === undefined && i < 39) continue;
+        base = b1.translate([0, dy || 0]); break;
+      }
+    }
     const shapeBase = base; // the face, before rings, stakes and ears are added
     // the edge: a raised line round the outside, two lines, or dots
     let edge = EMPTY();
