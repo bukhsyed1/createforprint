@@ -363,7 +363,8 @@ export function itemPanels(ui) {
   P.y_shape = () => {
     const L = S().layered;
     return [...head('Shape & layers', 'The outline, the frame round it, and how the layers stack.'),
-      sec('Shape', cards('layered.shape', { heart: 'Heart', circle: 'Circle', square: 'Rounded square', oval: 'Oval', hexagon: 'Hexagon', arch: 'Arch' }, id => shapeIcon({
+      sec('Shape', cards('layered.shape', { scallop: 'Lace oval', heart: 'Heart', circle: 'Circle', square: 'Rounded square', oval: 'Oval', hexagon: 'Hexagon', arch: 'Arch' }, id => shapeIcon({
+        scallop: '<ellipse cx="24" cy="24" rx="15" ry="12" fill="FILL"/>' + Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 6.283; return `<circle cx="${(24 + Math.cos(a) * 15).toFixed(1)}" cy="${(24 + Math.sin(a) * 12).toFixed(1)}" r="3.4" fill="FILL"/>`; }).join(''),
         heart: '<path d="M24 40 C8 28 6 18 14 12 C19 9 23 12 24 15 C25 12 29 9 34 12 C42 18 40 28 24 40Z" fill="FILL"/>', circle: '<circle cx="24" cy="24" r="17" fill="FILL"/>',
         square: '<rect x="8" y="10" width="32" height="28" rx="6" fill="FILL"/>', oval: '<ellipse cx="24" cy="24" rx="19" ry="13" fill="FILL"/>',
         hexagon: '<path d="M24 6 L40 15 V33 L24 42 L8 33 V15Z" fill="FILL"/>', arch: '<path d="M10 40 V22 A14 14 0 0 1 38 22 V40Z" fill="FILL"/>',

@@ -1122,6 +1122,12 @@ export function createItemBuilder(M, textCS) {
   function outlineAround(G, tb, pad, shapeOf, H) {
     let base;
     if (G.shape === 'circle') base = CS.circle(Math.hypot(tb.w, tb.h) / 2 + pad * 0.6 + 1, 128);
+    else if (G.shape === 'scallop') { // a lace-edged oval, like a doily or a locket: round bumps all the way round
+      const rx = tb.w / 2 * 1.2 + pad, ry = Math.max(tb.h / 2 * 1.9, rx * 0.62) + pad; // hugs the words, never flatter than about 5:3
+      const ell = CS.circle(1, 128).scale([rx, ry]), n = Math.max(16, Math.round(Math.PI * (rx + ry) / 14)), br = Math.PI * (rx + ry) / n * 0.62;
+      const bumps = Array.from({ length: n }, (_, i) => { const a2 = (i / n) * Math.PI * 2; return CS.circle(br, 32).translate([Math.cos(a2) * rx, Math.sin(a2) * ry]); });
+      base = CS.union([ell, ...bumps]);
+    }
     else if (G.shape === 'square') base = roundRect(tb.w + 2 * pad + 4, tb.h + 2 * pad + 4, G.corner);
     else if (G.shape === 'oval') { const rx = tb.w / 2 / Math.SQRT1_2 + pad, ry = tb.h / 2 / Math.SQRT1_2 + pad; base = CS.circle(1, 128).scale([rx, ry]); }
     else if (G.shape === 'hexagon') base = CS.circle(Math.max(tb.w, tb.h * 1.15) / 2 / 0.866 + pad, 6).rotate(30);
@@ -1351,7 +1357,7 @@ export function createItemBuilder(M, textCS) {
     if (isEmpty(text)) { warnFix(W, 'Type some words for the plaque.', null); return []; }
     { const b = bnd(text); text = text.translate([-b.cx, -b.cy]); }
     const tb = bnd(text), fw = Math.max(1.2, G.frameW);
-    let base = outlineAround({ ...G, shape: G.shape === 'heart' || G.shape === 'circle' || G.shape === 'square' || G.shape === 'oval' || G.shape === 'hexagon' || G.shape === 'arch' ? G.shape : 'square' }, tb, G.room + fw, text, H);
+    let base = outlineAround({ ...G, shape: G.shape === 'scallop' || G.shape === 'heart' || G.shape === 'circle' || G.shape === 'square' || G.shape === 'oval' || G.shape === 'hexagon' || G.shape === 'arch' ? G.shape : 'square' }, tb, G.room + fw, text, H);
     // standing in a stand, or on a shelf: a flat bottom edge wide enough to stand on
     if (G.mount === 'stand') {
       const b = bnd(base); let cut = b.min[1];
