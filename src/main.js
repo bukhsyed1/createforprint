@@ -998,7 +998,7 @@ P.lshape = () => {
     sec('Form',
       slider('Top width', 'lamp.taper', 0.6, 1.4, 0.01, '×', { hint: 'Below 1 the lamp gets narrower towards the top, above 1 wider.' }),
       slider('Twist', 'lamp.twist', -120, 120, 1, '°', { hint: 'Twists the shape (and the pattern) from bottom to top. Looks great on boxes and hexagons.' })),
-    sec('Wall', slider('Sleeve wall', 'lamp.wall', 1.2, 4, 0.1, 'mm', { hint: '2 mm is sturdy. Thinner walls make the cut-outs crisper.' })),
+    sec('Wall', slider('Sleeve wall', 'lamp.wall', 2, 4, 0.1, 'mm', { hint: '2.4 mm is sturdy. 2 mm is the thinnest that prints reliably.' })),
   ];
 };
 
@@ -1015,7 +1015,7 @@ P.lpattern = () => {
       hint(`Variation #${L.seed}. Each number gives a different arrangement of the same pattern.`),
       slider('Amount', 'lamp.density', 0.3, 2.5, 0.05, '×'),
       slider('Size of shapes', 'lamp.scale', 0.5, 2.5, 0.05, '×'),
-      slider('Line thickness', 'lamp.line', 1.2, 4, 0.1),
+      slider('Line thickness', 'lamp.line', 2, 4, 0.1),
       toggle('Upside down', 'lamp.flip')),
     sec('Solid edges',
       slider('Top edge', 'lamp.marginTop', 0, 40, 0.5), slider('Bottom edge', 'lamp.marginBottom', 0, 40, 0.5),

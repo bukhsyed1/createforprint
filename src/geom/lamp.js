@@ -92,7 +92,7 @@ export function createLampBuilder(M, textCS) {
     const twoDims = L.shape === 'rect' || L.shape === 'oval';
     const widen = s => ({ width: Math.min(220, Math.ceil(L.width * s + 1)), depth: twoDims ? Math.min(220, Math.ceil(L.depth * s + 1)) : L.depth });
     const setW = (s, label) => { const w = widen(s); return { label, set: { 'lamp.width': w.width, 'lamp.depth': w.depth } }; };
-    const t = L.wall, tol = L.tol, H = L.height;
+    const t = Math.max(2, L.wall), tol = L.tol, H = L.height; // thinner sleeves flex and fail on tall prints
     const glowOn = L.glow.on, td = L.glow.thick;
     const sleeveColor = L.sleeveColor, baseColor = L.baseColor || sleeveColor, capColor = L.capColor || sleeveColor, glowColor = L.glow.color;
 
@@ -148,8 +148,8 @@ export function createLampBuilder(M, textCS) {
 
     // keep every bit of the sleeve connected: bridge "islands" (letter centres, a ring cut off by a ridge line…)
     if (!isEmpty(holes)) {
-      // minimum web: wall strips thinner than ~1.1 mm between two cut-outs can't print, so they open up
-      const web = 0.55;
+      // minimum web: wall strips thinner than 2 mm between two cut-outs wobble and sag on a tall print, so they open up
+      const web = 1;
       holes = wrap(holes).offset(web, 'Miter', 2).offset(-web, 'Miter', 2).simplify(0.02).intersect(CS.square([P, H]));
       const tw = Math.max(1.6, t * 0.8);
       if (topSleeve) holes = turn(holes);

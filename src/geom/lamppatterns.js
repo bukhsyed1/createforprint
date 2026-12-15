@@ -21,7 +21,7 @@ function rngOf(seed) {
 export function lampHoles(CS, type, o) {
   const { P, v0, v1 } = o;
   const Hh = v1 - v0, A = P * Hh;
-  const s = o.scale, d = o.density, lw = Math.max(1.2, o.line);
+  const s = o.scale, d = o.density, lw = Math.max(2, o.line); // struts under 2 mm wobble and sag when printed upright
   const R = rngOf(o.seed);
   const rr = (a, b) => a + R() * (b - a);
   const out = [];
@@ -289,10 +289,13 @@ export function lampHoles(CS, type, o) {
       break;
     }
     case 'honeycomb': case 'diamonds': case 'triangles': case 'circles': case 'hearts': {
-      // honeycomb is turned to pointy-top cells: their top edges slope at 60°, so no flat bridges
-      // (turned, the cells repeat every cell width around the lamp)
-      const c0 = 10 * s, n = Math.max(1, Math.round(P / c0));
-      out.push(patternCells(CS, type, { min: [0, v0], max: [P, v1] }, P / n, Math.max(1.6, lw), type === 'honeycomb' ? 90 : 0));
+      // honeycomb uses flat-top cells: each cell's roof is a short flat bridge and the struts lean only 30° from
+      // upright. Pointy-top cells have long roof struts sloping 30° from flat, which sag and fail (seen in a real print).
+      // Flat-top cells repeat every cell·√3 around the lamp, so the cell is chosen to wrap seamlessly.
+      const c0 = 10 * s;
+      if (type === 'honeycomb') { const m = Math.max(1, Math.round(P / (c0 * Math.sqrt(3)))); out.push(patternCells(CS, type, { min: [0, v0], max: [P, v1] }, P / (m * Math.sqrt(3)), Math.max(2.4, lw), 0)); break; }
+      const n = Math.max(1, Math.round(P / c0));
+      out.push(patternCells(CS, type, { min: [0, v0], max: [P, v1] }, P / n, Math.max(2.4, lw), 0));
       break;
     }
     case 'motifs': {
