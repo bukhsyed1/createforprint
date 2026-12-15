@@ -1378,7 +1378,15 @@ export function createItemBuilder(M, textCS) {
       const fb = bnd(free);
       let seed = (G.seed | 0) * 7919 + 17; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       const shapes = new Map();
-      const unit = k => { if (!shapes.has(k)) { const m = motifCS(k), b = bnd(m); shapes.set(k, m.translate([-b.cx, -b.cy]).scale(1 / Math.max(b.w, b.h))); } return shapes.get(k); };
+      const unit = k => {
+        if (!shapes.has(k)) {
+          const ls = makeMotif(CS, k), m = CS.union(ls.map(l => l.cs)), b = bnd(m), f = c => c.translate([-b.cx, -b.cy]).scale(1 / Math.max(b.w, b.h));
+          // each colour region as you see it from above: later regions sit on top of earlier ones
+          const regions = ls.map((l, i) => ({ role: l.role || 'main', cs: f(i < ls.length - 1 ? l.cs.subtract(CS.union(ls.slice(i + 1).map(q => q.cs))) : l.cs) })).filter(r => !isEmpty(r.cs));
+          shapes.set(k, { all: f(m), regions });
+        }
+        return shapes.get(k);
+      };
       const want = Math.min(80, G.count | 0);
       // quick tests first: a circle round each motif keeps them apart; the exact outline is checked last
       const polys = free.toPolygons();
@@ -1389,11 +1397,12 @@ export function createItemBuilder(M, textCS) {
         const s = G.decoSize * (kd.size || 1) * (0.75 + 0.5 * rnd()), r = s * 0.5;
         const x = fb.min[0] + rnd() * fb.w, y = fb.min[1] + rnd() * fb.h;
         if (!inside(x, y) || placed.some(p => Math.hypot(p[0] - x, p[1] - y) < (p[2] + r) * 0.82 + gap)) continue;
-        const m = unit(kd.type).scale(s).rotate((rnd() - 0.5) * 2 * (G.tilt ?? 25)).translate([x, y]);
+        const u = unit(kd.type), rot = (rnd() - 0.5) * 2 * (G.tilt ?? 25), place = c => c.scale(s).rotate(rot).translate([x, y]);
+        const m = place(u.all);
         if (!isEmpty(m.subtract(free))) continue;
         const near = decos.filter((d, i) => Math.hypot(placed[i][0] - x, placed[i][1] - y) < placed[i][2] + r + gap);
         if (near.length && !isEmpty(m.offset(gap, 'Round').intersect(CS.union(near.map(d => d.cs))))) continue;
-        decos.push({ cs: m, h: Math.max(1, Math.min(N, kd.layers | 0 || 1)) });
+        decos.push({ cs: m, h: Math.max(1, Math.min(N, kd.layers | 0 || 1)), kind: kd, regions: u.regions.map(r => ({ role: r.role, cs: place(r.cs) })) });
         placed.push([x, y, r]);
       }
       if (decos.length < want * 0.6) warnFix(W, `Only ${decos.length} of ${want} decorations fit. Leave more room round the words, or make them smaller.`, { label: 'More room', set: { 'layered.room': Math.round(G.room * 1.3) } });
@@ -1428,25 +1437,53 @@ export function createItemBuilder(M, textCS) {
     // the layers
     const cols = G.colors || [];
     const col = i => (cols[i] || cols[cols.length - 1] || '#ffffff').toLowerCase();
-    const items = [{ label: 'Base', color: col(0), solid: baseS }];
     const tH = Math.max(1, Math.min(N, G.textLayers || N)), fH = Math.max(1, Math.min(N, G.frameLayers || N));
-    for (let k = 1; k <= N; k++) {
-      const on = [];
-      if (fH >= k) on.push(frame);
-      if (tH >= k) on.push(text.intersect(inner.offset(0.01)));
-      for (const d of decos) if (d.h >= k) on.push(d.cs);
-      if (!on.length) continue;
-      const cs = CS.union(on).subtract(holes);
-      items.push({ label: `Layer ${k}`, color: col(k), solid: cs.extrude(lt).translate([0, 0, bt + (k - 1) * lt]) });
+    const fit = G.printMode === 'fit', ams = G.printMode === 'ams';
+    // decorations: in the layer colours (works everywhere), all in one colour, or each in its own colours
+    let dc = G.decoColors || 'layer';
+    if (dc !== 'layer' && !fit && !ams && decos.length) {
+      warnFix(W, 'Decorations in their own colours need fit-together pieces or an AMS: with one spool they take the layer colours.', { label: 'Use fit-together pieces', set: { 'layered.printMode': 'fit' } });
+      dc = 'layer';
     }
-    const parts = colourParts(items);
-    const pc = { id: 'layered', label: 'Layered plaque', parts, R: I4, explode: [0, 0, 0], magnets: spots.length };
-    if (noAMS(G) && parts.length > 1) {
-      const bands = [{ z: 0, color: col(0) }];
-      for (let k = 1; k <= N; k++) bands.push({ z: bt + (k - 1) * lt, color: col(k) });
-      pc.layers = bands.filter((b, j) => !j || b.color !== bands[j - 1].color);
+    const decoBits = d => dc === 'layer' ? [{ color: col(d.h), cs: d.cs }]
+      : dc === 'one' ? [{ color: (G.decoColor || col(N)).toLowerCase(), cs: d.cs }]
+      : d.regions.map(r => ({ color: (d.kind.colors?.[r.role] || MOTIFS[d.kind.type]?.colors?.[r.role] || col(d.h)).toLowerCase(), cs: r.cs }));
+    const textCS = text.intersect(inner.offset(0.01));
+    const pc = { id: 'layered', label: 'Layered plaque', parts: null, R: I4, explode: [0, 0, 0], magnets: spots.length };
+    let extra = [];
+    if (fit) {
+      // fit-together: each raised element prints flat in the colour of its top layer, and presses into a pocket
+      // in the base. Elements in the base's colour print with the base.
+      const els = [{ label: 'Frame', color: col(fH), cs: frame, h: fH }, { label: 'Words', color: col(tH), cs: textCS, h: tH }];
+      for (const d of decos) for (const bit of decoBits(d)) els.push({ label: 'Decorations', color: bit.color, cs: bit.cs, h: d.h });
+      const same = els.filter(e => e.color === col(0)), other = els.filter(e => e.color !== col(0));
+      let body = baseS;
+      if (same.length) body = MF.union([body, ...same.map(e => e.cs.subtract(holes).extrude(e.h * lt).translate([0, 0, bt]))]);
+      const front = other.map(e => ({ label: e.label, color: e.color, solid: e.cs.subtract(holes).extrude(e.h * lt).translate([0, 0, bt]) }));
+      const depth = Math.min(Math.max(0, G.pocket ?? 1.2), Math.max(0, bt - 0.8));
+      const got = glueOn({ label: 'Base', color: col(0), solid: body }, front, MF.cube([1, 1, 1]).translate([0, 0, -500]), I4, 'layered', [0, 0, 6], depth > 0.2 ? { depth: onLayer(depth), tol: Math.max(0.05, G.pocketTol ?? 0.1) } : null);
+      if (got) { pc.parts = got[0].parts; extra = got.slice(1); }
+      else pc.parts = [{ label: 'Base', color: col(0), solid: body }];
+    } else {
+      const items = [{ label: 'Base', color: col(0), solid: baseS }];
+      for (let k = 1; k <= N; k++) {
+        const on = [];
+        if (fH >= k) on.push(frame);
+        if (tH >= k) on.push(textCS);
+        if (dc === 'layer') for (const d of decos) if (d.h >= k) on.push(d.cs);
+        if (!on.length) continue;
+        const cs = CS.union(on).subtract(holes);
+        items.push({ label: `Layer ${k}`, color: col(k), solid: cs.extrude(lt).translate([0, 0, bt + (k - 1) * lt]) });
+      }
+      if (dc !== 'layer') for (const d of decos) for (const bit of decoBits(d)) items.push({ label: 'Decorations', color: bit.color, solid: bit.cs.subtract(holes).extrude(d.h * lt).translate([0, 0, bt]) });
+      pc.parts = colourParts(items);
+      if (!ams && pc.parts.length > 1) {
+        const bands = [{ z: 0, color: col(0) }];
+        for (let k = 1; k <= N; k++) bands.push({ z: bt + (k - 1) * lt, color: col(k) });
+        pc.layers = bands.filter((b, j) => !j || b.color !== bands[j - 1].color);
+      }
     }
-    const pieces = [pc];
+    const pieces = [pc, ...extra];
     if (G.mount === 'stand') { // a foot with a slot leaning back 12°, so the plaque stands on a shelf
       const total = bt + N * lt, tol = Math.max(0.15, G.tol || 0.25), flat = bnd(base.intersect(CS.square([bb.w + 20, 1]).translate([bb.min[0] - 10, bb.min[1]])));
       const L = Math.max(40, Math.min(flat.w * 0.9, 120)), D = Math.max(36, total * 3 + 16), Hs = 12, sd = 9;

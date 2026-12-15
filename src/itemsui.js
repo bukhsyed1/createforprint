@@ -41,20 +41,20 @@ export function itemPanels(ui) {
     bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'Each colour prints on its own plate (no AMS needed). Text in its own colour prints flat, then presses into pockets in the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
     party: () => ({ fit: 'Text in a second colour prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the backing. A drop of glue makes it permanent.', noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
     ...Object.fromEntries(PLAQUES.map(q => [q, () => ({ fit: `The raised design in other colours prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the ${PLAQUE_WORDS[q]}. The edge, icon and text can each have their own colour.`, noams: 'Prints in one go with one spool. Raised text and edges in a second colour are their own band of layers: the printer pauses where they start, you swap the spool and press Resume. The edge and icon take the text\'s colour.', ams: 'The AMS changes colours by itself, so the edge and the icon can each have their own colour.' })])),
-    layered: () => ({ noams: 'Each layer is one colour, so it prints in one go with one spool: the Bambu Studio file pauses where each layer starts, you swap the spool and press Resume. Using the same colour for two layers in a row saves a swap.', ams: 'The AMS changes colour at each layer by itself. Expect more purge waste than swapping by layer, since every layer change is a colour change.' }),
+    layered: () => ({ fit: 'The words, the frame and each decoration print flat as their own pieces, one plate per colour (no AMS needed), then press into matching pockets in the base. Each takes the colour of its top layer, unless the decorations have their own colours. A drop of glue makes it permanent.', noams: 'Each layer is one colour, so it prints in one go with one spool: the Bambu Studio file pauses where each layer starts, you swap the spool and press Resume. Using the same colour for two layers in a row saves a swap.', ams: 'The AMS changes colour at each layer by itself. Expect more purge waste than swapping by layer, since every layer change is a colour change.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
   const BY_LAYER = { layered: true, keychain: true, pot: true, party: true, magnet: true, pettag: true, plant: true, gift: true, number: true };
   const howItPrints = p => {
     const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
-    if (p === 'party' || PLAQUES.includes(p)) { // three ways: fit-together pieces, swap by layer, or AMS
+    if (p === 'party' || p === 'layered' || PLAQUES.includes(p)) { // three ways: fit-together pieces, swap by layer, or AMS
       const fit = o.printMode === 'fit';
       return sec('How it prints',
         cards(`${p}.printMode`, { fit: 'Fit-together pieces', noams: 'One spool, swap by layer', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : id === 'fit' ? '🧩' : '🔁')),
         hint(HOW[p]()[o.printMode] || HOW[p]().noams),
         o.printMode === 'ams' && !multiColour(S().fit) ? h('div', { class: 'callout' }, colourNote(S().fit)) : null,
-        fit ? [slider('Pocket depth', `${p}.pocket`, 0, PLAQUES.includes(p) ? 3 : Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: PLAQUES.includes(p) ? `0 = no pocket: glue the pieces on flat. A deeper pocket makes the ${PLAQUE_WORDS[p]} a little thicker.` : '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
+        fit ? [slider('Pocket depth', `${p}.pocket`, 0, PLAQUES.includes(p) ? 3 : p === 'layered' ? Math.max(0.4, o.baseT - 0.8) : Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: p === 'layered' ? '0 = no pocket: glue the pieces on flat. The base thickness limits how deep it can go.' : PLAQUES.includes(p) ? `0 = no pocket: glue the pieces on flat. A deeper pocket makes the ${PLAQUE_WORDS[p]} a little thicker.` : '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
           slider('Fit clearance', `${p}.pocketTol`, 0.05, 0.4, 0.05)] : null);
     }
     return sec('How it prints',
@@ -390,7 +390,15 @@ export function itemPanels(ui) {
     return [...head('Decorations', 'Little motifs scattered round the words. Each kind rises through its own number of layers, which gives the stepped, papercut look.'),
       sec('Kinds', h('div', { class: 'btnrow' }, ...[0, 1, 2, 3].map(i => btn(`${i + 1}. ${label(i)}`, () => pick(i), i === decoSlot ? 'primary' : ''))), hint('Pick a kind to change it. Up to four kinds.')),
       sec(`Kind ${decoSlot + 1}`, cards(`layered.decos.${decoSlot}.type`, { none: 'None', ...Object.fromEntries(LAYER_DECOS.map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])) }, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
-        d.type !== 'none' ? [slider('Rises through', `layered.decos.${decoSlot}.layers`, 1, L.layers, 1, 'layers'), slider('Size', `layered.decos.${decoSlot}.size`, 0.4, 2, 0.05, '×')] : null),
+        d.type !== 'none' ? [slider('Rises through', `layered.decos.${decoSlot}.layers`, 1, L.layers, 1, 'layers'), slider('Size', `layered.decos.${decoSlot}.size`, 0.4, 2, 0.05, '×')] : null,
+        d.type !== 'none' && L.decoColors === 'own' ? (MOTIFS[d.type]?.roles || ['main']).map(role => row(role === 'main' ? 'Colour' : role === 'accent' ? 'Second colour' : 'Third colour', colorPicker(`layered.decos.${decoSlot}.colors.${role}`, {
+          value: d.colors?.[role] || MOTIFS[d.type].colors[role],
+          onSet: (path, v, commit) => { if (commit !== false) ui.update(s => { const k = s.layered.decos[decoSlot]; k.colors = { ...(k.colors || {}), [role]: v }; }); },
+        }))) : null),
+      sec('Decoration colours', segmented('layered.decoColors', { layer: 'Layer colours', one: 'One colour', own: 'Multi-colour' }),
+        hint({ layer: 'Each decoration takes the colour of the layer it reaches up to. Works with one spool.', one: 'All decorations in one colour of your choice. Needs fit-together pieces or an AMS.', own: 'Each decoration in its own colours, like a pink flower with a yellow middle. Pick each kind\'s colours above. Needs fit-together pieces or an AMS.' }[L.decoColors || 'layer']),
+        L.decoColors === 'one' ? row('Colour', colorPicker('layered.decoColor', { value: (L.colors || [])[L.layers] })) : null,
+        L.decoColors && L.decoColors !== 'layer' && L.printMode === 'noams' ? h('div', { class: 'btnrow' }, btn('Use fit-together pieces', () => set('layered.printMode', 'fit'), 'primary')) : null),
       sec('Scatter', slider('How many', 'layered.count', 0, 60, 1, ''), slider('Size', 'layered.decoSize', 5, 50, 0.5, 'mm'),
         slider('Space between', 'layered.gap', 0.8, 6, 0.2, 'mm'), slider('Space round the words', 'layered.halo', 0, 8, 0.5, 'mm'), slider('Tilt', 'layered.tilt', 0, 60, 1, '°'),
         h('div', { class: 'btnrow' }, btn('Shuffle', () => set('layered.seed', (L.seed | 0) + 1))), hint('Shuffle scatters them again.')),

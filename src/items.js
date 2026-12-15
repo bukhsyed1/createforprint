@@ -96,6 +96,7 @@ export function defaultItems() {
       line1: 'My Wife', line2: 'forever & always', line2At: 'below', line2Shift: 0, font: 'great-vibes', font2: 'dancing-script-700', textH: 26, line2Ratio: 0.42, spacing: 0, bold: 0.5,
       shape: 'scallop', corner: 10, frameW: 5, room: 12, layers: 4, baseT: 2.4, layerT: 1.6, textLayers: 0, frameLayers: 0,
       decos: [{ type: 'flower', layers: 1, size: 1 }, { type: 'heart', layers: 2, size: 0.75 }, { type: 'sparkle', layers: 3, size: 0.6 }, { type: 'none', layers: 1, size: 1 }], count: 24, decoSize: 13, gap: 1.4, halo: 1, tilt: 25, seed: 1,
+      decoColors: 'layer', decoColor: '', pocket: 1.2, pocketTol: 0.1,
       mount: 'none', holeD: 4, headD: 8, magD: 10, magT: 2, tol: 0.25, standColor: '',
       colors: ['#f7efe8', '#f4b6c2', '#e05a7a', '#8e1f3f', '#c9a227', '#f2c230', '#4fa3e0'], printMode: 'noams',
     },
