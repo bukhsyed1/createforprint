@@ -1,7 +1,7 @@
 // The personalised products besides the sign and the lamp. Each keeps its own design in state[id],
 // so switching between products never loses a design. Pure data: used by the app and the worker.
 
-export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'number', 'party'];
+export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'number', 'layered', 'party'];
 // flat plaques built by one builder: they share every design, shape, edge, colour and print option
 export const PLAQUES = ['magnet', 'pettag', 'plant', 'gift', 'number'];
 export const isItem = p => ITEM_IDS.includes(p);
@@ -19,6 +19,7 @@ export const PRODUCTS = {
   pettag:    { label: 'Pet tags',       short: 'Pet tag',   emo: '🐾', desc: 'A collar tag with your pet\'s name on the front and your phone number on the back.' },
   plant:     { label: 'Plant labels',   short: 'Plant label', emo: '🌱', desc: 'Garden and pot markers on a stake. Type a list of plants to make a whole set.' },
   gift:      { label: 'Gift tags',      short: 'Gift tag',  emo: '🎁', desc: 'Name tags with a hole for ribbon. Type a list of names for every present.' },
+  layered:   { label: 'Layered plaque', short: 'Layered', emo: '🧁', desc: 'Your words in a heart, circle or arch, built up in stacked colour layers with little motifs, like a papercut shadow box.' },
   number:    { label: 'House & shop numbers', short: 'Number', emo: '🏠', desc: 'A house number or shop sign with a street or business name, with screw holes, keyhole slots or a yard stake.' },
   party:     { label: 'Cake topper & party set', short: 'Party', emo: '🎂', desc: 'A cake topper, place cards and table numbers in one matching style, for birthdays and weddings.' },
 };
@@ -26,7 +27,7 @@ export const PRODUCTS = {
 // a short file name for the current item: "organizer_Karsyn"
 export function itemTitle(st) {
   const o = st[st.product] || {};
-  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : st.product === 'magnet' ? o.line1 : PLAQUES.includes(st.product) ? (o.names || '').split('\n')[0] : o.text;
+  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : st.product === 'magnet' || st.product === 'layered' ? o.line1 : PLAQUES.includes(st.product) ? (o.names || '').split('\n')[0] : o.text;
   return (st.product + '_' + (words || '').trim()).replace(/\W+/g, '_').replace(/_+$/, '');
 }
 
@@ -91,6 +92,13 @@ export function defaultItems() {
     plant: plaque({ names: 'Basil\nMint\nRosemary\nThyme', font: 'fredoka-700', textH: 9, shape: 'square', corner: 4, border: 2.5, thick: 2.6, raise: 0.8, mount: 'stake', stakeL: 80, stakeW: 8, color: '#5a8f3c', textColor: '#ffffff', iconSize: 0.8 }),
     gift: plaque({ names: 'Emma\nLiam\nNoah', line2: 'Merry Christmas', font: 'pacifico', font2: 'fredoka-700', textH: 10, line2Ratio: 0.4, shape: 'tag', border: 2.5, thick: 2, raise: 0.8, mount: 'hole', holeAt: 'left', holeD: 4, color: '#c0392b', textColor: '#ffffff' }),
     number: plaque({ names: '42', line2: 'Maple Street', font: 'bowlby-one', font2: 'fredoka-700', textH: 60, line2Ratio: 0.22, shape: 'square', corner: 6, border: 8, edge: 'line', edgeW: 2, thick: 5, raise: 2, mount: 'screws', screwD: 4, color: '#2f3640', textColor: '#ffffff' }),
+    layered: {
+      line1: 'Mom', line2: 'love you', line2At: 'below', line2Shift: 0.3, font: 'pacifico', font2: 'dancing-script-700', textH: 24, line2Ratio: 0.6, spacing: 0, bold: 0.4,
+      shape: 'heart', corner: 10, frameW: 5, room: 14, layers: 4, baseT: 2.4, layerT: 1.6, textLayers: 0, frameLayers: 0,
+      decos: [{ type: 'flower', layers: 1, size: 1.1 }, { type: 'heart', layers: 2, size: 0.7 }, { type: 'butterfly', layers: 3, size: 1 }, { type: 'none', layers: 1, size: 1 }], count: 26, decoSize: 14, gap: 1.4, halo: 1, tilt: 25, seed: 1,
+      mount: 'none', holeD: 4, headD: 8, magD: 10, magT: 2, tol: 0.25, standColor: '',
+      colors: ['#f5f0e6', '#7ed6a8', '#f49ac1', '#7fb5f0', '#d65db1', '#f2c230', '#4fa3e0'], printMode: 'noams',
+    },
     party: {
       topper: true, topSmall: 'Happy Birthday', topMain: 'Emma', topW: 150, prongs: 2, prongLen: 60,
       cards: false, names: 'Olivia\nNoah\nAva\nLiam', cardH: 12,
@@ -113,6 +121,7 @@ export const ITEM_SIZE = {
   pettag:    { label: 'Height of a capital letter', dim: null, range: [4, 30], keys: [['textH', 4, 30]] },
   plant:     { label: 'Height of a capital letter', dim: null, range: [4, 40], keys: [['textH', 4, 40]] },
   gift:      { label: 'Height of a capital letter', dim: null, range: [4, 40], keys: [['textH', 4, 40]] },
+  layered:   { label: 'Height of the first line', dim: null, range: [10, 80], keys: [['textH', 10, 80], ['decoSize', 5, 50], ['room', 4, 60]] },
   number:    { label: 'Height of the numbers', dim: null, range: [20, 200], keys: [['textH', 20, 200]] },
   party:     { label: 'Width of the cake topper', dim: null, range: [60, 260], keys: [['topW', 60, 260], ['cardH', 6, 30], ['tableH', 20, 120]] },
 };
@@ -240,4 +249,12 @@ export const ITEM_TEMPLATES = [
   T('number', 'Yard number stake', '🪧', 'A number on two stakes for a lawn or flower bed.', { names: '128', line2: 'Oak Lane', mount: 'stake', stakeL: 70, stakeW: 12, textH: 36, color: '#2f3640', textColor: '#ffffff' }),
   T('number', 'Shop sign', '🏪', 'Your logo or name over the opening hours.', { names: 'Corner Bakery', line2: 'Open 7am – 4pm', font: 'lobster', font2: 'fredoka-700', textH: 20, line2Ratio: 0.38, shape: 'square', corner: 10, border: 4, edgeW: 1.4, mount: 'keyhole', thick: 6, color: '#ffffff', textColor: '#c0392b', edge: 'line' }),
   T('number', 'Cut-out number', '🔢', 'Just the digits, cut out round their outline, with screw ears.', { names: '9', line2: '', shape: 'cutout', textH: 120, font: 'anton', border: 4, edge: 'none', color: '#2f3640', textColor: '' }),
+  T('layered', 'Love you, Mom heart', '💗', 'A script name in a heart, with flowers, hearts and butterflies in four layers.', {}),
+  T('layered', 'Best Dad circle', '🏅', 'Bold words in a circle with stars and trophies.', { line1: 'DAD', line2: 'the best', line2At: 'above', line2Shift: 0, font: 'bowlby-one', font2: 'pacifico', textH: 30, line2Ratio: 0.45, bold: 0, shape: 'circle', decos: [{ type: 'star', layers: 1, size: 0.9 }, { type: 'trophy', layers: 2, size: 1 }, { type: 'sparkle', layers: 3, size: 0.6 }], count: 18, colors: ['#f5f0e6', '#4fa3e0', '#2f3640', '#f2c230', '#e8505b'] }),
+  T('layered', 'Happy birthday circle', '🎈', 'A name in a circle with balloons, stars and gifts.', { line1: 'Emma', line2: 'Happy Birthday', line2At: 'above', line2Shift: 0, font: 'titan-one', font2: 'pacifico', textH: 28, line2Ratio: 0.4, bold: 0, shape: 'circle', decos: [{ type: 'balloon', layers: 1, size: 1.1 }, { type: 'star', layers: 2, size: 0.7 }, { type: 'gift', layers: 3, size: 0.9 }], count: 18, colors: ['#ffffff', '#f2c230', '#4fa3e0', '#e8505b', '#9b6dd6'] }),
+  T('layered', 'Family name arch', '🏡', 'A family name under an arch with leaves and flowers, hung on keyhole slots.', { line1: 'The Parkers', line2: 'est. 2026', line2Shift: 0, font: 'great-vibes', font2: 'playfair-display-700', textH: 24, line2Ratio: 0.35, shape: 'arch', layers: 3, mount: 'keyhole', decos: [{ type: 'leaf', layers: 1, size: 1 }, { type: 'flower', layers: 2, size: 0.8 }], count: 20, colors: ['#f5f0e6', '#7ec850', '#3f6b2a', '#c9a227'] }),
+  T('layered', 'Pet memorial heart', '🐾', 'A pet\'s name in a heart with paws and hearts, on a stand.', { line1: 'Biscuit', line2: 'forever loved', line2Shift: 0, font: 'fredoka-700', font2: 'great-vibes', textH: 20, line2Ratio: 0.7, bold: 0, shape: 'heart', layers: 3, mount: 'stand', decos: [{ type: 'paw', layers: 1, size: 0.9 }, { type: 'heart', layers: 2, size: 0.7 }, { type: 'bone', layers: 3, size: 0.8 }], count: 16, colors: ['#ffffff', '#c8a27a', '#8a5a3b', '#e8505b'] }),
+  T('layered', 'Christmas snow globe', '❄️', 'Merry Christmas in a circle with snowflakes, trees and stars.', { line1: 'Merry', line2: 'Christmas', line2Shift: 0, font: 'mountains-of-christmas-700', font2: 'pacifico', textH: 26, line2Ratio: 0.6, bold: 0, shape: 'circle', mount: 'hole', decos: [{ type: 'snowflake', layers: 1, size: 0.9 }, { type: 'tree', layers: 2, size: 1 }, { type: 'star', layers: 3, size: 0.6 }], count: 20, colors: ['#ffffff', '#4fa3e0', '#2e8b57', '#c0392b', '#f2c230'] }),
+  T('layered', 'Teacher thank you', '🍎', 'Thank you words on a rounded square with stars and hearts.', { line1: 'Thank you', line2: 'Ms Lopez', line2Shift: 0, font: 'pacifico', font2: 'fredoka-700', textH: 22, line2Ratio: 0.5, bold: 0.3, shape: 'square', corner: 14, decos: [{ type: 'star', layers: 1, size: 0.8 }, { type: 'heart', layers: 2, size: 0.7 }, { type: 'note', layers: 3, size: 0.8 }], count: 18, colors: ['#f5f0e6', '#f2c230', '#e8505b', '#4fa3e0', '#2f3640'] }),
+  T('layered', 'Baby nursery hexagon', '🧸', 'A baby name in a hexagon with moons, clouds and stars.', { line1: 'Olivia', line2: '', font: 'fredoka-700', textH: 28, bold: 0, shape: 'hexagon', layers: 3, mount: 'hole', decos: [{ type: 'cloud', layers: 1, size: 1.2 }, { type: 'star', layers: 2, size: 0.7 }, { type: 'moon', layers: 3, size: 0.9 }], count: 16, colors: ['#ffffff', '#cfe3f7', '#f49ac1', '#f2c230'] }),
 ];

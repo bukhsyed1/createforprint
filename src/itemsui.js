@@ -15,6 +15,7 @@ const TABS = {
   pettag:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🪝', 'Ring hole'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   plant:     [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🌱', 'Stake'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   gift:      [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🪝', 'Ribbon hole'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
+  layered:   [['y_text', '✍️', 'Words'], ['y_shape', '🔷', 'Shape & layers'], ['y_decor', '✨', 'Decorations'], ['y_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   number:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🔩', 'Mounting'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   keychain:  [['k_names', '✍️', 'Names'], ['k_style', '🔑', 'Style'], ['k_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   party:     [['e_topper', '🎂', 'Cake topper'], ['e_cards', '🪑', 'Cards & tables'], ['e_style', '🎨', 'Style & colours'], ['printer', '🖨️', 'Printer']],
@@ -40,10 +41,11 @@ export function itemPanels(ui) {
     bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'Each colour prints on its own plate (no AMS needed). Text in its own colour prints flat, then presses into pockets in the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
     party: () => ({ fit: 'Text in a second colour prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the backing. A drop of glue makes it permanent.', noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
     ...Object.fromEntries(PLAQUES.map(q => [q, () => ({ fit: `The raised design in other colours prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the ${PLAQUE_WORDS[q]}. The edge, icon and text can each have their own colour.`, noams: 'Prints in one go with one spool. Raised text and edges in a second colour are their own band of layers: the printer pauses where they start, you swap the spool and press Resume. The edge and icon take the text\'s colour.', ams: 'The AMS changes colours by itself, so the edge and the icon can each have their own colour.' })])),
+    layered: () => ({ noams: 'Each layer is one colour, so it prints in one go with one spool: the Bambu Studio file pauses where each layer starts, you swap the spool and press Resume. Using the same colour for two layers in a row saves a swap.', ams: 'The AMS changes colour at each layer by itself. Expect more purge waste than swapping by layer, since every layer change is a colour change.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
-  const BY_LAYER = { keychain: true, pot: true, party: true, magnet: true, pettag: true, plant: true, gift: true, number: true };
+  const BY_LAYER = { layered: true, keychain: true, pot: true, party: true, magnet: true, pettag: true, plant: true, gift: true, number: true };
   const howItPrints = p => {
     const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
     if (p === 'party' || PLAQUES.includes(p)) { // three ways: fit-together pieces, swap by layer, or AMS
@@ -343,6 +345,64 @@ export function itemPanels(ui) {
       sec('Ring hole', segmented('keychain.ring', { left: 'On the left', top: 'On top' }), slider('Hole size', 'keychain.ringD', 3, 8, 0.1)),
     ];
   };
+
+  // ---------------- layered plaques
+  const LAYER_DECOS = ['flower', 'heart', 'butterfly', 'star', 'sparkle', 'leaf', 'tulip', 'paw', 'bone', 'balloon', 'gift', 'snowflake', 'tree', 'moon', 'cloud', 'sun', 'note', 'crown', 'trophy', 'cat', 'fish', 'anchor', 'rocket', 'planet'].filter(k => MOTIFS[k]);
+  let decoSlot = 0;
+  P.y_text = () => {
+    const L = S().layered;
+    return [...head('Words', 'A big first line and a smaller second line. They rise through every layer, so they stand out most.'),
+      howItPrints('layered'),
+      sec('Words', row('First line', textInput('layered.line1', { max: 24 })), row('Second line', textInput('layered.line2', { max: 30, placeholder: 'Optional' })),
+        L.line2 ? [segmented('layered.line2At', { above: 'Above', below: 'Below' }), slider('Second line sideways', 'layered.line2Shift', -1, 1, 0.05, '', { hint: 'Slide it left or right, so a script line tucks under the first.' })] : null),
+      sec('Font', row('First line', fontButton('layered.font', 'Aa', 'layered.line1')), row('Second line', fontButton('layered.font2', 'Aa', 'layered.line2')),
+        slider('Letter height', 'layered.textH', 10, 80, 0.5, 'mm'), L.line2 ? slider('Second line size', 'layered.line2Ratio', 0.25, 1, 0.01, '×') : null,
+        slider('Letter spacing', 'layered.spacing', -2, 4, 0.1, ''), slider('Boldness', 'layered.bold', 0, 1.5, 0.1, 'mm', { hint: 'Thin script strokes print better a little bolder.' })),
+    ];
+  };
+  P.y_shape = () => {
+    const L = S().layered;
+    return [...head('Shape & layers', 'The outline, the frame round it, and how the layers stack.'),
+      sec('Shape', cards('layered.shape', { heart: 'Heart', circle: 'Circle', square: 'Rounded square', oval: 'Oval', hexagon: 'Hexagon', arch: 'Arch' }, id => shapeIcon({
+        heart: '<path d="M24 40 C8 28 6 18 14 12 C19 9 23 12 24 15 C25 12 29 9 34 12 C42 18 40 28 24 40Z" fill="FILL"/>', circle: '<circle cx="24" cy="24" r="17" fill="FILL"/>',
+        square: '<rect x="8" y="10" width="32" height="28" rx="6" fill="FILL"/>', oval: '<ellipse cx="24" cy="24" rx="19" ry="13" fill="FILL"/>',
+        hexagon: '<path d="M24 6 L40 15 V33 L24 42 L8 33 V15Z" fill="FILL"/>', arch: '<path d="M10 40 V22 A14 14 0 0 1 38 22 V40Z" fill="FILL"/>',
+      }[id], 'currentColor')),
+        slider('Room round the words', 'layered.room', 4, 60, 1, 'mm', { hint: 'Space for the decorations between the words and the frame.' }),
+        L.shape === 'square' || L.shape === 'arch' ? slider('Corner rounding', 'layered.corner', 0, 30, 0.5) : null,
+        slider('Frame width', 'layered.frameW', 2, 16, 0.5, 'mm')),
+      sec('Layers', slider('Layers on the base', 'layered.layers', 2, 6, 1, '', { hint: 'Each layer can be its own colour.' }),
+        slider('Base thickness', 'layered.baseT', 1.2, 6, 0.2, 'mm'), slider('Layer thickness', 'layered.layerT', 0.6, 4, 0.2, 'mm'),
+        segmented('layered.textLayers', { 0: 'Words: all layers', ...Object.fromEntries([1, 2, 3, 4, 5].filter(n => n < L.layers).map(n => [n, `${n}`])) }),
+        segmented('layered.frameLayers', { 0: 'Frame: all layers', ...Object.fromEntries([1, 2, 3, 4, 5].filter(n => n < L.layers).map(n => [n, `${n}`])) })),
+      sec('Hanging', cards('layered.mount', { none: 'Flat back', hole: 'Ribbon hole', keyhole: 'Keyhole slots', stand: 'Stand', magnet: 'Magnets' }, id => emojiIcon({ none: '∅', hole: '🪝', keyhole: '🔑', stand: '🖼️', magnet: '🧲' }[id])),
+        hint({ none: 'A flat back for a plate stand, a frame or tape.', hole: 'A tab with a hole at the top for ribbon or a nail.', keyhole: 'Slots in the back that hang on screw heads. The base grows to at least 6 mm to hold them.', stand: 'A separate foot with a slot leaning back 12°. The bottom of the shape is cut flat so it stands.', magnet: 'Pockets in the back to glue disc magnets into, for the fridge.' }[L.mount]),
+        L.mount === 'hole' ? slider('Hole size', 'layered.holeD', 2, 8, 0.5, 'mm') : null,
+        L.mount === 'magnet' ? [segmented('layered.magD', { 6: '6 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm', 15: '15 mm' }), segmented('layered.magT', { 1: '1 mm', 2: '2 mm', 3: '3 mm' })] : null,
+        L.mount === 'stand' ? slider('Slot clearance', 'layered.tol', 0.1, 0.6, 0.05) : null),
+    ];
+  };
+  P.y_decor = () => {
+    const L = S().layered, d = (L.decos || [])[decoSlot] || { type: 'none', layers: 1, size: 1 };
+    const label = i => { const k = (L.decos || [])[i]?.type; return k && k !== 'none' && MOTIFS[k] ? MOTIFS[k].label.replace(' (1 color)', '') : 'None'; };
+    const pick = i => { decoSlot = i; ui.update(s => { s.layered.decos = [0, 1, 2, 3].map(j => s.layered.decos?.[j] || { type: 'none', layers: 1, size: 1 }); }); };
+    return [...head('Decorations', 'Little motifs scattered round the words. Each kind rises through its own number of layers, which gives the stepped, papercut look.'),
+      sec('Kinds', h('div', { class: 'btnrow' }, ...[0, 1, 2, 3].map(i => btn(`${i + 1}. ${label(i)}`, () => pick(i), i === decoSlot ? 'primary' : ''))), hint('Pick a kind to change it. Up to four kinds.')),
+      sec(`Kind ${decoSlot + 1}`, cards(`layered.decos.${decoSlot}.type`, { none: 'None', ...Object.fromEntries(LAYER_DECOS.map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])) }, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
+        d.type !== 'none' ? [slider('Rises through', `layered.decos.${decoSlot}.layers`, 1, L.layers, 1, 'layers'), slider('Size', `layered.decos.${decoSlot}.size`, 0.4, 2, 0.05, '×')] : null),
+      sec('Scatter', slider('How many', 'layered.count', 0, 60, 1, ''), slider('Size', 'layered.decoSize', 5, 50, 0.5, 'mm'),
+        slider('Space between', 'layered.gap', 0.8, 6, 0.2, 'mm'), slider('Space round the words', 'layered.halo', 0, 8, 0.5, 'mm'), slider('Tilt', 'layered.tilt', 0, 60, 1, '°'),
+        h('div', { class: 'btnrow' }, btn('Shuffle', () => set('layered.seed', (L.seed | 0) + 1))), hint('Shuffle scatters them again.')),
+    ];
+  };
+  P.y_colors = () => {
+    const L = S().layered, n = L.layers;
+    return [...head('Colours', 'One colour per layer, from the base up.'),
+      sec('Layer colours', row('Base', colorPicker('layered.colors.0')), ...Array.from({ length: n }, (_, k) => row(`Layer ${k + 1}`, colorPicker(`layered.colors.${k + 1}`))),
+        L.mount === 'stand' ? row('Stand', colorPicker('layered.standColor', { allowNone: true, noneLabel: 'Base' })) : null,
+        hint('The same colour on two layers in a row saves a filament swap.')),
+    ];
+  };
   P.k_colors = () => [...head('Colours & decor', 'One colour by default. A second colour for the name works with or without an AMS.'),
     ...colours('keychain', 'Backing', S().keychain.style === 'text' ? null : 'Name', S().keychain.style === 'layered' ? [row('Middle layer', colorPicker('keychain.midColor', { allowNone: true, noneLabel: 'Same' }))] : [], { decoColour: amsOn('keychain') })];
 
@@ -523,6 +583,7 @@ export function itemPanels(ui) {
     plant: ['Prints flat with no supports, stake and all.', 'PETG or ASA last longer outdoors than PLA, which softens in hot sun.', 'Push the stake in by the label, not the tip: water the soil first if it is hard.'],
     gift: ['Prints flat with no supports.', 'Thread ribbon, string or a split ring through the hole.', 'Thin layers (0.12–0.16 mm) make script names crisp.'],
     number: ['Prints face up with no supports; the screw holes are countersunk from the front and keyhole slots are cut into the back.', 'For outdoors use PETG or ASA: PLA fades and softens in direct sun. 4 walls and 25% infill make it stiff.', 'Use stainless steel screws so they do not rust onto the plaque.'],
+    layered: ['Prints flat with no supports: every layer stands on the one below.', 'Thin script strokes print better a little bolder: try Boldness 0.3–0.6 mm.', 'Hang it on the keyhole slots or a ribbon, stand it in its stand, or lean it on a plate stand.'],
     party: ['Everything prints flat with no supports. Thin layers (0.12–0.16 mm) make script letters crisp.', 'PLA is not food-safe: wrap the prongs in a little cling film, or slide them into drinking straws, before they go into the cake.', 'Glitter or silk filament makes a topper look shop-bought.'],
   };
   // where the printer pauses for a filament swap (colours that change by height, without an AMS)

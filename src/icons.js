@@ -71,7 +71,7 @@ export const ICON_FOR = {
   '💗': 'heart', '∅': 'none', '⭕': 'none', '✕': 'none', '🔦': 'flashlight', '🔑': 'key', '🪝': 'hook', '🧲': 'magnet', '✨': 'pattern',
   '🌟': 'halo', '🎂': 'cake', '🔢': 'number', '🪑': 'chair', '🫓': 'tag', '⌒': 'frame', '🍰': 'cake', '⬤': 'capClosed', '◯': 'capOpen', '▮▮': 'glue', '⧓': 'dovetail',
 };
-export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain', magnet: 'magnet', pettag: 'paw', plant: 'sprout', gift: 'gift', number: 'house', party: 'cake' };
+export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain', magnet: 'magnet', pettag: 'paw', plant: 'sprout', gift: 'gift', number: 'house', layered: 'layers', party: 'cake' };
 
 const NS = 'http://www.w3.org/2000/svg';
 export function icon(name, size = 18, cls = 'ico') {

@@ -75,6 +75,12 @@ export const PAGES = {
     description: 'Design a 3D-printable house number or shop sign with a street or business name, your logo, and screw holes, keyhole slots or a yard stake. Free, no account. Download print-ready 3MF and STL files.',
     blurb: 'A house number or shop sign with screw holes, keyhole slots or a stake.',
   },
+  layered: {
+    slug: 'layered-plaque', label: 'Layered plaque',
+    title: 'Free 3D printable layered plaque maker — CreateForPrint',
+    description: 'Design a multi-colour layered plaque: your words in a heart, circle or arch, built up in stacked layers with flowers, hearts, stars or paws, like a papercut shadow box. Prints with one spool and a swap per layer. Free, no account.',
+    blurb: 'Your words in a shape, built up in stacked colour layers with little motifs.',
+  },
   party: {
     slug: 'cake-topper', label: 'Cake topper & party set',
     title: 'Free 3D printable cake topper, place card and table number maker — CreateForPrint',

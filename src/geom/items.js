@@ -1118,6 +1118,32 @@ export function createItemBuilder(M, textCS) {
     }
     return pieces;
   }
+  // the outline round a design: a shape sized to the design's bounds tb, with pad all round
+  function outlineAround(G, tb, pad, shapeOf, H) {
+    let base;
+    if (G.shape === 'circle') base = CS.circle(Math.hypot(tb.w, tb.h) / 2 + pad * 0.6 + 1, 128);
+    else if (G.shape === 'square') base = roundRect(tb.w + 2 * pad + 4, tb.h + 2 * pad + 4, G.corner);
+    else if (G.shape === 'oval') { const rx = tb.w / 2 / Math.SQRT1_2 + pad, ry = tb.h / 2 / Math.SQRT1_2 + pad; base = CS.circle(1, 128).scale([rx, ry]); }
+    else if (G.shape === 'hexagon') base = CS.circle(Math.max(tb.w, tb.h * 1.15) / 2 / 0.866 + pad, 6).rotate(30);
+    else if (G.shape === 'heart') {
+      let hm = motifCS('heart'); const hb = bnd(hm);
+      hm = hm.scale((tb.w / 0.6 + 2 * pad) / hb.w); const h2 = bnd(hm);
+      base = hm.translate([-h2.cx, -(h2.min[1] + h2.h * 0.58)]);
+    } else if (G.shape === 'tag') {
+      const w = tb.w + 2 * pad + 4, hh = tb.h + 2 * pad + 4, notch = hh * 0.5;
+      base = CS.hull([roundRect(w, hh, 3).translate([notch * 0.3, 0]), CS.circle(hh * 0.18, 32).translate([-w / 2 - notch * 0.2, 0])]);
+    } else if (G.shape === 'bone') { // a dog bone: a bar with two round knobs at each end
+      const w = tb.w + 2 * pad + 2, hh = tb.h + 2 * pad, r = hh * 0.36;
+      base = CS.union([roundRect(w, hh * 0.78, hh * 0.2), ...[-1, 1].flatMap(sx2 => [-1, 1].map(sy => CS.circle(r, 48).translate([sx2 * w / 2, sy * hh * 0.28])))]);
+    } else if (G.shape === 'arch') { // a door-shaped arch: a rounded top over straight sides
+      const w = tb.w + 2 * pad + 4, hh = tb.h + 2 * pad + 4, cap = Math.min(w / 2, hh * 0.45);
+      base = CS.union([roundRect(w, hh, Math.min(G.corner, w / 4)), CS.circle(1, 128).scale([w / 2, cap]).translate([0, hh / 2 - 0.01])]).translate([0, -cap * 0.4]);
+    } else { // cut-out: follows the letters, every part joined into one
+      base = fillHoles(closing(shapeOf.offset(bd + edgeRoom, 'Round'), Math.max(3, H * 0.3)));
+      if (base.decompose().length > 1) base = fillHoles(closing(shapeOf.offset(bd + edgeRoom, 'Round'), H * 0.9));
+    }
+    return base;
+  }
   function plaqueOne(G, W, P) {
     const word = PLAQUE_WORD[P];
     const thick0 = onLayer(G.thick), raise = Math.max(0.6, G.raise), lh = LAYER;
@@ -1162,29 +1188,7 @@ export function createItemBuilder(M, textCS) {
     const sr = (G.screwD || 4) / 2 + 0.2, sx = mount === 'screws' ? tb0.w / 2 + sr + Math.max(3, bd) : 0;
     const tb = mount === 'screws' ? { ...tb0, w: tb0.w + 4 * sr + 2 * Math.max(3, bd) } : tb0;
     const shapeOf = mount === 'screws' ? CS.union([top, CS.circle(sr + 1, 32).translate([-sx, 0]), CS.circle(sr + 1, 32).translate([sx, 0])]) : top;
-    // the outline
-    let base;
-    if (G.shape === 'circle') base = CS.circle(Math.hypot(tb.w, tb.h) / 2 + pad * 0.6 + 1, 128);
-    else if (G.shape === 'square') base = roundRect(tb.w + 2 * pad + 4, tb.h + 2 * pad + 4, G.corner);
-    else if (G.shape === 'oval') { const rx = tb.w / 2 / Math.SQRT1_2 + pad, ry = tb.h / 2 / Math.SQRT1_2 + pad; base = CS.circle(1, 128).scale([rx, ry]); }
-    else if (G.shape === 'hexagon') base = CS.circle(Math.max(tb.w, tb.h * 1.15) / 2 / 0.866 + pad, 6).rotate(30);
-    else if (G.shape === 'heart') {
-      let hm = motifCS('heart'); const hb = bnd(hm);
-      hm = hm.scale((tb.w / 0.6 + 2 * pad) / hb.w); const h2 = bnd(hm);
-      base = hm.translate([-h2.cx, -(h2.min[1] + h2.h * 0.58)]);
-    } else if (G.shape === 'tag') {
-      const w = tb.w + 2 * pad + 4, hh = tb.h + 2 * pad + 4, notch = hh * 0.5;
-      base = CS.hull([roundRect(w, hh, 3).translate([notch * 0.3, 0]), CS.circle(hh * 0.18, 32).translate([-w / 2 - notch * 0.2, 0])]);
-    } else if (G.shape === 'bone') { // a dog bone: a bar with two round knobs at each end
-      const w = tb.w + 2 * pad + 2, hh = tb.h + 2 * pad, r = hh * 0.36;
-      base = CS.union([roundRect(w, hh * 0.78, hh * 0.2), ...[-1, 1].flatMap(sx2 => [-1, 1].map(sy => CS.circle(r, 48).translate([sx2 * w / 2, sy * hh * 0.28])))]);
-    } else if (G.shape === 'arch') { // a door-shaped arch: a rounded top over straight sides
-      const w = tb.w + 2 * pad + 4, hh = tb.h + 2 * pad + 4, cap = Math.min(w / 2, hh * 0.45);
-      base = CS.union([roundRect(w, hh, Math.min(G.corner, w / 4)), CS.circle(1, 128).scale([w / 2, cap]).translate([0, hh / 2 - 0.01])]).translate([0, -cap * 0.4]);
-    } else { // cut-out: follows the letters, every part joined into one
-      base = fillHoles(closing(shapeOf.offset(bd + edgeRoom, 'Round'), Math.max(3, H * 0.3)));
-      if (base.decompose().length > 1) base = fillHoles(closing(shapeOf.offset(bd + edgeRoom, 'Round'), H * 0.9));
-    }
+    let base = outlineAround(G, tb, pad, shapeOf, H);
     const shapeBase = base; // the face, before rings, stakes and ears are added
     // the edge: a raised line round the outside, two lines, or dots
     let edge = EMPTY();
@@ -1326,6 +1330,128 @@ export function createItemBuilder(M, textCS) {
     return out;
   }
 
+
+  // ---------------------------------------------------------------- layered plaques
+  // A shape built up in stacked colour layers, like a papercut shadow box: a solid base, then layers that
+  // each repeat the frame and the words, while little motifs drop out on the way up (some reach one layer,
+  // some two or three). Every layer stands on the one below, so it prints flat with no supports, and each
+  // layer is one colour: one spool and a swap per layer, or an AMS.
+  function layered(G, W) {
+    const N = Math.max(2, Math.min(6, G.layers | 0)), bt0 = onLayer(G.baseT), lt = onLayer(G.layerT);
+    const H = G.textH, gap = Math.max(0.8, G.gap);
+    // the words: a big first line, a smaller second line above or below it
+    let l1 = txtCap(G.font, G.line1, H, G.spacing, G.bold), l2 = txtCap(G.font2 || G.font, G.line2, H * G.line2Ratio, 0, G.bold);
+    let text = EMPTY();
+    if (isEmpty(l2)) text = l1;
+    else if (isEmpty(l1)) text = l2;
+    else {
+      const a = bnd(l1), b = bnd(l2), dy = G.line2At === 'above' ? a.max[1] + H * 0.12 - b.min[1] : a.min[1] - H * 0.12 - b.max[1];
+      text = CS.union([l1, l2.translate([a.cx - b.cx + (G.line2Shift || 0) * a.w / 2, dy])]);
+    }
+    if (isEmpty(text)) { warnFix(W, 'Type some words for the plaque.', null); return []; }
+    { const b = bnd(text); text = text.translate([-b.cx, -b.cy]); }
+    const tb = bnd(text), fw = Math.max(1.2, G.frameW);
+    let base = outlineAround({ ...G, shape: G.shape === 'heart' || G.shape === 'circle' || G.shape === 'square' || G.shape === 'oval' || G.shape === 'hexagon' || G.shape === 'arch' ? G.shape : 'square' }, tb, G.room + fw, text, H);
+    // standing in a stand, or on a shelf: a flat bottom edge wide enough to stand on
+    if (G.mount === 'stand') {
+      const b = bnd(base); let cut = b.min[1];
+      for (let y = b.min[1]; y < b.cy; y += 1) {
+        const s = base.intersect(CS.square([b.w + 20, 0.6]).translate([b.min[0] - 10, y]));
+        if (!isEmpty(s) && bnd(s).w >= Math.min(b.w * 0.42, 70)) { cut = y; break; }
+      }
+      if (cut > b.min[1]) base = base.intersect(CS.square([b.w + 20, b.h + 20]).translate([b.min[0] - 10, cut]));
+    }
+    const bb = bnd(base);
+    const frame = base.subtract(base.offset(-fw, 'Round'));
+    const inner = base.offset(-fw, 'Round');
+    // motifs scattered round the words, each kind rising through its own number of layers
+    const kinds = (G.decos || []).filter(d => d && d.type && d.type !== 'none' && MOTIFS[d.type]).slice(0, 4);
+    const decos = [];
+    if (kinds.length && G.count > 0) {
+      let free = inner.offset(-gap, 'Round').subtract(text.offset(gap + G.halo, 'Round'));
+      const fb = bnd(free);
+      let seed = (G.seed | 0) * 7919 + 17; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const shapes = new Map();
+      const unit = k => { if (!shapes.has(k)) { const m = motifCS(k), b = bnd(m); shapes.set(k, m.translate([-b.cx, -b.cy]).scale(1 / Math.max(b.w, b.h))); } return shapes.get(k); };
+      const want = Math.min(80, G.count | 0);
+      // quick tests first: a circle round each motif keeps them apart; the exact outline is checked last
+      const polys = free.toPolygons();
+      const inside = (x, y) => { let c = 0; for (const P of polys) for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], q = P[j]; if ((a[1] > y) !== (q[1] > y) && x < (q[0] - a[0]) * (y - a[1]) / (q[1] - a[1]) + a[0]) c++; } return c % 2 === 1; };
+      const placed = [];
+      for (let tries = 0; decos.length < want && tries < want * 60; tries++) {
+        const kd = kinds[decos.length % kinds.length];
+        const s = G.decoSize * (kd.size || 1) * (0.75 + 0.5 * rnd()), r = s * 0.5;
+        const x = fb.min[0] + rnd() * fb.w, y = fb.min[1] + rnd() * fb.h;
+        if (!inside(x, y) || placed.some(p => Math.hypot(p[0] - x, p[1] - y) < (p[2] + r) * 0.82 + gap)) continue;
+        const m = unit(kd.type).scale(s).rotate((rnd() - 0.5) * 2 * (G.tilt ?? 25)).translate([x, y]);
+        if (!isEmpty(m.subtract(free))) continue;
+        const near = decos.filter((d, i) => Math.hypot(placed[i][0] - x, placed[i][1] - y) < placed[i][2] + r + gap);
+        if (near.length && !isEmpty(m.offset(gap, 'Round').intersect(CS.union(near.map(d => d.cs))))) continue;
+        decos.push({ cs: m, h: Math.max(1, Math.min(N, kd.layers | 0 || 1)) });
+        placed.push([x, y, r]);
+      }
+      if (decos.length < want * 0.6) warnFix(W, `Only ${decos.length} of ${want} decorations fit. Leave more room round the words, or make them smaller.`, { label: 'More room', set: { 'layered.room': Math.round(G.room * 1.3) } });
+    }
+    // fixing: a ring hole at the top, keyhole slots or magnets in the base, or a separate stand
+    let holes = EMPTY(), holeTab = null;
+    if (G.mount === 'hole') {
+      const hr = (G.holeD || 4) / 2 + 0.1, rim = 2.6;
+      let best = null; for (const poly of base.toPolygons()) for (const v of poly) if (!best || v[1] > best[1] + 0.4 || (Math.abs(v[1] - best[1]) <= 0.4 && Math.abs(v[0] - bb.cx) < Math.abs(best[0] - bb.cx))) best = v;
+      if (G.shape === 'heart') best = [bb.cx, bnd(base.intersect(CS.square([2, bb.h + 20]).translate([bb.cx - 1, bb.min[1] - 10]))).max[1]]; // the dip at the top of a heart
+      const c = [best[0], best[1] + hr * 1.2];
+      holeTab = CS.circle(hr + rim, 48).translate(c);
+      base = closing(base.add(holeTab), 2.5);
+      holes = CS.circle(hr, 40).translate(c);
+    }
+    const kA = onLayer(1.6), kB = onLayer(3.4), hr2 = (G.headD || 8) / 2 + 0.3, sh = 2.25;
+    let keyAt = [], spots = [];
+    if (G.mount === 'keyhole') keyAt = spotsIn(inner.offset(-(hr2 + 2), 'Round'), bb.w > 90 ? [[bb.cx - bb.w * 0.25, bb.cy + bb.h * 0.15], [bb.cx + bb.w * 0.25, bb.cy + bb.h * 0.15]] : [[bb.cx, bb.cy + bb.h * 0.15]], hr2 * 3);
+    const mr = (G.magD || 10) / 2 + 0.15;
+    if (G.mount === 'magnet') spots = spotsIn(inner.offset(-(mr + 1.6), 'Round'), bb.w > 90 ? [[bb.cx - bb.w * 0.25, bb.cy], [bb.cx + bb.w * 0.25, bb.cy]] : [[bb.cx, bb.cy]], 2 * mr + 2);
+    const bt = Math.max(bt0, keyAt.length ? onLayer(kA + kB + 1) : 0, spots.length ? onLayer((G.magT || 2) + 0.2 + 0.6) : 0);
+    let baseS = base.subtract(holes).extrude(bt);
+    if (keyAt.length) {
+      const slotL = hr2 * 2.2;
+      baseS = baseS.subtract(MF.union(keyAt.map(p => {
+        const a = CS.union([CS.circle(hr2, 40), CS.nonZero([[[-sh, 0], [sh, 0], [sh, slotL], [-sh, slotL]]]), CS.circle(sh, 24).translate([0, slotL])]).translate(p);
+        const b = CS.union([CS.circle(hr2, 40), CS.nonZero([[[-hr2, 0], [hr2, 0], [hr2, slotL], [-hr2, slotL]]]), CS.circle(hr2, 40).translate([0, slotL])]).translate(p);
+        return MF.union([a.extrude(kA + 0.01).translate([0, 0, -0.01]), b.extrude(kB).translate([0, 0, kA])]);
+      })));
+    }
+    if (spots.length) baseS = baseS.subtract(MF.union(spots.map(p => MF.cylinder(onLayer((G.magT || 2) + 0.2) + 0.01, mr, mr, 48).translate([p[0], p[1], -0.01]))));
+    // the layers
+    const cols = G.colors || [];
+    const col = i => (cols[i] || cols[cols.length - 1] || '#ffffff').toLowerCase();
+    const items = [{ label: 'Base', color: col(0), solid: baseS }];
+    const tH = Math.max(1, Math.min(N, G.textLayers || N)), fH = Math.max(1, Math.min(N, G.frameLayers || N));
+    for (let k = 1; k <= N; k++) {
+      const on = [];
+      if (fH >= k) on.push(frame);
+      if (tH >= k) on.push(text.intersect(inner.offset(0.01)));
+      for (const d of decos) if (d.h >= k) on.push(d.cs);
+      if (!on.length) continue;
+      const cs = CS.union(on).subtract(holes);
+      items.push({ label: `Layer ${k}`, color: col(k), solid: cs.extrude(lt).translate([0, 0, bt + (k - 1) * lt]) });
+    }
+    const parts = colourParts(items);
+    const pc = { id: 'layered', label: 'Layered plaque', parts, R: I4, explode: [0, 0, 0], magnets: spots.length };
+    if (noAMS(G) && parts.length > 1) {
+      const bands = [{ z: 0, color: col(0) }];
+      for (let k = 1; k <= N; k++) bands.push({ z: bt + (k - 1) * lt, color: col(k) });
+      pc.layers = bands.filter((b, j) => !j || b.color !== bands[j - 1].color);
+    }
+    const pieces = [pc];
+    if (G.mount === 'stand') { // a foot with a slot leaning back 12°, so the plaque stands on a shelf
+      const total = bt + N * lt, tol = Math.max(0.15, G.tol || 0.25), flat = bnd(base.intersect(CS.square([bb.w + 20, 1]).translate([bb.min[0] - 10, bb.min[1]])));
+      const L = Math.max(40, Math.min(flat.w * 0.9, 120)), D = Math.max(36, total * 3 + 16), Hs = 12, sd = 9;
+      let foot = roundRect(L, D, 6).extrude(Hs);
+      const slot = MF.cube([L + 2, total + 2 * tol, 40], true).rotate([-12, 0, 0]).translate([0, 0, Hs - sd + 20 * Math.cos(12 * Math.PI / 180)]);
+      foot = foot.subtract(slot);
+      pieces.push({ id: 'layeredstand', label: 'Stand', parts: [{ label: 'Stand', color: (G.standColor || col(0)).toLowerCase(), solid: foot.translate([bb.cx, bb.min[1] - D / 2 - 12, 0]) }], R: I4, explode: [0, 0, 0] });
+    }
+    return pieces;
+  }
+
   // ---------------------------------------------------------------- build + lay out on plates
   function build(st) {
     const t0 = performance.now();
@@ -1337,10 +1463,11 @@ export function createItemBuilder(M, textCS) {
     else if (product === 'bookend') pieces = bookend(it, W);
     else if (product === 'party') pieces = party(it, W);
     else if (PLAQUES.includes(product)) pieces = plaque(it, W, product);
+    else if (product === 'layered') pieces = layered(it, W);
     else pieces = keychain(it, W);
     pieces = pieces.filter(p => p.parts.length);
 
-    const bedW = st.fit.bedW, bedD = st.fit.bedD, EM = 6, gap = product === 'keychain' || product === 'party' || PLAQUES.includes(product) ? 4 : 8;
+    const bedW = st.fit.bedW, bedD = st.fit.bedD, EM = 6, gap = product === 'keychain' || product === 'party' || product === 'layered' || PLAQUES.includes(product) ? 4 : 8;
     const printH = st.fit.bedH || 250;
     let fit = Infinity;
     const items = pieces.map(pc => {
@@ -1400,7 +1527,7 @@ export function createItemBuilder(M, textCS) {
       }
       if (multi && !towers[p]) warnFix(W, `Plate ${p + 1} is full, so there is no room for the colour purge tower.`, { label: 'Make it a little smaller', scale: 0.9 });
     }
-    const result = { pieces: [], plates: plateNo, towers, warnings: W, fixes: W.fixes || [], placements: [], product, view: product === 'keychain' || product === 'party' || PLAQUES.includes(product) ? 'flat' : 'front', pauses: {}, noAMS: noAMS(it) };
+    const result = { pieces: [], plates: plateNo, towers, warnings: W, fixes: W.fixes || [], placements: [], product, view: product === 'keychain' || product === 'party' || product === 'layered' || PLAQUES.includes(product) ? 'flat' : 'front', pauses: {}, noAMS: noAMS(it) };
     const transfer = [];
     let ams = 0;
     for (const x of items) {
