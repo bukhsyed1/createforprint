@@ -39,7 +39,7 @@ The filament list in the corner of the 3D view shows every color with its AMS sl
 
 ## Name gifts (product button, top bar)
 
-Seven more products, each with its own tabs and templates. All print in one colour by default; a second colour for the name or a decoration is optional. Each product's Colours tab has **How it prints**: *Without AMS* (other colours print as flat glue-on pieces on their own plates, or, where colours change only with height, the Bambu 3MF pauses the printer for a filament swap) or *With AMS* (one multi-colour print). The desk organizer also has lipstick holes, palette slots and stepped lipstick tiers for makeup.
+Eleven more products, each with its own tabs and templates. All print in one colour by default; a second colour for the name or a decoration is optional. Each product's Colours tab has **How it prints**: *Without AMS* (other colours print as flat glue-on pieces on their own plates, or, where colours change only with height, the Bambu 3MF pauses the printer for a filament swap) or *With AMS* (one multi-colour print). The desk organizer also has lipstick holes, palette slots and stepped lipstick tiers for makeup.
 
 | Product | What it is |
 | --- | --- |
@@ -49,6 +49,10 @@ Seven more products, each with its own tabs and templates. All print in one colo
 | **Bookends** | A pair shaped as letters, or arch, rainbow, cloud, mountain, wave, steps, scalloped, tag or house panels with a raised or engraved name. |
 | **Keychains** | Type a list of names to print a whole set on one plate, with outline, bubble, cloud, layered, big-initial, tag, framed tag, round badge, heart or text-only backing. |
 | **Fridge magnets** | A name (with an optional second line), a monogram, an icon with words, or your own logo (PNG, JPG or SVG, traced in the browser), cut out round the design or on a circle, rounded square, oval, hexagon, heart or luggage tag, with a raised line, double line or dotted edge. Round disc magnets hide inside (the Bambu 3MF pauses the printer just before the layer that covers them), sit in a pocket on the back, or the back stays flat for magnet tape. Prints as fit-together pieces (each colour presses into a pocket), swap by layer, or with an AMS. Copies share plates. |
+| **Pet tags** | The same designs, shapes and print options as the magnets (plus bone and arch shapes), with a ring hole on a tab or inside the shape, and a phone number or address cut mirrored into the back. |
+| **Plant labels** | A list of plants, one label each, on one or two pointed stakes; an optional note line such as a sowing date. |
+| **Gift tags** | A list of names with a shared greeting, on a tag with a ribbon hole. |
+| **House & shop numbers** | A number or name over a street, business name or opening hours, or your logo; countersunk screw holes, keyhole slots in the back, a yard stake, magnets or a flat back. |
 | **Cake topper & party set** | A cake topper (a small line over a main line, on 1–3 prongs) plus matching place cards from a guest list and table numbers, all in one font, backing (follows the letters, bubble, rounded tag or arch) and colour. Everything prints flat with no supports; lines and decorations that don't touch are joined by bars. Cards and numbers have a tongue that slides into a printed stand. |
 
 All item templates and test variants slice in Bambu Studio without errors.

@@ -1,7 +1,9 @@
 // The personalised products besides the sign and the lamp. Each keeps its own design in state[id],
 // so switching between products never loses a design. Pure data: used by the app and the worker.
 
-export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'party'];
+export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'number', 'party'];
+// flat plaques built by one builder: they share every design, shape, edge, colour and print option
+export const PLAQUES = ['magnet', 'pettag', 'plant', 'gift', 'number'];
 export const isItem = p => ITEM_IDS.includes(p);
 
 // Every product the app makes, in the order the product picker shows them.
@@ -14,13 +16,17 @@ export const PRODUCTS = {
   bookend:   { label: 'Bookends',       short: 'Bookends',  emo: '📚', desc: 'A pair of bookends shaped as letters, or panels with a name on the outside.' },
   magnet:    { label: 'Fridge magnets', short: 'Magnet', emo: '🧲', desc: 'A name, a monogram or an icon with words, with the magnet hidden inside.' },
   keychain:  { label: 'Keychains',      short: 'Keychain',  emo: '🔑', desc: 'Name keychains. Type a list of names to make a whole set on one plate.' },
+  pettag:    { label: 'Pet tags',       short: 'Pet tag',   emo: '🐾', desc: 'A collar tag with your pet\'s name on the front and your phone number on the back.' },
+  plant:     { label: 'Plant labels',   short: 'Plant label', emo: '🌱', desc: 'Garden and pot markers on a stake. Type a list of plants to make a whole set.' },
+  gift:      { label: 'Gift tags',      short: 'Gift tag',  emo: '🎁', desc: 'Name tags with a hole for ribbon. Type a list of names for every present.' },
+  number:    { label: 'House & shop numbers', short: 'Number', emo: '🏠', desc: 'A house number or shop sign with a street or business name, with screw holes, keyhole slots or a yard stake.' },
   party:     { label: 'Cake topper & party set', short: 'Party', emo: '🎂', desc: 'A cake topper, place cards and table numbers in one matching style, for birthdays and weddings.' },
 };
 
 // a short file name for the current item: "organizer_Karsyn"
 export function itemTitle(st) {
   const o = st[st.product] || {};
-  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : st.product === 'magnet' ? o.line1 : o.text;
+  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : st.product === 'magnet' ? o.line1 : PLAQUES.includes(st.product) ? (o.names || '').split('\n')[0] : o.text;
   return (st.product + '_' + (words || '').trim()).replace(/\W+/g, '_').replace(/_+$/, '');
 }
 
@@ -29,6 +35,17 @@ export const RAINBOW =['#e8505b', '#f2c230', '#4fa3e0', '#7ec850', '#9b6dd6', '#
 // One-colour decoration for every item: off by default, and the same colour as the item unless changed.
 const deco = (type = 'none', size = 1) => ({ type, size, color: '', where: 'end' });
 
+// Everything a plaque can do: what it shows, its shape and edge, how it hangs, and its colours.
+const plaque = patch => ({
+  kind: 'text', names: '', line2: '', icon: 'heart', iconSize: 1, iconAt: 'top', font: 'fredoka-700', font2: '', textH: 10, line2Ratio: 0.45, spacing: 0, bold: 0,
+  shape: 'cutout', border: 3, corner: 6, edge: 'none', edgeW: 1.2, thick: 3, raise: 1, copies: 1,
+  mount: 'none', holeAt: 'top', holeD: 4.5, holeRim: 2.4, holeIn: false, stakeL: 80, stakeW: 8, stakes: 0, screwD: 4, headD: 8, shankD: 4,
+  magnet: 'inside', magD: 10, magT: 2, magN: 0, seal: 2, tol: 0.15,
+  back: '', backH: 4, backFont: 'fredoka-700', backDepth: 0.6,
+  logo: null, logoW: 30, logoOpt: { threshold: 0.5, invert: false, detail: 0.6 }, pocket: 1.2, pocketTol: 0.1,
+  color: '#ffffff', textColor: '', iconColor: '', edgeColor: '', printMode: 'noams',
+  ...patch,
+});
 export function defaultItems() {
   return {
     organizer: {
@@ -70,6 +87,10 @@ export function defaultItems() {
       logo: null, logoW: 40, logoOpt: { threshold: 0.5, invert: false, detail: 0.6 }, pocket: 1.2, pocketTol: 0.1,
       color: '#e8505b', textColor: '#ffffff', iconColor: '', edgeColor: '', printMode: 'noams',
     },
+    pettag: plaque({ names: 'Buddy', back: '555 0142', font: 'titan-one', textH: 9, shape: 'bone', border: 2, thick: 3.2, raise: 0.8, mount: 'hole', holeAt: 'left', holeD: 4.5, color: '#1f4e79', textColor: '#f2c230', edge: 'line', edgeW: 1 }),
+    plant: plaque({ names: 'Basil\nMint\nRosemary\nThyme', font: 'fredoka-700', textH: 9, shape: 'square', corner: 4, border: 2.5, thick: 2.6, raise: 0.8, mount: 'stake', stakeL: 80, stakeW: 8, color: '#5a8f3c', textColor: '#ffffff', iconSize: 0.8 }),
+    gift: plaque({ names: 'Emma\nLiam\nNoah', line2: 'Merry Christmas', font: 'pacifico', font2: 'fredoka-700', textH: 10, line2Ratio: 0.4, shape: 'tag', border: 2.5, thick: 2, raise: 0.8, mount: 'hole', holeAt: 'left', holeD: 4, color: '#c0392b', textColor: '#ffffff' }),
+    number: plaque({ names: '42', line2: 'Maple Street', font: 'bowlby-one', font2: 'fredoka-700', textH: 60, line2Ratio: 0.22, shape: 'square', corner: 6, border: 8, edge: 'line', edgeW: 2, thick: 5, raise: 2, mount: 'screws', screwD: 4, color: '#2f3640', textColor: '#ffffff' }),
     party: {
       topper: true, topSmall: 'Happy Birthday', topMain: 'Emma', topW: 150, prongs: 2, prongLen: 60,
       cards: false, names: 'Olivia\nNoah\nAva\nLiam', cardH: 12,
@@ -89,6 +110,10 @@ export const ITEM_SIZE = {
   bookend:   { label: 'Height of the bookends', dim: 2, range: [60, 320], keys: [['height', 60, 320], ['footLen', 40, 250], ['panelW', 40, 300], ['textH', 10, 300], ['corner', 2, 80]] },
   keychain:  { label: 'Height of a capital letter', dim: null, range: [5, 30], keys: [['textH', 5, 30]] },
   magnet:    { label: 'Height of a capital letter', dim: null, range: [6, 60], keys: [['textH', 6, 60]] },
+  pettag:    { label: 'Height of a capital letter', dim: null, range: [4, 30], keys: [['textH', 4, 30]] },
+  plant:     { label: 'Height of a capital letter', dim: null, range: [4, 40], keys: [['textH', 4, 40]] },
+  gift:      { label: 'Height of a capital letter', dim: null, range: [4, 40], keys: [['textH', 4, 40]] },
+  number:    { label: 'Height of the numbers', dim: null, range: [20, 200], keys: [['textH', 20, 200]] },
   party:     { label: 'Width of the cake topper', dim: null, range: [60, 260], keys: [['topW', 60, 260], ['cardH', 6, 30], ['tableH', 20, 120]] },
 };
 
@@ -198,4 +223,21 @@ export const ITEM_TEMPLATES = [
   // ---- more desk organizers
   T('organizer', 'Remote control caddy', '📺', 'Four deep slots for the remotes, next to the sofa.', { text: 'TV', font: 'anton', cells: 4, boxH: 100, boxD: 70, letterH: 60, extraW: 140, surface: 'grooves', color: '#3b3f46', nameColor: '#f5f0e6' }),
   T('organizer', 'Crayon & marker caddy', '🖍️', 'A block of crayon holes with hexagon marker cups behind.', { text: 'Art', font: 'titan-one', cellPlan: 'lipstick', holeD: 14, boxH: 50, boxD: 70, letterH: 64, extraW: 40, backRow: true, backStyle: 'hex', backCells: 5, backH: 110, backD: 40, color: '#4fa3e0', nameColor: '#f2c230' }),
+  T('pettag', 'Bone tag', '🦴', 'A bone with the name on the front and your number on the back.', {}),
+  T('pettag', 'Round paw tag', '🐾', 'A round tag with a paw over the name.', { kind: 'icon', icon: 'paw', names: 'Luna', shape: 'circle', holeAt: 'top', textH: 7, color: '#e8505b', textColor: '#ffffff', edge: 'dots', edgeW: 0.8, back: 'Call 555 0142' }),
+  T('pettag', 'Heart cat tag', '🐱', 'A heart with a cat over the name.', { kind: 'icon', icon: 'cat', names: 'Milo', shape: 'heart', holeAt: 'top', font: 'pacifico', textH: 7, color: '#f49ac1', textColor: '#ffffff', edge: 'none', back: 'Milo\n555 0142' }),
+  T('pettag', 'Bold name tag', '🏷️', 'A big rounded tag with a bold name.', { names: 'MAX', shape: 'square', corner: 5, holeAt: 'top', font: 'bowlby-one', textH: 10, color: '#2f3640', textColor: '#ffffff', edge: 'none' }),
+  T('plant', 'Herb garden set', '🌿', 'Four herb labels on stakes.', {}),
+  T('plant', 'Vegetable labels', '🥕', 'A leaf over each vegetable, with a sowing note.', { kind: 'icon', icon: 'leaf', names: 'Tomato\nCarrot\nLettuce', line2: 'Sown May 2026', font: 'lilita-one', textH: 10, line2Ratio: 0.4, iconAt: 'left', color: '#f5f0e6', textColor: '#3f6b2a', edge: 'line', edgeW: 1 }),
+  T('plant', 'Houseplant tags', '🪴', 'Small rounded tags on short stakes for pots.', { names: 'Monstera\nPothos\nFern', font: 'pacifico', textH: 8, shape: 'cutout', stakeL: 50, stakeW: 6, color: '#ffffff', textColor: '#5a8f3c' }),
+  T('plant', 'Flower bed markers', '🌷', 'A tulip over each name on a big stake.', { kind: 'icon', icon: 'tulip', names: 'Tulips\nDaffodils', font: 'fredoka-700', textH: 12, shape: 'arch', stakeL: 90, stakeW: 10, color: '#f49ac1', textColor: '#ffffff' }),
+  T('gift', 'Christmas gift tags', '🎄', 'A name and a greeting on a luggage tag.', {}),
+  T('gift', 'Birthday gift tags', '🎈', 'A balloon over each name.', { kind: 'icon', icon: 'balloon', names: 'Ava\nMila', line2: 'Happy Birthday', shape: 'circle', holeAt: 'top', font: 'fredoka-700', textH: 8, color: '#4fa3e0', textColor: '#ffffff' }),
+  T('gift', 'Star gift tags', '⭐', 'A star with the name across it.', { kind: 'icon', icon: 'star', names: 'Leo\nIvy', line2: '', shape: 'cutout', holeAt: 'top', font: 'titan-one', textH: 9, color: '#f2c230', textColor: '#c0392b' }),
+  T('gift', 'Wedding favour tags', '💍', 'A script name and date on an oval.', { names: 'Thank you', line2: 'Sarah & James · 2026', shape: 'oval', holeAt: 'top', font: 'great-vibes', font2: 'playfair-display-700', textH: 11, line2Ratio: 0.32, color: '#f5f0e6', textColor: '#c9a227', edge: 'line', edgeW: 0.8 }),
+  T('number', 'House number', '🏠', 'A big number over the street name, with countersunk screw holes.', {}),
+  T('number', 'Arched number', '🚪', 'A number on an arch with a double edge, hung on keyhole slots.', { names: '17', line2: '', shape: 'arch', textH: 70, font: 'playfair-display-700', mount: 'keyhole', edge: 'double', color: '#f5f0e6', textColor: '#1f4e79', thick: 6 }),
+  T('number', 'Yard number stake', '🪧', 'A number on two stakes for a lawn or flower bed.', { names: '128', line2: 'Oak Lane', mount: 'stake', stakeL: 70, stakeW: 12, textH: 36, color: '#2f3640', textColor: '#ffffff' }),
+  T('number', 'Shop sign', '🏪', 'Your logo or name over the opening hours.', { names: 'Corner Bakery', line2: 'Open 7am – 4pm', font: 'lobster', font2: 'fredoka-700', textH: 20, line2Ratio: 0.38, shape: 'square', corner: 10, border: 4, edgeW: 1.4, mount: 'keyhole', thick: 6, color: '#ffffff', textColor: '#c0392b', edge: 'line' }),
+  T('number', 'Cut-out number', '🔢', 'Just the digits, cut out round their outline, with screw ears.', { names: '9', line2: '', shape: 'cutout', textH: 120, font: 'anton', border: 4, edge: 'none', color: '#2f3640', textColor: '' }),
 ];

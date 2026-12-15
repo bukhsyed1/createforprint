@@ -1,7 +1,7 @@
 // Side-panel tabs for the desk organizer, letter shelf, pot, bookends and keychains.
 // The app passes in its small UI kit (sliders, colour pickers…) so these look and behave like the rest.
 import { MOTIFS, oneColor } from './geom/motifs.js';
-import { SHELF_USES } from './items.js';
+import { SHELF_USES, PLAQUES } from './items.js';
 import { pauseHeights } from './export.js';
 import { isBambu, multiColour, colourNote } from './printers.js';
 import { loadImage, traceImage } from './logotrace.js';
@@ -12,6 +12,10 @@ const TABS = {
   pot:       [['p_shape', '🪴', 'Pot'], ['p_name', '✍️', 'Name'], ['p_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   bookend:   [['b_shape', '📚', 'Bookends'], ['b_text', '✍️', 'Text'], ['b_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   magnet:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_magnet', '🧲', 'Magnet'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
+  pettag:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🪝', 'Ring hole'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
+  plant:     [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🌱', 'Stake'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
+  gift:      [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🪝', 'Ribbon hole'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
+  number:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🔩', 'Mounting'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   keychain:  [['k_names', '✍️', 'Names'], ['k_style', '🔑', 'Style'], ['k_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   party:     [['e_topper', '🎂', 'Cake topper'], ['e_cards', '🪑', 'Cards & tables'], ['e_style', '🎨', 'Style & colours'], ['printer', '🖨️', 'Printer']],
 };
@@ -19,6 +23,7 @@ export const itemTabs = product => TABS[product];
 
 // one-colour decorations only: each prints as one solid shape
 const DECOS = Object.keys(MOTIFS).filter(oneColor);
+const PLAQUE_WORDS = { magnet: 'magnet', pettag: 'tag', plant: 'label', gift: 'tag', number: 'plaque' };
 
 export function itemPanels(ui) {
   const { h, sec, hint, row, slider, toggle, segmented, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg, set } = ui;
@@ -34,20 +39,20 @@ export function itemPanels(ui) {
     pot: () => ({ noams: 'The name is raised in the pot\'s colour: a name on the side can\'t change colour without an AMS. A two-colour base still works: the printer pauses where the base ends, you swap the spool and press Resume.', ams: 'Pot, name and base each get their own colour in one print.' }),
     bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'Each colour prints on its own plate (no AMS needed). Text in its own colour prints flat, then presses into pockets in the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
     party: () => ({ fit: 'Text in a second colour prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the backing. A drop of glue makes it permanent.', noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
-    magnet: () => ({ fit: 'The raised design in other colours prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the magnet. The edge, icon and text can each have their own colour.', noams: 'Prints in one go with one spool. Raised text and edges in a second colour are their own band of layers: the printer pauses where they start, you swap the spool and press Resume. The edge and icon take the text\'s colour.', ams: 'The AMS changes colours by itself, so the edge and the icon can each have their own colour.' }),
+    ...Object.fromEntries(PLAQUES.map(q => [q, () => ({ fit: `The raised design in other colours prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the ${PLAQUE_WORDS[q]}. The edge, icon and text can each have their own colour.`, noams: 'Prints in one go with one spool. Raised text and edges in a second colour are their own band of layers: the printer pauses where they start, you swap the spool and press Resume. The edge and icon take the text\'s colour.', ams: 'The AMS changes colours by itself, so the edge and the icon can each have their own colour.' })])),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
-  const BY_LAYER = { keychain: true, pot: true, party: true, magnet: true };
+  const BY_LAYER = { keychain: true, pot: true, party: true, magnet: true, pettag: true, plant: true, gift: true, number: true };
   const howItPrints = p => {
     const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
-    if (p === 'party' || p === 'magnet') { // three ways: fit-together pieces, swap by layer, or AMS
+    if (p === 'party' || PLAQUES.includes(p)) { // three ways: fit-together pieces, swap by layer, or AMS
       const fit = o.printMode === 'fit';
       return sec('How it prints',
         cards(`${p}.printMode`, { fit: 'Fit-together pieces', noams: 'One spool, swap by layer', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : id === 'fit' ? '🧩' : '🔁')),
         hint(HOW[p]()[o.printMode] || HOW[p]().noams),
         o.printMode === 'ams' && !multiColour(S().fit) ? h('div', { class: 'callout' }, colourNote(S().fit)) : null,
-        fit ? [slider('Pocket depth', `${p}.pocket`, 0, p === 'magnet' ? 3 : Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: p === 'magnet' ? '0 = no pocket: glue the pieces on flat. A deeper pocket makes the magnet a little thicker.' : '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
+        fit ? [slider('Pocket depth', `${p}.pocket`, 0, PLAQUES.includes(p) ? 3 : Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: PLAQUES.includes(p) ? `0 = no pocket: glue the pieces on flat. A deeper pocket makes the ${PLAQUE_WORDS[p]} a little thicker.` : '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
           slider('Fit clearance', `${p}.pocketTol`, 0.05, 0.4, 0.05)] : null);
     }
     return sec('How it prints',
@@ -345,88 +350,123 @@ export function itemPanels(ui) {
   const ICONS = DECOS.filter(k => k !== 'dot');
   // the uploaded picture stays in memory (not in the saved design), so the tracing can be redone
   let logoPic = null;
-  const retrace = () => { if (!logoPic) return; const o = S().magnet.logoOpt; const tr = traceImage(logoPic, o); ui.update(s => { s.magnet.logo = { ...tr, name: s.magnet.logo?.name || 'logo' }; }); };
+  const retrace = () => { const p = S().product; if (!logoPic) return; const o = S()[p].logoOpt; const tr = traceImage(logoPic, o); ui.update(s => { s[p].logo = { ...tr, name: s[p].logo?.name || 'logo' }; }); };
   function logoSec(G) {
+    const p = S().product;
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml,image/webp', style: { display: 'none' } });
     file.addEventListener('change', async () => {
       const f = file.files[0]; if (!f) return;
       try { logoPic = await loadImage(f); } catch { alert('That picture could not be opened. Try a PNG, JPG or SVG.'); return; }
-      const tr = traceImage(logoPic, S().magnet.logoOpt);
-      ui.update(s => { s.magnet.logo = { ...tr, name: f.name.slice(0, 60) }; s.magnet.kind = 'logo'; });
+      const tr = traceImage(logoPic, S()[p].logoOpt);
+      ui.update(s => { s[p].logo = { ...tr, name: f.name.slice(0, 60) }; s[p].kind = 'logo'; });
     });
     const has = G.logo?.polys?.length;
-    const opt = (label, key, min, max, step) => slider(label, `magnet.logoOpt.${key}`, min, max, step, '', { onSet: (v, commit) => { set(`magnet.logoOpt.${key}`, v, commit); if (commit !== false) retrace(); } });
+    const opt = (label, key, min, max, step) => slider(label, `${p}.logoOpt.${key}`, min, max, step, '', { onSet: (v, commit) => { set(`${p}.logoOpt.${key}`, v, commit); if (commit !== false) retrace(); } });
     return sec('Your logo', file, h('div', { class: 'btnrow' }, btn(has ? 'Upload another picture' : 'Upload a picture', () => file.click(), has ? '' : 'primary')),
       hint(has ? `${G.logo.name}: ${G.logo.polys.length} outline${G.logo.polys.length === 1 ? '' : 's'}.` : 'PNG, JPG or SVG. A simple one-colour logo or drawing works best. The picture stays on your computer.'),
-      has ? [slider('Logo width', 'magnet.logoW', 10, 150, 1), segmented('magnet.iconAt', { top: 'Above the text', left: 'Left of the text' }),
-        logoPic ? [opt('Light or dark cut-off', 'threshold', 0.1, 0.9, 0.01), toggle('Use the light parts instead', 'magnet.logoOpt.invert', { onSet: v => { set('magnet.logoOpt.invert', v); retrace(); } }), opt('Detail', 'detail', 0, 1, 0.05)]
+      has ? [slider('Logo width', `${p}.logoW`, 10, 150, 1), segmented(`${p}.iconAt`, { top: 'Above the text', left: 'Left of the text' }),
+        logoPic ? [opt('Light or dark cut-off', 'threshold', 0.1, 0.9, 0.01), toggle('Use the light parts instead', `${p}.logoOpt.invert`, { onSet: v => { set(`${p}.logoOpt.invert`, v); retrace(); } }), opt('Detail', 'detail', 0, 1, 0.05)]
           : hint('Upload the picture again to change how it is traced.'),
         hint('Transparent pictures use their shape; others use their dark parts. Leave the text lines empty for the logo alone.')] : null);
   }
   P.g_design = () => {
-    const G = S().magnet;
+    const p = S().product, WORD = PLAQUE_WORDS[p];
+    const G = S()[p];
     return [
-      ...head('Design', 'A name, a monogram or an icon with words. Everything is raised on the front.'),
-      howItPrints('magnet'),
-      sec('What it shows', cards('magnet.kind', { text: 'Name or text', monogram: 'Monogram', icon: 'Icon + text', logo: 'Your logo' }, id => emojiIcon({ text: '✍️', monogram: '🔠', icon: '⭐', logo: '🖼️' }[id])),
-        G.kind === 'monogram'
-          ? [row('Name', textInput('magnet.line1', { max: 30 })), hint('Its first letter is the big monogram. The name goes underneath, or type another line below.'), row('Line under the letter', textInput('magnet.line2', { max: 30, placeholder: 'Same as the name' }))]
-          : [row('First line', textInput('magnet.line1', { max: 30 })), row('Second line', textInput('magnet.line2', { max: 30, placeholder: 'A year, a place… (optional)' }))]),
+      ...head('Design', p === 'magnet' ? 'A name, a monogram or an icon with words. Everything is raised on the front.' : p === 'number' ? 'A number or a name, with an optional line under it: a street, opening hours or a phone number.' : 'A name, a monogram, an icon or your logo, raised on the front. Type a list to make a whole set.'),
+      howItPrints(p),
+      sec('What it shows', cards(`${p}.kind`, { text: 'Name or text', monogram: 'Monogram', icon: 'Icon + text', logo: 'Your logo' }, id => emojiIcon({ text: '✍️', monogram: '🔠', icon: '⭐', logo: '🖼️' }[id])),
+        p !== 'magnet' ? [row(p === 'number' ? 'Numbers or names' : 'Names', textArea(`${p}.names`, 4)),
+          hint(`One per line: each makes its own ${PLAQUE_WORDS[p]}. Up to 40.${G.kind === 'monogram' ? ' Each one\'s first letter is the big monogram.' : ''}`),
+          row(G.kind === 'monogram' ? 'Line under the letter' : 'Second line', textInput(`${p}.line2`, { max: 40, placeholder: G.kind === 'monogram' ? 'Same as the name' : { pettag: 'A short word (optional)', plant: 'A note, e.g. Sown May (optional)', gift: 'A greeting (optional)', number: 'Street or business name (optional)' }[p] })),
+          hint('The second line is the same on every one.')]
+        : G.kind === 'monogram'
+          ? [row('Name', textInput(`${p}.line1`, { max: 30 })), hint('Its first letter is the big monogram. The name goes underneath, or type another line below.'), row('Line under the letter', textInput(`${p}.line2`, { max: 30, placeholder: 'Same as the name' }))]
+          : [row('First line', textInput(`${p}.line1`, { max: 30 })), row('Second line', textInput(`${p}.line2`, { max: 30, placeholder: 'A year, a place… (optional)' }))]),
       G.kind === 'logo' ? logoSec(G) : null,
-      G.kind === 'icon' ? sec('Icon', cards('magnet.icon', Object.fromEntries(ICONS.map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])), id => motifIcon(id), 'four'),
-        segmented('magnet.iconAt', { top: 'Above the text', left: 'Left of the text' }), slider('Icon size', 'magnet.iconSize', 0.5, 2, 0.05, '×')) : null,
-      sec('Font', row(G.kind === 'monogram' ? 'Letter' : 'First line', fontButton('magnet.font', 'Aa', 'magnet.line1')),
-        G.font2 ? row(G.kind === 'monogram' ? 'Name' : 'Second line', fontButton('magnet.font2', 'Aa', 'magnet.line2')) : btn(G.kind === 'monogram' ? 'Another font for the name' : 'Another font for the second line', () => set('magnet.font2', G.kind === 'monogram' ? 'pacifico' : 'anton')),
-        G.font2 ? btn('Same font for both', () => set('magnet.font2', '')) : null,
-        slider('Letter height', 'magnet.textH', 6, 60, 0.5, 'mm', { hint: 'The height of a capital letter in the first line.' }),
-        G.kind !== 'monogram' && G.line2 ? slider('Second line size', 'magnet.line2Ratio', 0.25, 1, 0.01, '×') : null,
-        slider('Letter spacing', 'magnet.spacing', -2, 4, 0.1, ''), slider('Boldness', 'magnet.bold', 0, 2, 0.1, 'mm', { hint: 'Off by default. Thin script fonts at small sizes print better a little bolder.' })),
-      sec('Copies', slider('How many', 'magnet.copies', 1, 30, 1, '', { hint: 'Copies share plates, as many as fit.' })),
+      G.kind === 'icon' ? sec('Icon', cards(`${p}.icon`, Object.fromEntries(ICONS.map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])), id => motifIcon(id), 'four'),
+        segmented(`${p}.iconAt`, { top: 'Above the text', left: 'Left of the text' }), slider('Icon size', `${p}.iconSize`, 0.5, 2, 0.05, '×')) : null,
+      sec('Font', row(G.kind === 'monogram' ? 'Letter' : 'First line', fontButton(`${p}.font`, 'Aa', `${p}.line1`)),
+        G.font2 ? row(G.kind === 'monogram' ? 'Name' : 'Second line', fontButton(`${p}.font2`, 'Aa', `${p}.line2`)) : btn(G.kind === 'monogram' ? 'Another font for the name' : 'Another font for the second line', () => set(`${p}.font2`, G.kind === 'monogram' ? 'pacifico' : 'anton')),
+        G.font2 ? btn('Same font for both', () => set(`${p}.font2`, '')) : null,
+        slider('Letter height', `${p}.textH`, 6, 60, 0.5, 'mm', { hint: 'The height of a capital letter in the first line.' }),
+        G.kind !== 'monogram' && G.line2 ? slider('Second line size', `${p}.line2Ratio`, 0.25, 1, 0.01, '×') : null,
+        slider('Letter spacing', `${p}.spacing`, -2, 4, 0.1, ''), slider('Boldness', `${p}.bold`, 0, 2, 0.1, 'mm', { hint: 'Off by default. Thin script fonts at small sizes print better a little bolder.' })),
+      p !== 'magnet' ? sec('On the back', textArea(`${p}.back`, 2), hint(p === 'pettag' ? 'Your phone number, an address or "If found, please call": cut into the back, up to 3 lines. It reads the right way round when the tag is turned over.' : 'Optional words cut into the back, up to 3 lines: a date, a message or your shop name.'),
+        G.back ? [row('Font', fontButton(`${p}.backFont`, 'Aa', `${p}.back`)), slider('Letter height', `${p}.backH`, 2.5, 12, 0.5, 'mm'), slider('Depth', `${p}.backDepth`, 0.4, 1.2, 0.2, 'mm')] : null) : null,
+      sec('Copies', slider(p === 'magnet' ? 'How many' : 'Copies of each', `${p}.copies`, 1, 30, 1, '', { hint: 'Copies share plates, as many as fit.' })),
     ];
   };
   P.g_shape = () => {
-    const G = S().magnet;
+    const p = S().product, WORD = PLAQUE_WORDS[p];
+    const G = S()[p];
     return [
       ...head('Shape & edge', 'Cut out round the design, or on a shape.'),
-      sec('Shape', cards('magnet.shape', { cutout: 'Cut-out', circle: 'Circle', square: 'Rounded square', oval: 'Oval', hexagon: 'Hexagon', heart: 'Heart', tag: 'Luggage tag' }, id => shapeIcon({
+      sec('Shape', cards(`${p}.shape`, { cutout: 'Cut-out', circle: 'Circle', square: 'Rounded square', oval: 'Oval', hexagon: 'Hexagon', heart: 'Heart', tag: 'Luggage tag', bone: 'Bone', arch: 'Arch' }, id => shapeIcon({
         cutout: '<path d="M8 30 Q12 14 20 22 T32 18 T42 28 Q36 36 24 32 T8 30Z" fill="FILL"/>', circle: '<circle cx="24" cy="24" r="17" fill="FILL"/>',
         square: '<rect x="8" y="10" width="32" height="28" rx="6" fill="FILL"/>', oval: '<ellipse cx="24" cy="24" rx="19" ry="13" fill="FILL"/>',
         hexagon: '<path d="M24 6 L40 15 V33 L24 42 L8 33 V15Z" fill="FILL"/>', heart: '<path d="M24 40 C8 28 6 18 14 12 C19 9 23 12 24 15 C25 12 29 9 34 12 C42 18 40 28 24 40Z" fill="FILL"/>',
         tag: '<path d="M6 24 L14 12 H42 V36 H14Z" fill="FILL"/>',
+        bone: '<path d="M12 14 a5 5 0 1 1 3 7 H33 a5 5 0 1 1 3 -7 a5 5 0 1 1 0 20 a5 5 0 1 1 -3 -7 H15 a5 5 0 1 1 -3 7 a5 5 0 1 1 0 -20Z" fill="FILL"/>',
+        arch: '<path d="M10 40 V22 A14 14 0 0 1 38 22 V40Z" fill="FILL"/>',
       }[id], 'currentColor')),
-        slider('Border round the design', 'magnet.border', 1, 12, 0.5), G.shape === 'square' ? slider('Corner rounding', 'magnet.corner', 0, 20, 0.5) : null),
-      sec('Edge', cards('magnet.edge', { none: 'None', line: 'Line', double: 'Double line', dots: 'Dots' }, id => shapeIcon({
+        slider('Border round the design', `${p}.border`, 1, 12, 0.5), G.shape === 'square' || G.shape === 'arch' ? slider('Corner rounding', `${p}.corner`, 0, 20, 0.5) : null),
+      sec('Edge', cards(`${p}.edge`, { none: 'None', line: 'Line', double: 'Double line', dots: 'Dots' }, id => shapeIcon({
         none: '<rect x="8" y="10" width="32" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".4"/>',
         line: '<rect x="8" y="10" width="32" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="3"/>',
         double: '<rect x="7" y="9" width="34" height="30" rx="7" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="13" y="15" width="22" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/>',
         dots: '<g fill="currentColor">' + [[10, 12], [18, 12], [26, 12], [34, 12], [38, 20], [38, 28], [34, 36], [26, 36], [18, 36], [10, 36], [10, 28], [10, 20]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2"/>`).join('') + '</g>',
       }[id], '')),
-        G.edge !== 'none' ? slider('Edge width', 'magnet.edgeW', 0.8, 3, 0.1) : null),
-      sec('Thickness', slider('Magnet thickness', 'magnet.thick', 1.6, 8, 0.2, 'mm', { hint: 'With the magnet inside it grows by itself if the magnet needs more room.' }), slider('Raised by', 'magnet.raise', 0.6, 3, 0.1)),
+        G.edge !== 'none' ? slider('Edge width', `${p}.edgeW`, 0.8, 3, 0.1) : null),
+      sec('Thickness', slider(p === 'magnet' ? 'Magnet thickness' : 'Thickness', `${p}.thick`, 1.6, 12, 0.2, 'mm', { hint: 'It grows by itself if a magnet, keyhole slot or pocket needs more room.' }), slider('Raised by', `${p}.raise`, 0.6, 3, 0.1)),
     ];
   };
   P.g_magnet = () => {
-    const G = S().magnet, res = ui.result(), n = res?.pieces?.[0]?.magnets ?? 0;
+    const p = S().product, WORD = PLAQUE_WORDS[p];
+    const G = S()[p], res = ui.result(), n = res?.pieces?.[0]?.magnets ?? 0;
     return [
       ...head('Magnet', 'Round neodymium disc magnets, hidden inside or in a pocket, or magnet tape on a flat back.'),
-      sec('Where the magnet goes', cards('magnet.magnet', { inside: 'Hidden inside', pocket: 'Pocket on the back', tape: 'Flat back (tape)' }, id => emojiIcon({ inside: '🧲', pocket: '⭕', tape: '🎞️' }[id])),
+      sec('Where the magnet goes', cards(`${p}.magnet`, { inside: 'Hidden inside', pocket: 'Pocket on the back', tape: 'Flat back (tape)' }, id => emojiIcon({ inside: '🧲', pocket: '⭕', tape: '🎞️' }[id])),
         hint({ inside: 'The printer pauses just before the layer that covers the holes: drop a magnet into each and press Resume. The Bambu Studio file already has the pause. All magnets should face the same way.', pocket: 'An open pocket on the back. Press or glue a magnet in after printing. No pause.', tape: 'A flat back for magnet tape or sheet. Thinner and quicker, with no pause.' }[G.magnet])),
       G.magnet !== 'tape' ? sec('Magnet size',
-        segmented('magnet.magD', { 6: '6 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm', 15: '15 mm', 20: '20 mm' }),
-        segmented('magnet.magT', { 1: '1 mm', 1.5: '1.5', 2: '2 mm', 3: '3 mm', 5: '5 mm' }),
+        segmented(`${p}.magD`, { 6: '6 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm', 15: '15 mm', 20: '20 mm' }),
+        segmented(`${p}.magT`, { 1: '1 mm', 1.5: '1.5', 2: '2 mm', 3: '3 mm', 5: '5 mm' }),
         hint('Diameter × thickness of your magnets. 10 × 2 mm discs are a common, cheap size.'),
-        segmented('magnet.magN', { 0: 'Auto', 1: '1', 2: '2', 3: '3' }), hint(`${n} magnet${n === 1 ? '' : 's'} in each.`),
-        G.magnet === 'inside' ? slider('Layers behind the magnet', 'magnet.seal', 1, 4, 1, '', { hint: 'Fewer layers hold the fridge more strongly; 2 layers (0.4 mm) is a good balance.' }) : null,
-        slider('Hole clearance', 'magnet.tol', 0.05, 0.4, 0.05)) : null,
+        segmented(`${p}.magN`, { 0: 'Auto', 1: '1', 2: '2', 3: '3' }), hint(`${n} magnet${n === 1 ? '' : 's'} in each.`),
+        G.magnet === 'inside' ? slider('Layers behind the magnet', `${p}.seal`, 1, 4, 1, '', { hint: 'Fewer layers hold the fridge more strongly; 2 layers (0.4 mm) is a good balance.' }) : null,
+        slider('Hole clearance', `${p}.tol`, 0.05, 0.4, 0.05)) : null,
+    ];
+  };
+  P.g_mount = () => {
+    const p = S().product, G = S()[p], W = PLAQUE_WORDS[p], m = G.mount;
+    const opts = { hole: 'Ring hole', stake: 'Stake', screws: 'Screw holes', keyhole: 'Keyhole slots', magnet: 'Magnet', none: 'Nothing (glue or tape)' };
+    const res = ui.result(), nm = res?.pieces?.[0]?.magnets ?? 0;
+    return [
+      ...head({ pettag: 'Ring hole', plant: 'Stake', gift: 'Ribbon hole', number: 'Mounting' }[p], `How the ${W} hangs, stands or fixes in place.`),
+      sec('How it hangs', cards(`${p}.mount`, opts, id => emojiIcon({ hole: '🪝', stake: '🌱', screws: '🔩', keyhole: '🔑', magnet: '🧲', none: '∅' }[id])),
+        hint({ hole: 'A hole for a split ring, S-hook, ribbon or string.', stake: 'A pointed stake under it, to push into soil, a pot or a lawn.', screws: 'Two countersunk holes either side of the design: the screw heads sit flush with the front.', keyhole: 'Slots in the back that hang on screw heads, so nothing shows on the front.', magnet: 'Disc magnets hidden inside or in a pocket on the back.', none: 'A flat back for glue, double-sided tape or a frame.' }[m])),
+      m === 'hole' ? sec('Ring hole', segmented(`${p}.holeAt`, { top: 'Top', left: 'Left', right: 'Right' }),
+        toggle('Inside the shape (no tab)', `${p}.holeIn`), slider('Hole size', `${p}.holeD`, 2, 10, 0.5, 'mm', { hint: '4–5 mm fits most split rings; 3 mm is enough for ribbon or string.' }),
+        !G.holeIn ? slider('Rim round the hole', `${p}.holeRim`, 1.6, 5, 0.2, 'mm') : null) : null,
+      m === 'stake' ? sec('Stake', slider('Length', `${p}.stakeL`, 20, 250, 5, 'mm', { hint: 'How far it goes into the soil, plus the point. Your printer\'s bed limits a long stake.' }),
+        slider('Width', `${p}.stakeW`, 4, 20, 0.5, 'mm'), segmented(`${p}.stakes`, { 0: 'Auto', 1: 'One', 2: 'Two' }), hint('Auto uses two stakes under anything wider than 14 cm, so it stands straight.')) : null,
+      m === 'screws' ? sec('Screws', segmented(`${p}.screwD`, { 3: '3 mm', 3.5: '3.5 mm', 4: '4 mm', 5: '5 mm' }), hint('The screw\'s thread size. The head sits in a countersink, so use flat (countersunk) head screws.')) : null,
+      m === 'keyhole' ? sec('Keyhole slots', segmented(`${p}.headD`, { 6: '6 mm', 7: '7 mm', 8: '8 mm', 10: '10 mm' }), hint('Across the screw head. The slot is cut for a screw with a shank up to 4 mm; leave about 4 mm of the screw sticking out of the wall.'),
+        hint('It grows to at least 6 mm thick to hold the slot.')) : null,
+      m === 'magnet' ? sec('Magnet', cards(`${p}.magnet`, { inside: 'Hidden inside', pocket: 'Pocket on the back' }, id => emojiIcon({ inside: '🧲', pocket: '⭕' }[id])),
+        segmented(`${p}.magD`, { 6: '6 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm', 15: '15 mm', 20: '20 mm' }), segmented(`${p}.magT`, { 1: '1 mm', 1.5: '1.5', 2: '2 mm', 3: '3 mm', 5: '5 mm' }),
+        segmented(`${p}.magN`, { 0: 'Auto', 1: '1', 2: '2', 3: '3' }), hint(`${nm} magnet${nm === 1 ? '' : 's'} in each. ${G.magnet === 'inside' ? 'The printer pauses so you can drop them in.' : 'Press or glue them in after printing.'}`),
+        slider('Hole clearance', `${p}.tol`, 0.05, 0.4, 0.05)) : null,
     ];
   };
   P.g_colors = () => {
-    const G = S().magnet, ams = amsOn('magnet') || G.printMode === 'fit';
-    return [...head('Colours', 'The magnet in one colour, the raised design in another.'),
-      sec('Colours', row('Magnet', colorPicker('magnet.color')), row('Text', colorPicker('magnet.textColor', { allowNone: true, noneLabel: 'Same' })),
-        ams && G.kind !== 'text' ? row(G.kind === 'monogram' ? 'Big letter' : G.kind === 'logo' ? 'Logo' : 'Icon', colorPicker('magnet.iconColor', { allowNone: true, noneLabel: 'Same' })) : null,
-        ams && G.edge !== 'none' ? row('Edge', colorPicker('magnet.edgeColor', { allowNone: true, noneLabel: 'Same' })) : null,
-        hint(G.printMode === 'fit' ? 'Each colour that differs from the magnet prints as its own piece and presses into a pocket.' : ams ? AMS_HINT : 'Swapping by layer, the raised design is one colour: the edge and icon take the text\'s colour.')),
+    const p = S().product, WORD = PLAQUE_WORDS[p];
+    const G = S()[p], ams = amsOn(p) || G.printMode === 'fit';
+    return [...head('Colours', `The ${PLAQUE_WORDS[p]} in one colour, the raised design in another.`),
+      sec('Colours', row(p === 'magnet' ? 'Magnet' : p === 'number' ? 'Plaque' : p === 'plant' ? 'Label' : 'Tag', colorPicker(`${p}.color`)), row('Text', colorPicker(`${p}.textColor`, { allowNone: true, noneLabel: 'Same' })),
+        ams && G.kind !== 'text' ? row(G.kind === 'monogram' ? 'Big letter' : G.kind === 'logo' ? 'Logo' : 'Icon', colorPicker(`${p}.iconColor`, { allowNone: true, noneLabel: 'Same' })) : null,
+        ams && G.edge !== 'none' ? row('Edge', colorPicker(`${p}.edgeColor`, { allowNone: true, noneLabel: 'Same' })) : null,
+        hint(G.printMode === 'fit' ? `Each colour that differs from the ${PLAQUE_WORDS[p]} prints as its own piece and presses into a pocket.` : ams ? AMS_HINT : 'Swapping by layer, the raised design is one colour: the edge and icon take the text\'s colour.')),
     ];
   };
 
@@ -479,6 +519,10 @@ export function itemPanels(ui) {
     bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'A felt or rubber pad under the foot stops it sliding.', 'For heavy books, use 4 walls and 25% infill.'],
     keychain: ['Thread a split ring or ball chain through the hole.', 'Thin layers (0.12–0.16 mm) make script names crisp.'],
     magnet: ['Prints face up with no supports.', 'Use round neodymium disc magnets; measure yours, the hole is 0.15 mm wider by default. All magnets should face the same way.', 'A hidden magnet holds best under 2 layers (0.4 mm). Thicker covers are stronger but hold less.'],
+    pettag: ['Prints face up with no supports; the words on the back are cut into the side that lies on the bed.', 'PETG is tougher than PLA for a tag that gets wet and chewed. Use 100% infill or 5 walls so it does not snap at the ring.', 'A 4.5 mm hole fits most split rings and S-hooks.'],
+    plant: ['Prints flat with no supports, stake and all.', 'PETG or ASA last longer outdoors than PLA, which softens in hot sun.', 'Push the stake in by the label, not the tip: water the soil first if it is hard.'],
+    gift: ['Prints flat with no supports.', 'Thread ribbon, string or a split ring through the hole.', 'Thin layers (0.12–0.16 mm) make script names crisp.'],
+    number: ['Prints face up with no supports; the screw holes are countersunk from the front and keyhole slots are cut into the back.', 'For outdoors use PETG or ASA: PLA fades and softens in direct sun. 4 walls and 25% infill make it stiff.', 'Use stainless steel screws so they do not rust onto the plaque.'],
     party: ['Everything prints flat with no supports. Thin layers (0.12–0.16 mm) make script letters crisp.', 'PLA is not food-safe: wrap the prongs in a little cling film, or slide them into drinking straws, before they go into the cake.', 'Glitter or silk filament makes a topper look shop-bought.'],
   };
   // where the printer pauses for a filament swap (colours that change by height, without an AMS)

@@ -51,6 +51,30 @@ export const PAGES = {
     description: 'Make 3D-printable fridge magnets with a name, a monogram or an icon. The magnet hides inside or sits in a pocket. Free, no account. Download print-ready 3MF and STL files.',
     blurb: 'A name, a monogram or an icon with words, with the magnet hidden inside.',
   },
+  pettag: {
+    slug: 'pet-tag', label: 'Pet tags',
+    title: 'Free 3D printable pet tag maker — CreateForPrint',
+    description: 'Make a 3D-printable dog or cat tag with your pet\'s name on the front and your phone number on the back. Bone, heart and round shapes. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'A collar tag with the name on the front and your number on the back.',
+  },
+  plant: {
+    slug: 'plant-labels', label: 'Plant labels',
+    title: 'Free 3D printable plant label and garden marker maker — CreateForPrint',
+    description: 'Make a set of 3D-printable plant labels on stakes for herbs, vegetables and pots. Type a list of plants and get one label each. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'Garden and pot markers on a stake, a whole set from a list.',
+  },
+  gift: {
+    slug: 'gift-tags', label: 'Gift tags',
+    title: 'Free 3D printable gift tag maker — CreateForPrint',
+    description: 'Make 3D-printable gift tags with names, a greeting and a hole for ribbon. Type a list of names for every present. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'Name tags with a ribbon hole, one for every present.',
+  },
+  number: {
+    slug: 'house-number', label: 'House & shop numbers',
+    title: 'Free 3D printable house number and shop sign maker — CreateForPrint',
+    description: 'Design a 3D-printable house number or shop sign with a street or business name, your logo, and screw holes, keyhole slots or a yard stake. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'A house number or shop sign with screw holes, keyhole slots or a stake.',
+  },
   party: {
     slug: 'cake-topper', label: 'Cake topper & party set',
     title: 'Free 3D printable cake topper, place card and table number maker — CreateForPrint',

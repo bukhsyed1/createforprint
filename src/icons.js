@@ -57,6 +57,9 @@ const P = {
   pot: 'M5 9h14l-1.5 11h-11Z M4 6h16v3H4z',
   bookend: 'M4 20h16 M5 20V8l5-4v16 M14 20V9h5v11',
   keychain: 'M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M12 13v8 M12 17h3 M12 20h2',
+  paw: 'M11 7a2 2 0 1 0 0.01 0Z M17 8a2 2 0 1 0 0.01 0Z M6 11a2 2 0 1 0 0.01 0Z M19 13a2 2 0 1 0 0.01 0Z M12 12c-3 0-6 4.5-6 7a2 2 0 0 0 2.5 2c1.2-.3 2.3-.7 3.5-.7s2.3.4 3.5.7A2 2 0 0 0 18 19c0-2.5-3-7-6-7Z',
+  gift: 'M3 8h18v4H3z M5 12v9h14v-9 M12 8v13 M12 8C10.5 4.5 7 4 7 6.2 7 8 12 8 12 8Z M12 8c1.5-3.5 5-4 5-1.8C17 8 12 8 12 8Z',
+  house: 'M3 10.5 12 3l9 7.5 M5 9v12h14V9 M10 21v-6h4v6',
   magnet: 'M6 4h4v8a2 2 0 0 0 4 0V4h4v8a6 6 0 0 1-12 0Z M6 8h4 M14 8h4',
 };
 
@@ -68,7 +71,7 @@ export const ICON_FOR = {
   '💗': 'heart', '∅': 'none', '⭕': 'none', '✕': 'none', '🔦': 'flashlight', '🔑': 'key', '🪝': 'hook', '🧲': 'magnet', '✨': 'pattern',
   '🌟': 'halo', '🎂': 'cake', '🔢': 'number', '🪑': 'chair', '🫓': 'tag', '⌒': 'frame', '🍰': 'cake', '⬤': 'capClosed', '◯': 'capOpen', '▮▮': 'glue', '⧓': 'dovetail',
 };
-export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain', magnet: 'magnet', party: 'cake' };
+export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain', magnet: 'magnet', pettag: 'paw', plant: 'sprout', gift: 'gift', number: 'house', party: 'cake' };
 
 const NS = 'http://www.w3.org/2000/svg';
 export function icon(name, size = 18, cls = 'ico') {

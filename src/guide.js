@@ -51,7 +51,7 @@ export function licenceInfo(state) {
 }
 
 const PRODUCT = {
-  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', magnet: 'Fridge magnet', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
+  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', magnet: 'Fridge magnet', pettag: 'Pet tag', plant: 'Plant label', gift: 'Gift tag', number: 'House number plaque', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
 };
 
 // Everything the Project tab and the PDF need, as plain data.
@@ -104,6 +104,12 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
   } else if (product === 'magnet') {
     const G = state.magnet || {}, n = result.pieces.reduce((s, pc) => s + (pc.magnets || 0), 0);
     extras.push(G.magnet === 'tape' ? 'Magnet tape or sheet for the back' : `${n} round neodymium magnet${n > 1 ? 's' : ''}, ${G.magD} × ${G.magT} mm`);
+  } else if (['pettag', 'plant', 'gift', 'number'].includes(product)) {
+    const G = state[product] || {}, n = result.pieces.reduce((s, pc) => s + (pc.magnets || 0), 0), k = result.pieces.filter(pc => !pc.glued).length;
+    if (G.mount === 'hole') extras.push(product === 'gift' ? 'Ribbon or string' : product === 'pettag' ? `${k > 1 ? `${k} split rings` : 'A split ring'} or S-hook, ${G.holeD} mm or thinner` : 'A split ring, hook or string');
+    if (G.mount === 'screws') extras.push(`${2 * k} countersunk (flat-head) screws, ${G.screwD} mm, and wall plugs`);
+    if (G.mount === 'keyhole') extras.push(`Screws with a head about ${G.headD} mm across, and wall plugs`);
+    if (G.mount === 'magnet' && n) extras.push(`${n} round neodymium magnet${n > 1 ? 's' : ''}, ${G.magD} × ${G.magT} mm`);
   } else if (product === 'party' && state.party?.topper) {
     extras.push('Cling film or drinking straws for the cake topper prongs (PLA is not food-safe)');
   }
@@ -154,16 +160,20 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
       bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'Add a felt pad under the foot so it does not slide.'],
       keychain: ['Thread a split ring or ball chain through the hole.'],
       magnet: [state.magnet?.magnet === 'pocket' ? 'Glue a magnet into each pocket on the back with a drop of super glue.' : state.magnet?.magnet === 'tape' ? 'Stick magnet tape across the back.' : 'Nothing to put together: the magnets are sealed inside.'],
+      pettag: [state.pettag?.mount === 'hole' ? 'Open the split ring and thread it through the hole, then onto the collar ring.' : 'Fix the tag to the collar.'],
+      plant: [state.plant?.mount === 'stake' ? 'Push each stake into the soil by the label, not the tip; water hard soil first.' : 'Set each label in place.'],
+      gift: ['Thread ribbon or string through the hole and tie it round the present.'],
+      number: [state.number?.mount === 'screws' ? 'Hold it level on the wall, mark through the holes, drill and plug, then screw it on with flat-head screws.' : state.number?.mount === 'keyhole' ? 'Mark the slot centres on the wall, put in two screws leaving about 4 mm sticking out, and hang it on them; slide it down to lock.' : state.number?.mount === 'stake' ? 'Push the stakes into the lawn or bed; water hard soil first.' : 'Fix it with outdoor double-sided tape or glue.'],
       party: ['Press each text piece into the pocket in its backing (pieces marked "press in"); a small drop of super glue makes it permanent.', 'Slide the tongue under each place card and table number into the slot of its stand.', 'Wrap the cake topper prongs in cling film or slide them into straws, then push the topper into the cake.'],
     };
     if (product !== 'party' && pieces.some(p => p.glued)) build.push('Press or glue the separate pieces onto the front. A small drop of super glue makes them permanent.');
     build.push(...(ITEM_STEPS[product] || []).filter(s => pieces.some(p => p.glued) || !/glue on|press in/.test(s)));
   }
 
-  const set = (product === 'keychain' || product === 'party' || product === 'magnet') && pieces.length > 1; // a set of separate keychains has no single finished size
+  const set = ['keychain', 'party', 'magnet', 'pettag', 'plant', 'gift', 'number'].includes(product) && pieces.length > 1; // a set of separate keychains has no single finished size
   if (set) overall = null;
   const [W, D, H] = overall || [0, 0, 0];
-  const summary = `${set ? (product === 'party' ? `Party set of ${pieces.length} pieces` : product === 'magnet' ? `${pieces.length} fridge magnets` : `${pieces.length} keychains`) : PRODUCT[product] || 'Design'} made with CreateForPrint. ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
+  const summary = `${set ? (product === 'party' ? `Party set of ${pieces.length} pieces` : product === 'magnet' ? `${pieces.length} fridge magnets` : ['pettag', 'plant', 'gift', 'number'].includes(product) ? `${pieces.filter(p => !p.glued).length} ${PRODUCT[product].toLowerCase()}s` : `${pieces.length} keychains`) : PRODUCT[product] || 'Design'} made with CreateForPrint. ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
     (W ? ` Finished size about ${mm(W)} × ${mm(D)} × ${mm(H)} mm (${inch(W)} × ${inch(D)} × ${inch(H)} in, ${dims}).` : '');
   const plateList = plates.map(n => ({
     plate: n,
