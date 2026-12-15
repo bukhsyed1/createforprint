@@ -4,7 +4,8 @@ import { MOTIFS, oneColor } from './geom/motifs.js';
 import { LACE } from './geom/lace.js';
 import { SHELF_USES, PLAQUES } from './items.js';
 import { pauseHeights } from './export.js';
-import { isBambu, multiColour, colourNote } from './printers.js';
+import { isBambu, multiColour, colourNote, coloursLoaded, changerName } from './printers.js';
+import { swapPlans } from './swapplan.js';
 import { loadImage, traceImage } from './logotrace.js';
 
 const TABS = {
@@ -65,6 +66,22 @@ export function itemPanels(ui) {
       pockets ? [slider('Pocket depth', `${p}.pocket`, 0, p === 'organizer' ? 3 : 8, 0.2, 'mm', { hint: p === 'organizer' ? '0 = no pocket: glue the pieces on flat. The box wall limits how deep it can go.' : '0 = no pocket: glue the text on flat.' }),
         slider('Fit clearance', `${p}.tol`, 0.05, 0.4, 0.05)] : null);
   };
+
+  // Each line of text has its own size and boldness. The second line is stored as a share of the first, so
+  // the overall size slider scales both; here it is shown in mm, and changing one line leaves the other alone.
+  function lineSizes(p, min, max, maxBold, boldHint) {
+    const o = S()[p], mono = o.kind === 'monogram', two = mono || !!o.line2;
+    const set1 = (x, commit) => ui.update(s => { const t = s[p]; if (two && !mono && x > 0) t.line2Ratio *= t.textH / x; t.textH = x; }, commit);
+    const bold1 = (x, commit) => ui.update(s => { const t = s[p]; if (two && t.bold2 == null) t.bold2 = t.bold; t.bold = x; }, commit);
+    return [
+      sec(mono ? 'Big letter' : two ? 'First line' : 'Size',
+        slider(mono ? 'Size' : 'Letter height', `${p}.textH`, min, max, 0.5, 'mm', { hardMin: 2, onSet: set1, hint: mono ? 'The name underneath grows with it.' : 'The height of a capital letter.' }),
+        slider('Boldness', `${p}.bold`, 0, maxBold, 0.1, 'mm', { hint: boldHint, onSet: bold1 })),
+      two ? sec(mono ? 'Name' : 'Second line',
+        mono ? null : slider('Letter height', `${p}.line2Ratio`, Math.min(3, min), max, 0.5, 'mm', { hardMin: 1, value: o.textH * o.line2Ratio, onSet: (x, commit) => ui.update(s => { s[p].line2Ratio = x / s[p].textH; }, commit) }),
+        slider('Boldness', `${p}.bold2`, 0, maxBold, 0.1, 'mm', { value: o.bold2 ?? o.bold })) : null,
+    ];
+  }
 
   // name colour + one decoration, shared by every item
   function colours(p, bodyLabel, textLabel, extra = [], { decoColour = true } = {}) {
@@ -358,8 +375,8 @@ export function itemPanels(ui) {
       sec('Words', row('First line', textInput('layered.line1', { max: 24 })), row('Second line', textInput('layered.line2', { max: 30, placeholder: 'Optional' })),
         L.line2 ? [segmented('layered.line2At', { above: 'Above', below: 'Below' }), slider('Second line sideways', 'layered.line2Shift', -1, 1, 0.05, '', { hint: 'Slide it left or right, so a script line tucks under the first.' })] : null),
       sec('Font', row('First line', fontButton('layered.font', 'Aa', 'layered.line1')), row('Second line', fontButton('layered.font2', 'Aa', 'layered.line2')),
-        slider('Letter height', 'layered.textH', 10, 80, 0.5, 'mm'), L.line2 ? slider('Second line size', 'layered.line2Ratio', 0.25, 1, 0.01, '×') : null,
-        slider('Letter spacing', 'layered.spacing', -2, 4, 0.1, ''), slider('Boldness', 'layered.bold', 0, 1.5, 0.1, 'mm', { hint: 'Thin script strokes print better a little bolder.' })),
+        slider('Letter spacing', 'layered.spacing', -2, 4, 0.1, '')),
+      ...lineSizes('layered', 10, 80, 1.5, 'Thin script strokes print better a little bolder.'),
     ];
   };
   P.y_shape = () => {
@@ -468,9 +485,8 @@ export function itemPanels(ui) {
       sec('Font', row(G.kind === 'monogram' ? 'Letter' : 'First line', fontButton(`${p}.font`, 'Aa', `${p}.line1`)),
         G.font2 ? row(G.kind === 'monogram' ? 'Name' : 'Second line', fontButton(`${p}.font2`, 'Aa', `${p}.line2`)) : btn(G.kind === 'monogram' ? 'Another font for the name' : 'Another font for the second line', () => set(`${p}.font2`, G.kind === 'monogram' ? 'pacifico' : 'anton')),
         G.font2 ? btn('Same font for both', () => set(`${p}.font2`, '')) : null,
-        slider('Letter height', `${p}.textH`, 6, 60, 0.5, 'mm', { hint: 'The height of a capital letter in the first line.' }),
-        G.kind !== 'monogram' && G.line2 ? slider('Second line size', `${p}.line2Ratio`, 0.25, 1, 0.01, '×') : null,
-        slider('Letter spacing', `${p}.spacing`, -2, 4, 0.1, ''), slider('Boldness', `${p}.bold`, 0, 2, 0.1, 'mm', { hint: 'Off by default. Thin script fonts at small sizes print better a little bolder.' })),
+        slider('Letter spacing', `${p}.spacing`, -2, 4, 0.1, '')),
+      ...lineSizes(p, 6, 60, 2, 'Off by default. Thin script fonts at small sizes print better a little bolder.'),
       p !== 'magnet' ? sec('On the back', textArea(`${p}.back`, 2), hint(p === 'pettag' ? 'Your phone number, an address or "If found, please call": cut into the back, up to 3 lines. It reads the right way round when the tag is turned over.' : 'Optional words cut into the back, up to 3 lines: a date, a message or your shop name.'),
         G.back ? [row('Font', fontButton(`${p}.backFont`, 'Aa', `${p}.back`)), slider('Letter height', `${p}.backH`, 2.5, 12, 0.5, 'mm'), slider('Depth', `${p}.backDepth`, 0.4, 1.2, 0.2, 'mm')] : null) : null,
       sec('Copies', slider(p === 'magnet' ? 'How many' : 'Copies of each', `${p}.copies`, 1, 30, 1, '', { hint: 'Copies share plates, as many as fit.' })),
@@ -607,10 +623,14 @@ export function itemPanels(ui) {
   };
   // where the printer pauses for a filament swap (colours that change by height, without an AMS)
   function pauseList(res) {
-    const list = pauseHeights(res, S().fit.printer);
-    if (!list.length) return [];
+    const n = coloursLoaded(S().fit), over = res.ams ? swapPlans(res, n) : [];
+    const list = pauseHeights(res, S().fit.printer).filter(p => !p.swaps);
+    const many = over.length ? [h('div', { class: 'callout' }, over.some(p => !p.plans.length)
+      ? `This design needs ${over[0].colors.length} colours and the ${changerName(S().fit)} holds ${n}. Too many of them print at the same height for a pause to help: use fewer colours, or fit-together pieces.`
+      : `This design has ${over[0].colors.length} colours and the ${changerName(S().fit)} holds ${n}. When you export, you choose where the printer pauses so you can swap a spool.`)] : [];
+    if (!list.length) return many;
     const bambu = isBambu(S().fit.printer);
-    return [h('div', { class: 'hint' }, h('b', {}, list.some(p => p.magnet) ? 'Pauses' : 'Filament swaps'), h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, ...list.map(p => p.magnet ? h('li', {}, `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, drop a magnet into each hole (all facing the same way)`) : h('li', {},
+    return [...many, h('div', { class: 'hint' }, h('b', {}, list.some(p => p.magnet) ? 'Pauses' : 'Filament swaps'), h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, ...list.map(p => p.magnet ? h('li', {}, `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, drop a magnet into each hole (all facing the same way)`) : h('li', {},
       `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, load `, h('span', { class: 'dot', style: { background: p.color, display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', verticalAlign: 'middle', border: '1px solid #0004' } }), ` ${p.color}`))),
       bambu ? 'The Bambu Studio file already has these pauses. When the printer stops, unload the filament, load the next colour and press Resume.'
         : 'In your slicer, add a pause (or "colour change") at these heights in the layer preview, assuming 0.2 mm layers.')];

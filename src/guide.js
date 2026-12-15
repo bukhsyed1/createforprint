@@ -75,7 +75,7 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
     if (r) { r.count++; if (!r.plates.includes(p.plate)) r.plates.push(p.plate); } else rows.push({ ...p, key, count: 1, plates: [p.plate] });
   }
   const plates = [...new Set(pieces.map(p => p.plate))].sort((a, b) => a - b);
-  const allPauses = pauseHeights(result, state.fit?.printer), pauses = allPauses.filter(p => !p.magnet), magnetStops = allPauses.filter(p => p.magnet);
+  const allPauses = pauseHeights(result, state.fit?.printer), pauses = allPauses.filter(p => !p.magnet && !p.swaps), swapStops = allPauses.filter(p => p.swaps), magnetStops = allPauses.filter(p => p.magnet);
   const ams = !!result.ams || (!pauses.length && result.pieces.some(pc => !pc.layers && new Set(pc.parts.map(p => String(p.color).toLowerCase())).size > 1));
   const supports = pieces.some(p => p.supports);
 
@@ -126,6 +126,7 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
   if (plates.length > 1 && !ams) print.push(`There ${plates.length === 1 ? 'is 1 plate' : `are ${plates.length} plates`}. Print them one at a time, loading the filament listed for each plate first.`);
   else if (plates.length > 1) print.push(`There are ${plates.length} plates. Slice all plates and print them one after another.`);
   if (ams) print.push('Some pieces use several colours. Load the colours into the AMS in the order of the filament list in Bambu Studio (or re-map them on the Prepare tab).');
+  for (const p of swapStops) print.push(`Plate ${p.plate + 1}: this design has more colours than the AMS holds, so the printer pauses at ${p.z.toFixed(2)} mm. ${p.swaps.map(w => `Take out the ${colorText(w.out)} spool and put ${colorText(w.in)} in the same slot`).join('. ')}. Then press Resume. Bambu Studio shows that part in the old spool's colour; it prints in the new one.`);
   if (pauses.length) print.push(`The printer pauses ${pauses.length === 1 ? 'once' : pauses.length + ' times'} for a filament change (see the list below). When it stops, unload the filament, load the next colour and press Resume.`);
   for (const m of magnetStops) print.push(`Plate ${m.plate + 1}: the printer pauses at ${m.z.toFixed(2)} mm, just before the layer that closes the magnet holes. Drop a magnet into each hole (${m.n} per magnet; all facing the same way, so they stick to the fridge), then press Resume.`);
   print.push(supports ? 'Supports are already switched on only for the pieces that need them. Everything else prints without supports.' : 'Every piece is already turned the best way up and prints without supports.');

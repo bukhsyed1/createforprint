@@ -12,8 +12,9 @@ import { PATTERNS } from './geom/patterns.js';
 import { TEMPLATES } from './presets.js';
 import { Viewer } from './viewer.js';
 import { bambu3MF, generic3MF, stlZip, download, filamentSlots } from './export.js';
-import { projectGuide, guideHTML, profileHTML, guidePDF, guideCSV, licenceInfo } from './guide.js';
-import { isBambu, slicerOf, multiColour, colourNote } from './printers.js';
+import { colorName, projectGuide, guideHTML, profileHTML, guidePDF, guideCSV, licenceInfo } from './guide.js';
+import { isBambu, slicerOf, multiColour, colourNote, coloursLoaded, changerName } from './printers.js';
+import { swapPlans } from './swapplan.js';
 import { LAMP_SHAPES } from './geom/lamp.js';
 import { LAMP_PATTERNS } from './geom/lamppatterns.js';
 import { LAMP_TEMPLATES } from './lamppresets.js';
@@ -133,6 +134,20 @@ function ask(title, text, okLabel = 'OK', cancelLabel = 'Cancel') {
     const finish = v => { if (done) return; done = true; closeModal(); res(v); };
     openModal(h('div', { class: 'ask' }, h('h3', {}, title), h('p', {}, text),
       h('div', { class: 'btnrow' }, btn(okLabel, () => finish(true), 'primary'), btn(cancelLabel, () => finish(false)))), () => finish(false));
+  });
+}
+// Pick one of several answers: options are { value, title, text (string or nodes) }. null = cancelled.
+function choose(title, text, options, okLabel, extra = null) {
+  return new Promise(res => {
+    let done = false, v = options[0].value;
+    const finish = x => { if (done) return; done = true; closeModal(); res(x); };
+    openModal(h('div', { class: 'ask' }, h('h3', {}, title), h('p', {}, text),
+      h('div', { class: 'choices' }, ...options.map((o, i) => {
+        const inp = h('input', { type: 'radio', name: 'choose', ...(i ? {} : { checked: '' }) });
+        inp.addEventListener('change', () => { v = o.value; });
+        return h('label', {}, inp, h('span', {}, h('b', {}, o.title), h('span', {}, o.text)));
+      })),
+      h('div', { class: 'btnrow' }, btn(okLabel, () => finish(v), 'primary'), extra ? btn(extra.label, () => finish(extra.value)) : null, btn('Cancel', () => finish(null)))), () => finish(null));
   });
 }
 let toastTimer = null;
@@ -273,7 +288,7 @@ const hint = t => h('div', { class: 'hint' }, t);
 const row = (label, ctrl, right) => h('div', { class: 'row' }, h('label', {}, h('span', {}, label), right || ''), ctrl);
 
 function slider(label, path, min, max, step = 1, unit = 'mm', opts = {}) {
-  const v = get(path);
+  const v = opts.value ?? get(path);
   const rng = h('input', { type: 'range', min, max, step, value: +(+v).toFixed(2) });
   const num = h('input', { type: 'number', step, value: +(+v).toFixed(2) });
   const apply = (x, commit) => {
@@ -1144,7 +1159,7 @@ function renderLegend() {
     if (merge) merge.addEventListener('change', () => merge.value && recolor(s.color, merge.value));
     el.append(h('div', { class: 'li' }, h('span', { class: 'slot' }, String(i + 1)), inp, h('span', { class: 'uses', title: s.uses.join(', ') }, s.uses.join(', ')), merge));
   });
-  if (slots.length > state.fit.maxColors) el.append(h('div', { class: 'over' }, `More than ${state.fit.maxColors} colors — merge some.`));
+  if (slots.length > state.fit.maxColors) el.append(h('div', { class: 'over' }, itemRes && swapPlans(result, coloursLoaded(state.fit)).every(p => p.plans.length) ? `${slots.length} colors: choose a pause on export.` : `More than ${state.fit.maxColors} colors — merge some.`));
 }
 function recolor(from, to) {
   from = from.toLowerCase();
@@ -1168,9 +1183,53 @@ function fitToBed() {
 }
 
 // ------------------------------------------------------------------ export / save / open
+// Colours, before a 3MF is made. A design set to one spool has a single filament in the file, so on a printer
+// with an AMS ask which way is meant. With more colours than the AMS holds, ask where to pause for a swap.
+let byHand = null; // the product whose one-spool choice was already confirmed
+async function colourStep(kind) {
+  result.swaps = null;
+  if (!isItem(state.product) || !multiColour(state.fit)) return true;
+  const p = state.product, sys = changerName(state.fit), dot = c => h('span', { class: 'dot', style: { background: c } });
+  if (state[p].printMode === 'noams' && byHand !== p && result.pieces.some(pc => pc.layers?.length > 1)) {
+    const how = await choose('How will the colours change?', 'This design is set to print with one spool.', [
+      { value: 'ams', title: `The ${sys} changes them`, text: 'The file opens in full colour, with every layer on its own filament.' },
+      { value: 'hand', title: 'I swap the spool by hand', text: 'The printer pauses at each new colour. The slicer shows the whole piece in the first colour.' },
+    ], 'Export');
+    if (!how) return false;
+    if (how === 'hand') byHand = p;
+    else {
+      update(s => { s[p].printMode = 'ams'; });
+      const id = buildId;
+      for (let i = 0; i < 600 && result.id < id; i++) await new Promise(r => setTimeout(r, 100));
+      if (result.id !== buildId) { toast('The preview is still updating. Export again in a moment.'); return false; }
+    }
+  }
+  if (!result.ams) return true;
+  const n = coloursLoaded(state.fit), two = (PRINTERS[state.fit.printer] || PRINTERS.custom).mc?.type === 'changer' && n < 8;
+  const swaps = {};
+  for (const { plate, colors, plans } of swapPlans(result, n)) {
+    const more = two ? { label: `I have two (8 colours)`, value: 'two' } : null;
+    const v = plans.length
+      ? await choose('When should the printer pause?',
+        `This design has ${colors.length} colours and the ${sys} holds ${n}. The printer pauses, you put the next spool in place of one that is finished, and press Resume.${kind === 'generic' ? ` This file can't hold the pause: add it in ${slicerOf(state.fit.printer)} at the height you pick.` : ''}`,
+        plans.map((f, i) => ({
+          value: f, title: `${f.steps.map(s => `At ${(s.z + 0.2).toFixed(1)} mm`).join(', then ')}${i ? '' : ' (latest)'}`,
+          text: f.steps.flatMap(s => s.swaps).flatMap((w, k) => [k ? h('br') : '', 'Take out ', dot(w.out), ` ${colorName(w.out)}, put in `, dot(w.in), ` ${colorName(w.in)}`]),
+        })), 'Export', more)
+      : await choose('Too many colours at once',
+        `This design has ${colors.length} colours and the ${sys} holds ${n}. Too many of them print at the same height for a pause to help. Use fewer colours or fit-together pieces, or export it as it is.`,
+        [{ value: 'asis', title: 'Export with every colour', text: 'You choose the spools in the slicer.' }], 'Export', more);
+    if (!v) return false;
+    if (v === 'two') { update(s => { s.fit.maxColors = 8; }); const id = buildId; for (let i = 0; i < 600 && result.id < id; i++) await new Promise(r => setTimeout(r, 100)); return colourStep(kind); }
+    if (v !== 'asis') swaps[plate] = v.steps;
+  }
+  if (Object.keys(swaps).length) result.swaps = swaps;
+  return true;
+}
 async function doExport(kind) {
   $('#export-menu').classList.add('hidden');
   if (!result || result.id !== buildId) { toast('The preview is still updating. Export again in a moment.'); return; }
+  if (kind !== 'stl' && !(await colourStep(kind))) return;
   const base = isItem(state.product) ? itemTitle(state) : state.product === 'lamp'
     ? 'lamp_' + state.lamp.pattern + (state.lamp.text.on && state.lamp.text.text ? '_' + state.lamp.text.text.replace(/\W+/g, '_') : '')
     : (state.names[0]?.text || 'sign').replace(/\W+/g, '_') + '_' + (state.letter.shape === 'letter' ? state.letter.char : state.letter.shape);
@@ -1181,6 +1240,7 @@ async function doExport(kind) {
     try { info = await projectInfo(base); } catch (err) { console.warn('Project info skipped', err); }
     const { data } = bambu3MF(result, bedSize(), base, png, state.fit.printer, info);
     download(data, base + '.3mf', 'model/3mf');
+    if (!isBambu(state.fit.printer)) toast(`That file is set up for a Bambu Lab printer. For your printer, use "3MF for ${slicerOf(state.fit.printer)}" in the Printer tab.`);
   } else if (kind === 'generic') {
     download(generic3MF(result, bedSize(), base, licenceInfo(state)).data, base + '_generic.3mf', 'model/3mf');
   } else {

@@ -38,7 +38,7 @@ const deco = (type = 'none', size = 1) => ({ type, size, color: '', where: 'end'
 
 // Everything a plaque can do: what it shows, its shape and edge, how it hangs, and its colours.
 const plaque = patch => ({
-  kind: 'text', names: '', line2: '', icon: 'heart', iconSize: 1, iconAt: 'top', font: 'fredoka-700', font2: '', textH: 10, line2Ratio: 0.45, spacing: 0, bold: 0,
+  kind: 'text', names: '', line2: '', icon: 'heart', iconSize: 1, iconAt: 'top', font: 'fredoka-700', font2: '', textH: 10, line2Ratio: 0.45, spacing: 0, bold: 0, bold2: null,
   shape: 'cutout', border: 3, corner: 6, edge: 'none', edgeW: 1.2, thick: 3, raise: 1, copies: 1,
   mount: 'none', holeAt: 'top', holeD: 4.5, holeRim: 2.4, holeIn: false, stakeL: 80, stakeW: 8, stakes: 0, screwD: 4, headD: 8, shankD: 4,
   magnet: 'inside', magD: 10, magT: 2, magN: 0, seal: 2, tol: 0.15,
@@ -82,7 +82,7 @@ export function defaultItems() {
       color: '#ffffff', textColor: '', midColor: '', deco: deco(), printMode: 'noams',
     },
     magnet: {
-      kind: 'text', line1: 'Jessica', line2: '', icon: 'heart', iconSize: 1, iconAt: 'top', font: 'pacifico', font2: '', textH: 16, line2Ratio: 0.45, spacing: 0, bold: 0,
+      kind: 'text', line1: 'Jessica', line2: '', icon: 'heart', iconSize: 1, iconAt: 'top', font: 'pacifico', font2: '', textH: 16, line2Ratio: 0.45, spacing: 0, bold: 0, bold2: null,
       shape: 'cutout', border: 3, corner: 8, edge: 'none', edgeW: 1.2, thick: 3.6, raise: 1.2, copies: 1,
       magnet: 'inside', magD: 10, magT: 2, magN: 0, seal: 2, tol: 0.15,
       logo: null, logoW: 40, logoOpt: { threshold: 0.5, invert: false, detail: 0.6 }, pocket: 1.2, pocketTol: 0.1,
@@ -93,7 +93,7 @@ export function defaultItems() {
     gift: plaque({ names: 'Emma\nLiam\nNoah', line2: 'Merry Christmas', font: 'pacifico', font2: 'fredoka-700', textH: 10, line2Ratio: 0.4, shape: 'tag', border: 2.5, thick: 2, raise: 0.8, mount: 'hole', holeAt: 'left', holeD: 4, color: '#c0392b', textColor: '#ffffff' }),
     number: plaque({ names: '42', line2: 'Maple Street', font: 'bowlby-one', font2: 'fredoka-700', textH: 60, line2Ratio: 0.22, shape: 'square', corner: 6, border: 8, edge: 'line', edgeW: 2, thick: 5, raise: 2, mount: 'screws', screwD: 4, color: '#2f3640', textColor: '#ffffff' }),
     layered: {
-      line1: 'My Wife', line2: 'forever & always', line2At: 'below', line2Shift: 0, font: 'great-vibes', font2: 'dancing-script-700', textH: 19.8, line2Ratio: 0.42, spacing: 0, bold: 0.5,
+      line1: 'My Wife', line2: 'forever & always', line2At: 'below', line2Shift: 0, font: 'great-vibes', font2: 'dancing-script-700', textH: 19.8, line2Ratio: 0.42, spacing: 0, bold: 0.5, bold2: null,
       shape: 'scallop', corner: 10, frameW: 5, room: 12, layers: 4, baseT: 2.4, layerT: 1.6, textLayers: 0, frameLayers: 0,
       decos: [{ type: 'lflower', layers: 1, size: 2 }, { type: 'heart', layers: 2, size: 0.75 }, { type: 'lbutterfly', layers: 3, size: 2.1 }, { type: 'none', layers: 1, size: 1 }], count: 20, decoSize: 13, tuck: true, gap: 1.4, halo: 1, tilt: 25, seed: 1,
       decoColors: 'layer', decoColor: '', pocket: 1.2, pocketTol: 0.1,

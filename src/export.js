@@ -83,7 +83,8 @@ function plateOrigin(i, n, bed) {
 // info (optional): the Project tab in Bambu Studio. { description, profileTitle, profileDescription (HTML),
 // cover (PNG bytes), pictures: [{ name, bytes }], guide: { name, bytes } (PDF), bom: { name, bytes } (CSV) }
 export function bambu3MF(result, bed, title = 'Sign', thumbPng = null, printerId = 'a2l', info = null) {
-  const slots = filamentSlots(result);
+  // a colour that is swapped in at a pause (more colours than the AMS holds) uses the slot of the spool it replaces
+  const swap = swappedIn(result), slots = loadedSlots(result, swap);
   const files = {};
   files['[Content_Types].xml'] = strToU8(CONTENT_TYPES);
   files['_rels/.rels'] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
@@ -101,13 +102,13 @@ export function bambu3MF(result, bed, title = 'Sign', thumbPng = null, printerId
     const cfgParts = [];
     // colours that change by height (no AMS): every part prints with the first colour's filament and the
     // printer pauses for a swap, so Bambu Studio must not switch filaments by itself
-    const ext = part => slotOf(slots, pc.layers ? pc.layers[0].color : part.color);
+    const ext = part => slotOf(slots, pc.layers ? pc.layers[0].color : swap(pc.plate, part.color) || part.color);
     for (const part of pc.parts) {
       const id = nextId++;
       sub.push(`<object id="${id}" p:UUID="${uuid()}" type="model">${meshXML(part)}</object>`);
       comps.push(`<component p:path="${path}" objectid="${id}" p:UUID="${uuid()}" transform="${ID}"/>`);
       cfgParts.push(`  <part id="${id}" subtype="normal_part">
-   <metadata key="name" value="${esc(part.label)}"/>
+   <metadata key="name" value="${esc(part.label + (!pc.layers && swap(pc.plate, part.color) ? ` (${part.color.toUpperCase()}, swapped in at the pause)` : ''))}"/>
    <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>
    <metadata key="source_object_id" value="${pi}"/>
    <metadata key="source_volume_id" value="${cfgParts.length}"/>
@@ -186,6 +187,22 @@ ${plates.join('\n')}
   return { data: zipSync(files, { level: 6 }), slots };
 }
 
+// Which starting spool's slot a swapped-in colour takes over; null for colours loaded from the start.
+// result.swaps: { plate: [{ z, swaps: [{ out, in }] }] }, chosen by the user on export (see swapplan.js)
+function swappedIn(result) {
+  const map = {};
+  for (const [plate, steps] of Object.entries(result.swaps || {})) {
+    const m = map[plate] = {};
+    for (const s of steps) for (const w of s.swaps) m[w.in] = m[w.out] || w.out;
+  }
+  return (plate, color) => map[plate]?.[color.toLowerCase()] || null;
+}
+
+const loadedSlots = (result, swap) => {
+  const own = new Set(result.pieces.flatMap(pc => pc.parts.map(p => p.color.toLowerCase()).filter(c => !swap(pc.plate, c))));
+  return filamentSlots(result).filter(s => own.has(s.color));
+};
+
 // owner, licence and design ID (lic from guide.js licenceInfo)
 function owner(info) {
   const l = info.lic || {};
@@ -226,6 +243,11 @@ export function pauseHeights(result, printerId = 'a2l') {
     const n = Math.max(0, Math.ceil((m.z - first) / lh - 1e-6)) + 1;
     out.push({ plate: +plate, z: +(first + n * lh).toFixed(3), from: m.z, color: m.color, magnet: true, n: m.n });
   }
+  // more colours than the AMS holds: stop to change spools in it
+  for (const [plate, steps] of Object.entries(result.swaps || {})) for (const s of steps) {
+    const n = Math.max(0, Math.ceil((s.z - first) / lh - 1e-6)) + 1;
+    out.push({ plate: +plate, z: +(first + n * lh).toFixed(3), from: s.z, color: s.swaps[0].in, swaps: s.swaps });
+  }
   return out.sort((a, b) => a.plate - b.plate || a.z - b.z);
 }
 // Bambu Studio "Add pause" at those layers (type 1 = pause; M400 U1 is the printer's pause command)
@@ -234,21 +256,38 @@ function pauseXML(result, printerId) {
   if (!list.length) return null;
   const byPlate = new Map();
   for (const p of list) { if (!byPlate.has(p.plate)) byPlate.set(p.plate, []); byPlate.get(p.plate).push(p); }
-  const plates = [...byPlate.entries()].map(([pl, ps]) => `<plate>\n<plate_info id="${pl + 1}"/>\n${ps.map(p => `<layer top_z="${p.z}" type="1" extruder="1" color="${p.color.toUpperCase()}" extra="${p.magnet ? 'Insert the magnets' : ''}" gcode="M400 U1"/>`).join('\n')}\n<mode value="${result.pauses?.[pl] || !result.ams ? 'SingleExtruder' : 'MultiAsSingle'}"/>\n</plate>`);
+  const plates = [...byPlate.entries()].map(([pl, ps]) => `<plate>\n<plate_info id="${pl + 1}"/>\n${ps.map(p => `<layer top_z="${p.z}" type="1" extruder="1" color="${p.color.toUpperCase()}" extra="${p.magnet ? 'Insert the magnets' : p.swaps ? p.swaps.map(w => `Swap ${w.out.toUpperCase()} for ${w.in.toUpperCase()}`).join(', ') : ''}" gcode="M400 U1"/>`).join('\n')}\n<mode value="${result.pauses?.[pl] || !result.ams ? 'SingleExtruder' : 'MultiAsSingle'}"/>\n</plate>`);
   return `<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n${plates.join('\n')}\n</custom_gcodes_per_layer>\n`;
 }
 
-// Generic 3MF: one object per part, colored via basematerials (PrusaSlicer, OrcaSlicer, Cura, Windows 3D viewer).
+// Generic 3MF: colored via basematerials (PrusaSlicer, Cura, Windows 3D viewer). The parts of a piece are tied
+// together as one object, or OrcaSlicer and its relatives spread the colour layers over the bed; those slicers
+// take each part's filament from Metadata/model_settings.config.
 export function generic3MF(result, bed, title = '', lic = null) {
-  const slots = filamentSlots(result);
+  const slots = filamentSlots(result), swap = swappedIn(result), loaded = loadedSlots(result, swap);
   const mats = slots.map((s, i) => `<base name="Filament ${i + 1}" displaycolor="${s.color.toUpperCase()}FF"/>`).join('');
-  const objs = [], items = [];
+  const objs = [], items = [], cfg = [];
   let id = 2;
   const stride = bed.w + 40;
-  for (const pc of result.pieces) for (const part of pc.parts) {
-    objs.push(`<object id="${id}" name="${esc(pc.label + ' - ' + part.label)}" type="model" pid="1" pindex="${slotOf(slots, part.color) - 1}">${meshXML(part)}</object>`);
-    items.push(`<item objectid="${id}" transform="${tf(pc.print, pc.plate * stride, 0)}"/>`);
-    id++;
+  for (const pc of result.pieces) {
+    // one spool with pauses: the whole piece is one filament (see bambu3MF)
+    const ext = part => slotOf(loaded, pc.layers ? pc.layers[0].color : swap(pc.plate, part.color) || part.color);
+    const ids = pc.parts.map(part => {
+      objs.push(`<object id="${id}" name="${esc(pc.label + ' - ' + part.label)}" type="model" pid="1" pindex="${slotOf(slots, part.color) - 1}">${meshXML(part)}</object>`);
+      return id++;
+    });
+    const top = ids.length > 1 ? id++ : ids[0];
+    if (ids.length > 1) objs.push(`<object id="${top}" name="${esc(pc.label)}" type="model"><components>${ids.map(i => `<component objectid="${i}"/>`).join('')}</components></object>`);
+    items.push(`<item objectid="${top}" transform="${tf(pc.print, pc.plate * stride, 0)}"/>`);
+    cfg.push(` <object id="${top}">
+  <metadata key="name" value="${esc(pc.label)}"/>
+  <metadata key="extruder" value="${ext(pc.parts[0])}"/>
+${pc.parts.map((part, k) => `  <part id="${ids[k]}" subtype="normal_part">
+   <metadata key="name" value="${esc(part.label)}"/>
+   <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>
+   <metadata key="extruder" value="${ext(part)}"/>
+  </part>`).join('\n')}
+ </object>`);
   }
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
@@ -265,6 +304,7 @@ export function generic3MF(result, bed, title = '', lic = null) {
     '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="${REL_TYPE}"/></Relationships>`),
     '3D/3dmodel.model': strToU8(model),
+    'Metadata/model_settings.config': strToU8(`<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${cfg.join('\n')}\n</config>`),
   };
   return { data: zipSync(files, { level: 6 }), slots };
 }

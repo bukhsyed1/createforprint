@@ -1167,12 +1167,12 @@ export function createItemBuilder(M, textCS) {
       const ab = a.bounds(), bb = b.bounds();
       return CS.union([a, b.translate([-(bb.min[0] + bb.max[0]) / 2 + (ab.min[0] + ab.max[0]) / 2, ab.min[1] - gap - bb.max[1]])]);
     }
-    const H = G.textH, l2 = () => txtCap(G.font2 || G.font, G.line2, H * G.line2Ratio, 0, G.bold);
+    const H = G.textH, l2 = () => txtCap(G.font2 || G.font, G.line2, H * G.line2Ratio, 0, G.bold2 ?? G.bold);
     let text = EMPTY(), icon = EMPTY();
     if (G.kind === 'monogram') {
       const ch = [...(G.line1 || 'A').trim()][0] || 'A';
       icon = txtCap(G.font, ch.toUpperCase(), H * 2.4, 0, G.bold);
-      const nm = txtCap(G.font2 || G.font, G.line2 || G.line1, H * 0.75, G.spacing, G.bold);
+      const nm = txtCap(G.font2 || G.font, G.line2 || G.line1, H * 0.75, G.spacing, G.bold2 ?? G.bold);
       const ib = icon.bounds(), nb = isEmpty(nm) ? null : nm.bounds();
       if (nb) text = nm.translate([(ib.min[0] + ib.max[0]) / 2 - (nb.min[0] + nb.max[0]) / 2, ib.min[1] - H * 0.15 - nb.max[1]]);
     } else {
@@ -1349,7 +1349,7 @@ export function createItemBuilder(M, textCS) {
     const N = Math.max(2, Math.min(6, G.layers | 0)), bt0 = onLayer(G.baseT), lt = onLayer(G.layerT);
     const H = G.textH, gap = Math.max(0.8, G.gap);
     // the words: a big first line, a smaller second line above or below it
-    let l1 = txtCap(G.font, G.line1, H, G.spacing, G.bold), l2 = txtCap(G.font2 || G.font, G.line2, H * G.line2Ratio, 0, G.bold);
+    let l1 = txtCap(G.font, G.line1, H, G.spacing, G.bold), l2 = txtCap(G.font2 || G.font, G.line2, H * G.line2Ratio, 0, G.bold2 ?? G.bold);
     let text = EMPTY();
     if (isEmpty(l2)) text = l1;
     else if (isEmpty(l1)) text = l2;

@@ -76,6 +76,12 @@ export const multiColour = fit => {
   const mc = (PRINTERS[fit?.printer] || PRINTERS.custom).mc || NONE;
   return mc.type !== 'none' && (!mc.opt || fit.changer !== false);
 };
+// How many colours are loaded at once: one unit, unless the user has said they have more.
+export const coloursLoaded = fit => {
+  const mc = (PRINTERS[fit?.printer] || PRINTERS.custom).mc || NONE;
+  return fit.maxColors >= 8 && mc.type === 'changer' ? fit.maxColors : mc.n;
+};
+export const changerName = fit => ((PRINTERS[fit?.printer] || PRINTERS.custom).mc || NONE).sys || 'printer';
 // One line on how the printer does colour, for the Printer tab and the "How it prints" sections.
 export function colourNote(fit) {
   const p = PRINTERS[fit?.printer] || PRINTERS.custom, mc = p.mc || NONE, name = fit?.printer === 'custom' ? 'Your printer' : `The ${p.model}`;
