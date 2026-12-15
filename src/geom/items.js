@@ -167,9 +167,9 @@ export function createItemBuilder(M, textCS) {
     for (const f of front) {
       const s = f.solid.subtract(used); used = used.add(f.solid);
       if (vol(s) < 1e-3) continue;
-      const c = f.color.toLowerCase();
-      if (!groups.has(c)) groups.set(c, { color: c, labels: [], solids: [] });
-      const g = groups.get(c); if (!g.labels.includes(f.label)) g.labels.push(f.label); g.solids.push(s);
+      const c = f.color.toLowerCase(), key = f.group ? `${f.group}|${c}` : c; // a group keeps its own piece, even in a shared colour
+      if (!groups.has(key)) groups.set(key, { color: c, labels: [], solids: [] });
+      const g = groups.get(key); if (!g.labels.includes(f.label)) g.labels.push(f.label); g.solids.push(s);
     }
     const pieces = [{ id, parts: [{ label: body.label, color: bc, solid: body.solid }], R: I4, explode: [0, 0, 0] }];
     let i = 0;
@@ -1402,7 +1402,7 @@ export function createItemBuilder(M, textCS) {
         if (!isEmpty(m.subtract(free))) continue;
         const near = decos.filter((d, i) => Math.hypot(placed[i][0] - x, placed[i][1] - y) < placed[i][2] + r + gap);
         if (near.length && !isEmpty(m.offset(gap, 'Round').intersect(CS.union(near.map(d => d.cs))))) continue;
-        decos.push({ cs: m, h: Math.max(1, Math.min(N, kd.layers | 0 || 1)), kind: kd, regions: u.regions.map(r => ({ role: r.role, cs: place(r.cs) })) });
+        decos.push({ cs: m, h: Math.max(1, Math.min(N, kd.layers | 0 || 1)), kind: kd, ki: kinds.indexOf(kd), regions: u.regions.map(r => ({ role: r.role, cs: place(r.cs) })) });
         placed.push([x, y, r]);
       }
       if (decos.length < want * 0.6) warnFix(W, `Only ${decos.length} of ${want} decorations fit. Leave more room round the words, or make them smaller.`, { label: 'More room', set: { 'layered.room': Math.round(G.room * 1.3) } });
@@ -1440,14 +1440,20 @@ export function createItemBuilder(M, textCS) {
     const tH = Math.max(1, Math.min(N, G.textLayers || N)), fH = Math.max(1, Math.min(N, G.frameLayers || N));
     const fit = G.printMode === 'fit', ams = G.printMode === 'ams';
     // decorations: in the layer colours (works everywhere), all in one colour, or each in its own colours
-    let dc = G.decoColors || 'layer';
+    let dc = G.decoColors === 'one' ? 'own' : G.decoColors || 'layer'; // 'one' was an earlier all-one-colour choice
     if (dc !== 'layer' && !fit && !ams && decos.length) {
       warnFix(W, 'Decorations in their own colours need fit-together pieces or an AMS: with one spool they take the layer colours.', { label: 'Use fit-together pieces', set: { 'layered.printMode': 'fit' } });
       dc = 'layer';
     }
-    const decoBits = d => dc === 'layer' ? [{ color: col(d.h), cs: d.cs }]
-      : dc === 'one' ? [{ color: (G.decoColor || col(N)).toLowerCase(), cs: d.cs }]
-      : d.regions.map(r => ({ color: (d.kind.colors?.[r.role] || MOTIFS[d.kind.type]?.colors?.[r.role] || col(d.h)).toLowerCase(), cs: r.cs }));
+    // each kind of decoration: in one colour, or in its own several colours (a flower with a yellow middle)
+    const kindName = d => (MOTIFS[d.kind.type]?.label || 'Decoration').replace(' (1 color)', '');
+    const decoBits = d => {
+      const M = MOTIFS[d.kind.type], name = kindName(d);
+      if (dc === 'layer') return [{ color: col(d.h), cs: d.cs, label: name, group: `k${d.ki}` }];
+      const multi = (d.kind.style || ((M?.roles.length || 1) > 1 ? 'multi' : 'one')) === 'multi' && d.regions.length > 1;
+      if (!multi) return [{ color: (d.kind.color || (G.decoColors === 'one' && G.decoColor) || M?.colors?.main || col(d.h)).toLowerCase(), cs: d.cs, label: name, group: `k${d.ki}` }];
+      return d.regions.map(r => ({ color: (d.kind.colors?.[r.role] || M?.colors?.[r.role] || col(d.h)).toLowerCase(), cs: r.cs, label: r.role === 'main' ? name : `${name} detail`, group: `k${d.ki}${r.role}` }));
+    };
     const textCS = text.intersect(inner.offset(0.01));
     const pc = { id: 'layered', label: 'Layered plaque', parts: null, R: I4, explode: [0, 0, 0], magnets: spots.length };
     let extra = [];
@@ -1455,14 +1461,14 @@ export function createItemBuilder(M, textCS) {
       // fit-together: each raised element prints flat in the colour of its top layer, and presses into a pocket
       // in the base. Elements in the base's colour print with the base.
       const els = [{ label: 'Frame', color: col(fH), cs: frame, h: fH }, { label: 'Words', color: col(tH), cs: textCS, h: tH }];
-      for (const d of decos) for (const bit of decoBits(d)) els.push({ label: 'Decorations', color: bit.color, cs: bit.cs, h: d.h });
+      for (const d of decos) for (const bit of decoBits(d)) els.push({ label: bit.label, group: bit.group, color: bit.color, cs: bit.cs, h: d.h });
       const same = els.filter(e => e.color === col(0)), other = els.filter(e => e.color !== col(0));
       let body = baseS;
       if (same.length) body = MF.union([body, ...same.map(e => e.cs.subtract(holes).extrude(e.h * lt).translate([0, 0, bt]))]);
-      const front = other.map(e => ({ label: e.label, color: e.color, solid: e.cs.subtract(holes).extrude(e.h * lt).translate([0, 0, bt]) }));
+      const front = other.map(e => ({ label: e.label, group: e.group, color: e.color, solid: e.cs.subtract(holes).extrude(e.h * lt).translate([0, 0, bt]) }));
       const depth = Math.min(Math.max(0, G.pocket ?? 1.2), Math.max(0, bt - 0.8));
       const got = glueOn({ label: 'Base', color: col(0), solid: body }, front, MF.cube([1, 1, 1]).translate([0, 0, -500]), I4, 'layered', [0, 0, 6], depth > 0.2 ? { depth: onLayer(depth), tol: Math.max(0.05, G.pocketTol ?? 0.1) } : null);
-      if (got) { pc.parts = got[0].parts; extra = got.slice(1); }
+      if (got) { pc.parts = got[0].parts; extra = got.slice(1); for (const e of extra) if (!/^(Frame|Words)/.test(e.label)) e.ownPlate = true; } // each kind of decoration, and each of its colours, on its own plate
       else pc.parts = [{ label: 'Base', color: col(0), solid: body }];
     } else {
       const items = [{ label: 'Base', color: col(0), solid: baseS }];
@@ -1475,7 +1481,7 @@ export function createItemBuilder(M, textCS) {
         const cs = CS.union(on).subtract(holes);
         items.push({ label: `Layer ${k}`, color: col(k), solid: cs.extrude(lt).translate([0, 0, bt + (k - 1) * lt]) });
       }
-      if (dc !== 'layer') for (const d of decos) for (const bit of decoBits(d)) items.push({ label: 'Decorations', color: bit.color, solid: bit.cs.subtract(holes).extrude(d.h * lt).translate([0, 0, bt]) });
+      if (dc !== 'layer') for (const d of decos) for (const bit of decoBits(d)) items.push({ label: bit.label, color: bit.color, solid: bit.cs.subtract(holes).extrude(d.h * lt).translate([0, 0, bt]) });
       pc.parts = colourParts(items);
       if (!ams && pc.parts.length > 1) {
         const bands = [{ z: 0, color: col(0) }];
@@ -1530,7 +1536,7 @@ export function createItemBuilder(M, textCS) {
     // plates: pieces of one colour share plates; a multi-colour piece goes on its own colour mix
     const groups = new Map();
     // Pieces whose colours change by height print with one filament and pauses: no purge tower.
-    for (const x of items) { const k = x.pc.layers ? 'layers:' + x.pc.layers.map(l => `${l.color}@${l.z.toFixed(2)}`).join('>') : x.pc.parts.map(p => p.color.toLowerCase()).sort().join('+'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+    for (const x of items) { const k = x.pc.ownPlate ? 'own:' + x.pc.id : x.pc.layers ? 'layers:' + x.pc.layers.map(l => `${l.color}@${l.z.toFixed(2)}`).join('>') : x.pc.parts.map(p => p.color.toLowerCase()).sort().join('+'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
     // Two-colour pieces keep a strip on the right free for the purge (wipe) tower.
     const TW = 42, TD = 58;
     let plateNo = 0;

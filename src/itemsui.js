@@ -391,13 +391,20 @@ export function itemPanels(ui) {
       sec('Kinds', h('div', { class: 'btnrow' }, ...[0, 1, 2, 3].map(i => btn(`${i + 1}. ${label(i)}`, () => pick(i), i === decoSlot ? 'primary' : ''))), hint('Pick a kind to change it. Up to four kinds.')),
       sec(`Kind ${decoSlot + 1}`, cards(`layered.decos.${decoSlot}.type`, { none: 'None', ...Object.fromEntries(LAYER_DECOS.map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])) }, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
         d.type !== 'none' ? [slider('Rises through', `layered.decos.${decoSlot}.layers`, 1, L.layers, 1, 'layers'), slider('Size', `layered.decos.${decoSlot}.size`, 0.4, 2, 0.05, '×')] : null,
-        d.type !== 'none' && L.decoColors === 'own' ? (MOTIFS[d.type]?.roles || ['main']).map(role => row(role === 'main' ? 'Colour' : role === 'accent' ? 'Second colour' : 'Third colour', colorPicker(`layered.decos.${decoSlot}.colors.${role}`, {
+        d.type !== 'none' && L.decoColors && L.decoColors !== 'layer' ? (() => {
+          const roles = MOTIFS[d.type]?.roles || ['main'], style = d.style || (roles.length > 1 ? 'multi' : 'one');
+          const put = fn => ui.update(s => fn(s.layered.decos[decoSlot]));
+          return [
+            roles.length > 1 ? segmented(`layered.decos.${decoSlot}.style`, { one: 'One colour', multi: 'Multi-colour' }, { value: style }) : hint('This decoration has one colour.'),
+            style === 'one' || roles.length < 2 ? row('Colour', colorPicker(`layered.decos.${decoSlot}.color`, { value: d.color || MOTIFS[d.type].colors.main, onSet: (p, v, commit) => { if (commit !== false) put(k => { k.color = v; }); } })) : null,
+          ];
+        })() : null,
+        d.type !== 'none' && L.decoColors && L.decoColors !== 'layer' && (d.style || ((MOTIFS[d.type]?.roles.length || 1) > 1 ? 'multi' : 'one')) === 'multi' && (MOTIFS[d.type]?.roles.length || 1) > 1 ? (MOTIFS[d.type]?.roles || ['main']).map(role => row(role === 'main' ? 'Colour' : role === 'accent' ? 'Second colour' : 'Third colour', colorPicker(`layered.decos.${decoSlot}.colors.${role}`, {
           value: d.colors?.[role] || MOTIFS[d.type].colors[role],
           onSet: (path, v, commit) => { if (commit !== false) ui.update(s => { const k = s.layered.decos[decoSlot]; k.colors = { ...(k.colors || {}), [role]: v }; }); },
         }))) : null),
-      sec('Decoration colours', segmented('layered.decoColors', { layer: 'Layer colours', one: 'One colour', own: 'Multi-colour' }),
-        hint({ layer: 'Each decoration takes the colour of the layer it reaches up to. Works with one spool.', one: 'All decorations in one colour of your choice. Needs fit-together pieces or an AMS.', own: 'Each decoration in its own colours, like a pink flower with a yellow middle. Pick each kind\'s colours above. Needs fit-together pieces or an AMS.' }[L.decoColors || 'layer']),
-        L.decoColors === 'one' ? row('Colour', colorPicker('layered.decoColor', { value: (L.colors || [])[L.layers] })) : null,
+      sec('Decoration colours', segmented('layered.decoColors', { layer: 'Layer colours', own: 'Choose per kind' }, { value: L.decoColors === 'one' ? 'own' : L.decoColors || 'layer' }),
+        hint(L.decoColors && L.decoColors !== 'layer' ? 'Pick a kind above, then give it one colour or several (a flower with a yellow middle). With fit-together pieces each kind, and each of its colours, prints on its own plate. Needs fit-together pieces or an AMS.' : 'Each decoration takes the colour of the layer it reaches up to. Works with one spool.'),
         L.decoColors && L.decoColors !== 'layer' && L.printMode === 'noams' ? h('div', { class: 'btnrow' }, btn('Use fit-together pieces', () => set('layered.printMode', 'fit'), 'primary')) : null),
       sec('Scatter', slider('How many', 'layered.count', 0, 60, 1, ''), slider('Size', 'layered.decoSize', 5, 50, 0.5, 'mm'),
         slider('Space between', 'layered.gap', 0.8, 6, 0.2, 'mm'), slider('Space round the words', 'layered.halo', 0, 8, 0.5, 'mm'), slider('Tilt', 'layered.tilt', 0, 60, 1, '°'),

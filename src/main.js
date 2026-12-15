@@ -425,7 +425,7 @@ function toggle(label, path, opts = {}) {
   return h('div', { class: 'row' }, h('label', {}, h('span', {}, label), h('span', { class: 'switch' }, inp, h('span'))), opts.hint ? hint(opts.hint) : null);
 }
 function segmented(path, options, opts = {}) {
-  const cur = get(path);
+  const cur = opts.value !== undefined ? opts.value : get(path);
   return h('div', { class: 'seg ' + (opts.full === false ? '' : 'full') },
     Object.entries(options).map(([val, lab]) => h('button', {
       class: String(cur) === String(val) ? 'on' : '',
