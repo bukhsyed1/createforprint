@@ -308,7 +308,12 @@ export function lampHoles(CS, type, o) {
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
           const size = Math.min(big * rr(0.9, 1.05), P / cols / thin, Hh / rows * 1.06);
           const hole = laceOpenings(CS, type2, size, Math.max(2.3, lw)).rotate(rr(-18, 18) * thin);
-          if (hole.area() > 0) out.push(hole.translate([(c + (r % 2) / 2 + rr(0.46, 0.54)) * P / cols, v0 + (r + 0.5) * Hh / rows]));
+          if (!(hole.area() > 0)) continue;
+          const at = hole.translate([(c + (r % 2) / 2 + rr(0.46, 0.54)) * P / cols, v0 + (r + 0.5) * Hh / rows]);
+          // keep a full bar of wall to the motifs already there, also across the seam
+          const free = out.length ? at.subtract(CS.union([-P, 0, P].flatMap(x => out.map(q => q.translate([x, 0])))).offset(Math.max(2.3, lw), 'Round')) : at;
+          const ok = free.offset(-0.4, 'Round').offset(0.4, 'Round').simplify(0.03).decompose().filter(q => q.area() > 3);
+          if (ok.length) out.push(CS.union(ok));
         }
         break;
       }

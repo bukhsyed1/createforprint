@@ -2,6 +2,7 @@
 // below shows through. Drawn from formulas here; same shape of result as makeMotif, normalized to 1 unit.
 // rib: the thinnest bar in the drawing, in units. Bars that would print under 0.9 mm are thickened (see motifAt and the layered plaque).
 // lamp: its usual size in mm cut into a lamp wall, big enough for 2 mm bars with open middles. narrow: width / height, when it is slim.
+import { MORE_LACE, drawMore } from './lace2.js';
 export const LACE = {
   lflower:    { label: 'Lace flower',    roles: ['main', 'accent'], colors: { main: '#f49ac1', accent: '#f2c230' }, rib: 0.045, lamp: 42 },
   ldaisy:     { label: 'Lace daisy',     roles: ['main', 'accent'], colors: { main: '#ffffff', accent: '#f2c230' }, rib: 0.035, lamp: 48 },
@@ -11,6 +12,7 @@ export const LACE = {
   lheart:     { label: 'Lace heart',     roles: ['main'],           colors: { main: '#e8505b' }, rib: 0.05, lamp: 42 },
   lsprig:     { label: 'Lace sprig',     roles: ['main'],           colors: { main: '#2e8b57' }, rib: 0.032, lamp: 66, narrow: 0.62 },
   lmandala:   { label: 'Lace medallion', roles: ['main'],           colors: { main: '#9b6dd6' }, rib: 0.035, lamp: 58 },
+  ...MORE_LACE,
 };
 
 // The whole outline with its openings filled: quick to test for room.
@@ -20,16 +22,32 @@ export const solidOutline = (CS, cs) => CS.nonZero(cs.toPolygons().filter(p => p
 // The bars between them stay part of the wall, so they are at least `bar` mm. Openings under 3 mm² are left out.
 export function laceOpenings(CS, type, size, bar) {
   const layers = makeLace(CS, type), all = CS.union(layers.map(l => l.cs)), M = LACE[type];
+  // a design with its own stencil for walls (lace2.js)
+  if (layers[0].slots) return apart(CS, layers[0].slots.flatMap(c => c.scale(size).simplify(0.03).decompose()).filter(c => c.area() > 3), bar);
   let win = solidOutline(CS, all).subtract(all), rib = M.rib, body = null;
   if (type === 'lsprig' || type === 'ldragonfly') { win = solidOutline(CS, win.offset(0.02, 'Round').offset(-0.02, 'Round')); rib = 0.034; } // without the fine veins
   win = win.scale(size).offset(-Math.max(0, (bar - size * rib) / 2), 'Round');
   // a butterfly's or dragonfly's body is an opening too, or the wings would float apart
   if (type === 'lbutterfly' || type === 'ldragonfly') { body = layers[1].cs.scale(size).offset(-1, 'Round').offset(1, 'Round'); win = win.subtract(body.offset(bar, 'Round')); }
+  const { cut, keep: solid } = layers[0]; // the newer designs say which parts open up whole and which stay closed
+  if (solid) win = win.subtract(solid.scale(size));
+  if (cut) { body = solidOutline(CS, cut).scale(size).offset(-0.8, 'Round').offset(0.8, 'Round'); win = win.subtract(body.offset(bar, 'Round')); }
   const keep = (body ? win.add(body) : win).simplify(0.03).decompose().filter(c => c.area() > 3);
-  return keep.length ? CS.union(keep) : CS.nonZero([]);
+  return apart(CS, keep, bar);
+}
+// Keeps `bar` mm of wall between openings: the bigger one stays, the smaller one gives way.
+function apart(CS, list, bar) {
+  const done = [];
+  for (const c of [...list].sort((a, b) => b.area() - a.area())) {
+    const near = done.filter(d => { const p = c.bounds(), q = d.bounds(); return p.min[0] < q.max[0] + bar && p.max[0] > q.min[0] - bar && p.min[1] < q.max[1] + bar && p.max[1] > q.min[1] - bar; });
+    const left = near.length ? c.subtract(CS.union(near).offset(bar - 0.05, 'Round')).offset(-0.4, 'Round').offset(0.4, 'Round').simplify(0.03) : c;
+    for (const x of left.decompose()) if (x.area() > 3) done.push(x);
+  }
+  return done.length ? CS.union(done) : CS.nonZero([]);
 }
 
 export function makeLace(CS, type) {
+  if (MORE_LACE[type]) return drawMore(CS, type);
   const TAU = Math.PI * 2, U = a => CS.union(a);
   const circle = (x, y, r) => CS.circle(r, r < 0.06 ? 14 : 36).translate([x, y]);
   const line = (pts, w) => U(pts.slice(1).map((p, i) => CS.hull([circle(...pts[i], w / 2), circle(...p, w / 2)])));
