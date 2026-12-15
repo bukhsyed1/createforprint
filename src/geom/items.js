@@ -2,7 +2,7 @@
 // Each piece is built where it stands in real life (Z up, front towards -Y) and carries the rotation
 // that lays it on the print bed, so every item prints without supports.
 import { warnFix } from './build.js';
-import { MOTIFS, makeMotif } from './motifs.js';
+import { MOTIFS, makeMotif, motifAt } from './motifs.js';
 import { LACE, makeLace } from './lace.js';
 
 
@@ -97,14 +97,15 @@ export function createItemBuilder(M, textCS) {
     if (!MOTIFS[type]) return EMPTY();
     return CS.union(makeMotif(CS, type).map(l => l.cs));
   }
+  // the same at a size in mm (its longest side), with lace bars thick enough to print
+  const motifMm = (type, size, bar) => CS.union(motifAt(CS, type, size, bar).map(l => l.cs));
   // A one-colour decoration beside the text. Returns it as its own outline so it can take its own colour.
   // standing: sit it on y = 0 like a letter; otherwise centre it on the text.
-  function decoBeside(name, d, h, standing) {
+  function decoBeside(name, d, h, standing, sturdy) {
     if (!d || d.type === 'none' || !MOTIFS[d.type]) return EMPTY();
-    let m = motifCS(d.type);
+    // lace is drawn a little bigger so its openings stay open; free-standing lace gets sturdier bars
+    const m = motifMm(d.type, h * 0.85 * (d.size || 1) * (LACE[d.type] ? 1.3 : 1), standing || sturdy ? 1.6 : 0.9);
     if (isEmpty(m)) return EMPTY();
-    const mb = m.bounds(), mh = Math.max(mb.max[0] - mb.min[0], mb.max[1] - mb.min[1]);
-    m = m.scale(h * 0.85 * (d.size || 1) / mh);
     const b = m.bounds(), w = b.max[0] - b.min[0], gap = Math.max(2, h * 0.12);
     const nb = isEmpty(name) ? { min: [0, 0], max: [0, h] } : name.bounds();
     const y = standing ? -b.min[1] : (nb.min[1] + nb.max[1]) / 2 - (b.min[1] + b.max[1]) / 2;
@@ -464,11 +465,11 @@ export function createItemBuilder(M, textCS) {
       for (let y = 0, r = 0; y < h; y += 10, r++) for (let x = (r % 2) * 10; x < w; x += 20) out.push(CS.square([10, 10]).translate([x, y]));
       return CS.union(out);
     }
-    const motif = { hearts: 'heart', stars: 'star', flowers: 'flower1', paws: 'paw' }[kind];
-    let m = kind === 'dots' ? CS.circle(2.4, 24) : motifCS(motif);
+    const motif = { hearts: 'heart', stars: 'star', flowers: 'flower1', paws: 'paw', laceflowers: 'lflower', lacebutterflies: 'lbutterfly', lacemedallions: 'lmandala' }[kind], lace = !!LACE[motif];
+    let m = kind === 'dots' ? CS.circle(2.4, 24) : lace ? motifMm(motif, 24) : motifCS(motif);
     if (isEmpty(m)) return EMPTY();
-    if (kind !== 'dots') { const b = m.bounds(); m = m.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]).scale(9 / Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1])); }
-    const step = kind === 'dots' ? 11 : 17;
+    if (kind !== 'dots' && !lace) { const b = m.bounds(); m = m.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]).scale(9 / Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1])); }
+    const step = kind === 'dots' ? 11 : lace ? 28 : 17;
     for (let y = step / 2, r = 0; y < h; y += step * 0.87, r++) for (let x = (r % 2) * step / 2; x < w + step; x += step) out.push(m.translate([x, y]));
     return CS.union(out);
   }
@@ -1001,7 +1002,7 @@ export function createItemBuilder(M, textCS) {
       if (!isEmpty(g)) {
         const gb = bounds(g), target = Math.max(30, E.topW - 2 * (E.border + 2));
         g = bold(g.scale(target / gb.w).translate([0, 0]));
-        let d = decoBeside(g, E.deco, Math.min(bounds(g).h * 0.6, 40), false);
+        let d = decoBeside(g, E.deco, Math.min(bounds(g).h * 0.6, 40), false, true);
         [g, d] = centre(g, d);
         let top = CS.union([g, d].filter(c => !isEmpty(c)));
         const k = target / bounds(top).w; // the width setting covers the decoration too
@@ -1148,8 +1149,8 @@ export function createItemBuilder(M, textCS) {
       const w = tb.w + 2 * pad + 4, hh = tb.h + 2 * pad + 4, cap = Math.min(w / 2, hh * 0.45);
       base = CS.union([roundRect(w, hh, Math.min(G.corner, w / 4)), CS.circle(1, 128).scale([w / 2, cap]).translate([0, hh / 2 - 0.01])]).translate([0, -cap * 0.4]);
     } else { // cut-out: follows the letters, every part joined into one
-      base = fillHoles(closing(shapeOf.offset(bd + edgeRoom, 'Round'), Math.max(3, H * 0.3)));
-      if (base.decompose().length > 1) base = fillHoles(closing(shapeOf.offset(bd + edgeRoom, 'Round'), H * 0.9));
+      base = fillHoles(closing(shapeOf.offset(pad, 'Round'), Math.max(3, H * 0.3)));
+      if (base.decompose().length > 1) base = fillHoles(closing(shapeOf.offset(pad, 'Round'), H * 0.9));
     }
     return base;
   }
@@ -1178,8 +1179,7 @@ export function createItemBuilder(M, textCS) {
       text = under(txtCap(G.font, G.line1, H, G.spacing, G.bold), l2(), H * 0.25);
       const logo = G.kind === 'logo' ? logoCS(G.logo) : null;
       if (logo || (G.kind === 'icon' && MOTIFS[G.icon])) {
-        let m = logo || motifCS(G.icon); const mb = bnd(m);
-        m = logo ? m.scale(G.logoW / mb.w) : m.scale(H * 1.6 * G.iconSize / Math.max(mb.w, mb.h)); const m2 = bnd(m);
+        const m = logo ? logo.scale(G.logoW / bnd(logo).w) : motifMm(G.icon, H * 1.6 * G.iconSize * (LACE[G.icon] ? 1.4 : 1)), m2 = bnd(m);
         const tb = isEmpty(text) ? { min: [0, 0], max: [0, 0] } : text.bounds();
         icon = G.iconAt === 'left'
           ? m.translate([tb.min[0] - H * 0.4 - m2.max[0], (tb.min[1] + tb.max[1]) / 2 - m2.cy])
@@ -1374,8 +1374,7 @@ export function createItemBuilder(M, textCS) {
     const frame = base.subtract(base.offset(-fw, 'Round'));
     const inner = base.offset(-fw, 'Round');
     // motifs scattered round the words, each kind rising through its own number of layers
-    const motifOf = k => MOTIFS[k] || LACE[k];
-    const kinds = (G.decos || []).filter(d => d && d.type && d.type !== 'none' && motifOf(d.type)).slice(0, 4);
+    const kinds = (G.decos || []).filter(d => d && d.type && d.type !== 'none' && MOTIFS[d.type]).slice(0, 4);
     const decos = [];
     if (kinds.length && G.count > 0) {
       // tucked: decorations may run past the frame's inner edge, where the frame covers them
@@ -1462,9 +1461,9 @@ export function createItemBuilder(M, textCS) {
       dc = 'layer';
     }
     // each kind of decoration: in one colour, or in its own several colours (a flower with a yellow middle)
-    const kindName = d => (motifOf(d.kind.type)?.label || 'Decoration').replace(' (1 color)', '');
+    const kindName = d => (MOTIFS[d.kind.type]?.label || 'Decoration').replace(' (1 color)', '');
     const decoBits = d => {
-      const M = motifOf(d.kind.type), name = kindName(d);
+      const M = MOTIFS[d.kind.type], name = kindName(d);
       if (dc === 'layer') return [{ color: col(d.h), cs: d.cs, label: name, group: `k${d.ki}` }];
       const multi = (d.kind.style || ((M?.roles.length || 1) > 1 ? 'multi' : 'one')) === 'multi' && d.regions.length > 1;
       if (!multi) return [{ color: (d.kind.color || (G.decoColors === 'one' && G.decoColor) || M?.colors?.main || col(d.h)).toLowerCase(), cs: d.cs, label: name, group: `k${d.ki}` }];

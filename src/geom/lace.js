@@ -1,16 +1,33 @@
-// Openwork ("cut lace") decorations for the layered plaque: outlines with pierced middles, so the colour
+// Openwork ("cut lace") decorations, part of MOTIFS: outlines with pierced middles, so the colour
 // below shows through. Drawn from formulas here; same shape of result as makeMotif, normalized to 1 unit.
-// rib: the thinnest bar in the drawing, in units. The plaque thickens a motif whose bars would be under 0.9 mm.
+// rib: the thinnest bar in the drawing, in units. Bars that would print under 0.9 mm are thickened (see motifAt and the layered plaque).
+// lamp: its usual size in mm cut into a lamp wall, big enough for 2 mm bars with open middles. narrow: width / height, when it is slim.
 export const LACE = {
-  lflower:    { label: 'Lace flower',    roles: ['main', 'accent'], colors: { main: '#f49ac1', accent: '#f2c230' }, rib: 0.045 },
-  ldaisy:     { label: 'Lace daisy',     roles: ['main', 'accent'], colors: { main: '#ffffff', accent: '#f2c230' }, rib: 0.035 },
-  lrose:      { label: 'Lace rose',      roles: ['main'],           colors: { main: '#e8505b' }, rib: 0.045 },
-  lbutterfly: { label: 'Lace butterfly', roles: ['main', 'accent'], colors: { main: '#4fa3e0', accent: '#2f3640' }, rib: 0.03 },
-  ldragonfly: { label: 'Lace dragonfly', roles: ['main', 'accent'], colors: { main: '#7ed6a8', accent: '#2f3640' }, rib: 0.03 },
-  lheart:     { label: 'Lace heart',     roles: ['main'],           colors: { main: '#e8505b' }, rib: 0.05 },
-  lsprig:     { label: 'Lace sprig',     roles: ['main'],           colors: { main: '#2e8b57' }, rib: 0.032 },
-  lmandala:   { label: 'Lace medallion', roles: ['main'],           colors: { main: '#9b6dd6' }, rib: 0.035 },
+  lflower:    { label: 'Lace flower',    roles: ['main', 'accent'], colors: { main: '#f49ac1', accent: '#f2c230' }, rib: 0.045, lamp: 42 },
+  ldaisy:     { label: 'Lace daisy',     roles: ['main', 'accent'], colors: { main: '#ffffff', accent: '#f2c230' }, rib: 0.035, lamp: 48 },
+  lrose:      { label: 'Lace rose',      roles: ['main'],           colors: { main: '#e8505b' }, rib: 0.045, lamp: 52 },
+  lbutterfly: { label: 'Lace butterfly', roles: ['main', 'accent'], colors: { main: '#4fa3e0', accent: '#2f3640' }, rib: 0.03, lamp: 62 },
+  ldragonfly: { label: 'Lace dragonfly', roles: ['main', 'accent'], colors: { main: '#7ed6a8', accent: '#2f3640' }, rib: 0.03, lamp: 66 },
+  lheart:     { label: 'Lace heart',     roles: ['main'],           colors: { main: '#e8505b' }, rib: 0.05, lamp: 42 },
+  lsprig:     { label: 'Lace sprig',     roles: ['main'],           colors: { main: '#2e8b57' }, rib: 0.032, lamp: 66, narrow: 0.62 },
+  lmandala:   { label: 'Lace medallion', roles: ['main'],           colors: { main: '#9b6dd6' }, rib: 0.035, lamp: 58 },
 };
+
+// The whole outline with its openings filled: quick to test for room.
+export const solidOutline = (CS, cs) => CS.nonZero(cs.toPolygons().filter(p => p.reduce((a, v, i) => { const w = p[(i + 1) % p.length]; return a + v[0] * w[1] - w[0] * v[1]; }, 0) > 0));
+
+// The openings of a lace motif at a size in mm, for walls where light shines through the cut-outs.
+// The bars between them stay part of the wall, so they are at least `bar` mm. Openings under 3 mm² are left out.
+export function laceOpenings(CS, type, size, bar) {
+  const layers = makeLace(CS, type), all = CS.union(layers.map(l => l.cs)), M = LACE[type];
+  let win = solidOutline(CS, all).subtract(all), rib = M.rib, body = null;
+  if (type === 'lsprig' || type === 'ldragonfly') { win = solidOutline(CS, win.offset(0.02, 'Round').offset(-0.02, 'Round')); rib = 0.034; } // without the fine veins
+  win = win.scale(size).offset(-Math.max(0, (bar - size * rib) / 2), 'Round');
+  // a butterfly's or dragonfly's body is an opening too, or the wings would float apart
+  if (type === 'lbutterfly' || type === 'ldragonfly') { body = layers[1].cs.scale(size).offset(-1, 'Round').offset(1, 'Round'); win = win.subtract(body.offset(bar, 'Round')); }
+  const keep = (body ? win.add(body) : win).simplify(0.03).decompose().filter(c => c.area() > 3);
+  return keep.length ? CS.union(keep) : CS.nonZero([]);
+}
 
 export function makeLace(CS, type) {
   const TAU = Math.PI * 2, U = a => CS.union(a);

@@ -1,6 +1,7 @@
 // Cut-out patterns for lamp sleeves, drawn on the unrolled sleeve: u = distance around (0..P), v = height.
 // Every pattern wraps seamlessly around the lamp. Holes are where light comes through.
 import { makeMotif, MOTIFS } from './motifs.js';
+import { LACE, laceOpenings } from './lace.js';
 import { patternCells } from './patterns.js';
 
 export const LAMP_PATTERNS = {
@@ -299,7 +300,18 @@ export function lampHoles(CS, type, o) {
       break;
     }
     case 'motifs': {
-      const type2 = MOTIFS[o.motif] ? o.motif : 'heart', placed = [];
+      const type2 = MOTIFS[o.motif] ? o.motif : 'heart', placed = [], lace = LACE[type2];
+      if (lace) {
+        // lace: the wall keeps the drawing and light comes through its openings. Big motifs in even, staggered rows.
+        const big = lace.lamp * Math.max(0.75, s), pitch = big * Math.max(0.98, 1.08 / Math.sqrt(d));
+        const thin = lace.narrow || 1, cols = Math.max(1, Math.round(P / pitch / thin)), rows = Math.max(1, Math.round(Hh / pitch + 0.1));
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const size = Math.min(big * rr(0.9, 1.05), P / cols / thin, Hh / rows * 1.06);
+          const hole = laceOpenings(CS, type2, size, Math.max(2.3, lw)).rotate(rr(-18, 18) * thin);
+          if (hole.area() > 0) out.push(hole.translate([(c + (r % 2) / 2 + rr(0.46, 0.54)) * P / cols, v0 + (r + 0.5) * Hh / rows]));
+        }
+        break;
+      }
       for (let t = 0; t < count(A / 300 / s / s) * 3 && placed.length < count(A / 300 / s / s); t++) {
         const size = rr(10, 18) * s, x = rr(0, P), y = rr(v0 + size / 2, v1 - size / 2);
         if (placed.some(([px, py, ps]) => Math.min(Math.hypot(px - x, py - y), Math.hypot(px - x + P, py - y), Math.hypot(px - x - P, py - y)) < (ps + size) * 0.62)) continue;

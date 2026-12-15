@@ -1,6 +1,7 @@
 // Geometry engine: turns the design state into printable, non-overlapping colored parts.
 // Runs inside a Web Worker. Coordinates: millimetres, X right, Y up/back, Z = print height (bed at 0).
-import { MOTIFS, makeMotif } from './motifs.js';
+import { MOTIFS, makeMotif, motifAt } from './motifs.js';
+import { LACE, solidOutline } from './lace.js';
 import { patternCells } from './patterns.js';
 
 const LAYER = { body: 0, second: 0, texture: 1, outline: 2, name: 3, deco: 4 };
@@ -153,8 +154,15 @@ export function createBuilder(M, getFont) {
 
   // ---------- decorations ----------
   function motifLayers(type, sizeMm, rot, x, y) {
-    return makeMotif(CS, type).map(l => ({ role: l.role, cs: l.cs.scale(sizeMm).rotate(rot).translate([x, y]) }));
+    return motifAt(CS, type, sizeMm).map(l => ({ role: l.role, cs: l.cs.rotate(rot).translate([x, y]) }));
   }
+  // the filled outline, for finding room: drawn once per kind, then moved around
+  const outlines = new Map();
+  function motifOutline(type, sizeMm, rot, x, y) {
+    if (!outlines.has(type)) { const u = CS.union(makeMotif(CS, type).map(l => l.cs)); outlines.set(type, LACE[type] ? solidOutline(CS, u).simplify(0.008) : u); }
+    return outlines.get(type).scale(sizeMm).rotate(rot).translate([x, y]);
+  }
+  const openwork = type => (LACE[type] ? 1.6 : 1); // lace is drawn bigger, so its openings stay open
   function placeDeco(deco, region, baseMm, warnings) {
     const placed = [];
     if (isEmpty(region)) return placed;
@@ -167,7 +175,7 @@ export function createBuilder(M, getFont) {
     };
     const commit = (it) => {
       placed.push(it);
-      const u = CS.union(motifLayers(it.type, it.size, it.rot, it.x, it.y).map(l => l.cs));
+      const u = motifOutline(it.type, it.size, it.rot, it.x, it.y);
       occupied = occupied.add(u.offset(gap));
     };
     const b = region.bounds();
@@ -182,11 +190,11 @@ export function createBuilder(M, getFont) {
       const T = anchors[f.anchor] || anchors.center;
       let done = false;
       for (const shrink of [1, 0.85, 0.7, 0.55]) {
-        const s = baseMm * (f.size || 1.5) * shrink;
+        const s = baseMm * (f.size || 1.5) * shrink * openwork(f.type);
         const cands = gridPoints(region, Math.max(1.5, s / 6)).sort((p, q) => Math.hypot(p[0] - T[0], p[1] - T[1]) - Math.hypot(q[0] - T[0], q[1] - T[1]));
         for (let i = 0; i < Math.min(cands.length, 400); i++) {
           const [x, y] = cands[i];
-          const shape = CS.union(motifLayers(f.type, s, f.rot || 0, x, y).map(l => l.cs));
+          const shape = motifOutline(f.type, s, f.rot || 0, x, y);
           if (fits(shape)) { commit({ type: f.type, x, y, rot: f.rot || 0, size: s, feature: true }); done = true; break; }
         }
         if (done) break;
@@ -203,10 +211,10 @@ export function createBuilder(M, getFont) {
         for (let a = 0; a < 80 && !ok; a++) {
           const x = b.min[0] + R() * (b.max[0] - b.min[0]), y = b.min[1] + R() * (b.max[1] - b.min[1]);
           // when space is tight (e.g. after a font change) try a slightly smaller size before giving up
-          const s = baseMm * (0.75 + R() * 0.4) * (type === 'dot' ? 0.45 : 1) * (a < 40 ? 1 : a < 60 ? 0.85 : 0.7);
+          const s = baseMm * (0.75 + R() * 0.4) * (type === 'dot' ? 0.45 : openwork(type)) * (a < 40 ? 1 : a < 60 ? 0.85 : 0.7);
           const rot = (R() - 0.5) * 50;
           if (!inside(region, [[x, y]])[0]) continue;
-          const shape = CS.union(motifLayers(type, s, rot, x, y).map(l => l.cs));
+          const shape = motifOutline(type, s, rot, x, y);
           if (fits(shape)) { commit({ type, x, y, rot, size: s }); ok = true; }
         }
         if (!ok) missed++;

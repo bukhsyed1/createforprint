@@ -4,7 +4,6 @@ import wasmUrl from 'manifold-3d/manifold.wasm?url';
 import { parse } from 'opentype.js';
 import { createBuilder, trackMemory } from './geom/build.js';
 import { MOTIFS, makeMotif } from './geom/motifs.js';
-import { LACE, makeLace } from './geom/lace.js';
 import { createLampBuilder } from './geom/lamp.js';
 import { lampHoles, LAMP_PATTERNS } from './geom/lamppatterns.js';
 import { createItemBuilder } from './geom/items.js';
@@ -37,7 +36,6 @@ async function init(urls) {
   for (const type of Object.keys(MOTIFS)) {
     icons[type] = makeMotif(mem.M.CrossSection, type).map(l => ({ role: l.role, polys: l.cs.toPolygons() }));
   }
-  for (const type of Object.keys(LACE)) icons[type] = makeLace(mem.M.CrossSection, type).map(l => ({ role: l.role, polys: l.cs.toPolygons() }));
   // lamp pattern previews: a 120 × 70 mm piece of unrolled sleeve
   const lampIcons = {};
   for (const type of Object.keys(LAMP_PATTERNS)) {

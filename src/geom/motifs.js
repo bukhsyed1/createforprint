@@ -2,6 +2,8 @@
 // Each motif returns layers [{ role: 'main'|'accent'|'accent2', cs }], normalized to ~1 unit tall/wide.
 // role colors are chosen in the GUI per motif type.
 
+import { LACE, makeLace } from './lace.js';
+
 export const MOTIFS = {
   star:      { label: 'Star',       roles: ['main'],                       colors: { main: '#ffffff' } },
   sparkle:   { label: 'Sparkle',    roles: ['main'],                       colors: { main: '#f2c230' } },
@@ -46,6 +48,7 @@ export const MOTIFS = {
   trophy:     { label: 'Trophy',              roles: ['main'], colors: { main: '#f2c230' } },
   bolt:       { label: 'Lightning',           roles: ['main'], colors: { main: '#f2c230' } },
   tulip:      { label: 'Tulip',               roles: ['main'], colors: { main: '#e8505b' } },
+  ...LACE, // openwork: light or the colour below shows through
 };
 export const oneColor = type => (MOTIFS[type]?.roles.length || 1) === 1;
 
@@ -62,10 +65,20 @@ export const THEMES = {
   rainbow:   { label: 'Rainbow',   counts: { cloud: 3, sparkle: 5, heart: 3 }, features: [] },
   sports:    { label: 'Sports',    counts: { star: 6 }, features: [{ type: 'ball1', anchor: 'bottom-right', size: 1.6 }, { type: 'ball1', anchor: 'top-left', size: 1.1 }] },
   music:     { label: 'Music',     counts: { note: 6, sparkle: 3 }, features: [] },
+  lace:      { label: 'Lace garden', counts: { lflower: 4, lbutterfly: 2, heart: 4 }, features: [] },
   nautical:  { label: 'Nautical',  counts: { star: 5 }, features: [{ type: 'anchor', anchor: 'bottom-right', size: 1.7 }] },
 };
 
+// A motif at a size in mm. Lace bars are thickened to at least `bar` mm, and slits too narrow to print close up.
+export function motifAt(CS, type, size, bar = 0.9) {
+  const layers = makeMotif(CS, type).map(l => ({ role: l.role, cs: l.cs.scale(size) }));
+  if (!LACE[type]) return layers;
+  const grow = Math.max(0, (bar - size * LACE[type].rib) / 2);
+  return layers.map(l => ({ role: l.role, cs: l.cs.offset(grow + 0.2, 'Round').offset(-0.2, 'Round').simplify(0.03) }));
+}
+
 export function makeMotif(CS, type) {
+  if (LACE[type]) return makeLace(CS, type);
   const circle = (x, y, r) => CS.circle(r, 48).translate([x, y]);
   const poly = pts => CS.nonZero([pts]);
   const ellipse = (x, y, rx, ry, rot = 0) => CS.circle(1, 48).scale([rx, ry]).rotate(rot).translate([x, y]);

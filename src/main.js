@@ -4,8 +4,9 @@ import { FONTS, fontById, registerPreviewFonts } from './fonts.js';
 import { defaultState, migrate, getPath, setPath, STYLES, SHAPES, PRINTERS, SWATCHES, themeDeco } from './state.js';
 import { MOTIFS, THEMES, oneColor } from './geom/motifs.js';
 import { LACE } from './geom/lace.js';
-// one-colour decorations first: they print as one solid piece with no small separate parts
-const MOTIF_ORDER = [...Object.keys(MOTIFS).filter(oneColor), ...Object.keys(MOTIFS).filter(t => !oneColor(t))];
+// lace first, then one-colour decorations: they print as one solid piece with no small separate parts
+const PLAIN = Object.keys(MOTIFS).filter(t => !LACE[t]);
+const MOTIF_ORDER = [...Object.keys(LACE), ...PLAIN.filter(oneColor), ...PLAIN.filter(t => !oneColor(t))];
 const motifLabels = () => Object.fromEntries(MOTIF_ORDER.map(k => [k, MOTIFS[k].label]));
 import { PATTERNS } from './geom/patterns.js';
 import { TEMPLATES } from './presets.js';
@@ -482,7 +483,7 @@ function svg(viewBox, inner) { const s = document.createElementNS(svgNS, 'svg');
 function motifIcon(type) {
   const layers = icons[type];
   if (!layers) return svg('0 0 10 10', '');
-  const cols = state.deco.colors[type] || (MOTIFS[type] || LACE[type]).colors;
+  const cols = state.deco.colors[type] || MOTIFS[type].colors;
   const paths = layers.map(l => {
     const d = l.polys.map(p => 'M' + p.map(([x, y]) => `${(x).toFixed(3)},${(-y).toFixed(3)}`).join('L') + 'Z').join('');
     const c = cols[l.role] || '#999';
@@ -771,11 +772,11 @@ P.decor = () => {
     d.features.map((f, i) => slider(`${MOTIFS[f.type].label} ${i + 1} size`, `deco.features.${i}.size`, 0.5, 5, 0.1, '×', { onSet: (v, c) => { state.deco.features[i].size = v; state.deco.manual = false; requestBuild(); if (c) { pushHistory(); renderPanel(); } } }))));
   // scatter counts + colors
   const types = MOTIF_ORDER;
-  const firstMulti = types.find(t => !oneColor(t));
+  const firstOne = PLAIN.find(oneColor), firstMulti = PLAIN.find(t => !oneColor(t));
   out.push(sec('Scattered motifs & colors', hint('How many of each motif to sprinkle around, and their colors. One-color motifs print as one solid piece, with no tiny parts.'),
-    h('div', { class: 'lbl' }, h('b', {}, 'One color')),
+    h('div', { class: 'lbl' }, h('b', {}, 'Cut lace'), h('small', {}, 'openwork, drawn larger')),
     types.map(t => {
-      const head = t === firstMulti ? h('div', { class: 'lbl', style: 'margin-top:12px' }, h('b', {}, 'Two or more colors'), h('small', {}, 'have small detail pieces')) : null;
+      const head = t === firstOne ? h('div', { class: 'lbl', style: 'margin-top:12px' }, h('b', {}, 'One color')) : t === firstMulti ? h('div', { class: 'lbl', style: 'margin-top:12px' }, h('b', {}, 'Two or more colors'), h('small', {}, 'have small detail pieces')) : null;
       const cnt = d.counts[t] || 0, col = d.colors[t] || MOTIFS[t].colors;
       return [head, h('div', { class: 'mrow' }, motifIcon(t), h('span', {}, MOTIFS[t].label),
         h('span', { class: 'colordots' }, MOTIFS[t].roles.map(r => {
@@ -788,7 +789,7 @@ P.decor = () => {
   out.push(sec('Add a motif by hand', hint('Adds the motif in the middle — then drag it where you want.'),
     h('div', { class: 'motifgrid' }, types.map(t => h('button', { title: MOTIFS[t].label, onclick: () => {
       ensureManual();
-      state.deco.items.push({ type: t, x: 0, y: 0, rot: 0, size: Math.max(6, state.letter.height * 0.075) * state.deco.size / 100 * 1.3 });
+      state.deco.items.push({ type: t, x: 0, y: 0, rot: 0, size: Math.max(6, state.letter.height * 0.075) * state.deco.size / 100 * (LACE[t] ? 2 : 1.3) });
       selected = state.deco.items.length - 1; requestBuild(); pushHistory(); renderPanel();
     } }, motifIcon(t))))));
   return out;
@@ -1009,7 +1010,7 @@ P.lpattern = () => {
     h('h2', {}, 'Pattern'), h('p', { class: 'sub' }, 'Light shines through the cut-outs. Every pattern wraps all the way around without a seam.'),
     sec('Pattern', h('div', { class: 'cards four lpat' }, Object.entries(LAMP_PATTERNS).map(([id, label]) =>
       h('button', { class: 'card' + (L.pattern === id ? ' on' : ''), onclick: () => set('lamp.pattern', id) }, lampPatternIcon(id), label)))),
-    L.pattern === 'motifs' ? sec('Motif', h('div', { class: 'cards four' }, Object.keys(MOTIFS).map(id =>
+    L.pattern === 'motifs' ? sec('Motif', h('div', { class: 'cards four' }, MOTIF_ORDER.map(id =>
       h('button', { class: 'card' + (L.motif === id ? ' on' : ''), onclick: () => set('lamp.motif', id) }, motifIcon(id), MOTIFS[id].label || id)))) : null,
     sec('Make it yours',
       h('div', { class: 'btnrow' }, btn('New variation', () => set('lamp.seed', (L.seed % 997) + 1), 'primary'), btn('◀ Previous', () => set('lamp.seed', Math.max(1, L.seed - 1)))),

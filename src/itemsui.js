@@ -23,8 +23,8 @@ const TABS = {
 };
 export const itemTabs = product => TABS[product];
 
-// one-colour decorations only: each prints as one solid shape
-const DECOS = Object.keys(MOTIFS).filter(oneColor);
+// lace first, then the one-colour decorations: each prints as one piece in one colour
+const DECOS = [...Object.keys(LACE), ...Object.keys(MOTIFS).filter(k => oneColor(k) && !LACE[k])];
 const PLAQUE_WORDS = { magnet: 'magnet', pettag: 'tag', plant: 'label', gift: 'tag', number: 'plaque' };
 
 export function itemPanels(ui) {
@@ -224,8 +224,8 @@ export function itemPanels(ui) {
       sec('Colours', toggle('A different colour for each letter', 'shelf.perLetter'),
         Sh.perLetter ? [...Array(n).keys()].map(i => row(`Letter ${i + 1} (${[...(Sh.caps ? Sh.text.toUpperCase() : Sh.text).replace(/\s+/g, '')][i] || ''})`, colorPicker(`shelf.colors.${i}`)))
           : row('Colour', colorPicker('shelf.color'))),
-      sec('Pattern on the back', cards('shelf.pattern', { none: 'None', dots: 'Dots', stripes: 'Stripes', checks: 'Checks', stars: 'Stars', hearts: 'Hearts', flowers: 'Flowers', paws: 'Paws' },
-        id => (id === 'none' ? emojiIcon('∅') : id === 'dots' ? emojiIcon('⚪') : id === 'stripes' ? emojiIcon('🟰') : id === 'checks' ? emojiIcon('🏁') : motifIcon({ stars: 'star', hearts: 'heart', flowers: 'flower1', paws: 'paw' }[id])), 'four'),
+      sec('Pattern on the back', cards('shelf.pattern', { none: 'None', dots: 'Dots', stripes: 'Stripes', checks: 'Checks', stars: 'Stars', hearts: 'Hearts', flowers: 'Flowers', paws: 'Paws', laceflowers: 'Lace flowers', lacebutterflies: 'Lace butterflies', lacemedallions: 'Lace medallions' },
+        id => (id === 'none' ? emojiIcon('∅') : id === 'dots' ? emojiIcon('⚪') : id === 'stripes' ? emojiIcon('🟰') : id === 'checks' ? emojiIcon('🏁') : motifIcon({ stars: 'star', hearts: 'heart', flowers: 'flower1', paws: 'paw', laceflowers: 'lflower', lacebutterflies: 'lbutterfly', lacemedallions: 'lmandala' }[id])), 'four'),
         Sh.pattern && Sh.pattern !== 'none' && amsOn('shelf') ? row('Pattern colour', colorPicker('shelf.patternColor', { allowNone: true, noneLabel: 'Same' })) : hint('A raised pattern inside each letter, between the shelves.')),
       sec('Hanging', toggle('Keyhole slots on the back', 'shelf.keyholes', { hint: 'For a screw with a head up to 9 mm wide. Bigger letters get two. Screws are not printed.' })),
     ];
@@ -348,8 +348,8 @@ export function itemPanels(ui) {
   };
 
   // ---------------- layered plaques
-  const DM = { ...MOTIFS, ...LACE };
-  const LAYER_DECOS = ['flower', 'heart', 'butterfly', 'star', 'sparkle', 'leaf', 'tulip', 'paw', 'bone', 'balloon', 'gift', 'snowflake', 'tree', 'moon', 'cloud', 'sun', 'note', 'crown', 'trophy', 'cat', 'fish', 'anchor', 'rocket', 'planet'].filter(k => DM[k]);
+
+  const LAYER_DECOS = ['flower', 'heart', 'butterfly', 'star', 'sparkle', 'leaf', 'tulip', 'paw', 'bone', 'balloon', 'gift', 'snowflake', 'tree', 'moon', 'cloud', 'sun', 'note', 'crown', 'trophy', 'cat', 'fish', 'anchor', 'rocket', 'planet'].filter(k => MOTIFS[k]);
   let decoSlot = 0;
   P.y_text = () => {
     const L = S().layered;
@@ -387,22 +387,22 @@ export function itemPanels(ui) {
   };
   P.y_decor = () => {
     const L = S().layered, d = (L.decos || [])[decoSlot] || { type: 'none', layers: 1, size: 1 };
-    const label = i => { const k = (L.decos || [])[i]?.type; return k && k !== 'none' && DM[k] ? DM[k].label.replace(' (1 color)', '') : 'None'; };
+    const label = i => { const k = (L.decos || [])[i]?.type; return k && k !== 'none' && MOTIFS[k] ? MOTIFS[k].label.replace(' (1 color)', '') : 'None'; };
     const pick = i => { decoSlot = i; ui.update(s => { s.layered.decos = [0, 1, 2, 3].map(j => s.layered.decos?.[j] || { type: 'none', layers: 1, size: 1 }); }); };
     return [...head('Decorations', 'Little motifs scattered round the words. Each kind rises through its own number of layers, which gives the stepped, papercut look.'),
       sec('Kinds', h('div', { class: 'btnrow' }, ...[0, 1, 2, 3].map(i => btn(`${i + 1}. ${label(i)}`, () => pick(i), i === decoSlot ? 'primary' : ''))), hint('Pick a kind to change it. Up to four kinds.')),
-      sec(`Kind ${decoSlot + 1}`, cards(`layered.decos.${decoSlot}.type`, { none: 'None', ...Object.fromEntries([...Object.keys(LACE), ...LAYER_DECOS].map(k => [k, DM[k].label.replace(' (1 color)', '')])) }, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
+      sec(`Kind ${decoSlot + 1}`, cards(`layered.decos.${decoSlot}.type`, { none: 'None', ...Object.fromEntries([...Object.keys(LACE), ...LAYER_DECOS].map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])) }, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
         d.type !== 'none' ? [slider('Rises through', `layered.decos.${decoSlot}.layers`, 1, L.layers, 1, 'layers'), slider('Size', `layered.decos.${decoSlot}.size`, 0.4, 2, 0.05, '×')] : null,
         d.type !== 'none' && L.decoColors && L.decoColors !== 'layer' ? (() => {
-          const roles = DM[d.type]?.roles || ['main'], style = d.style || (roles.length > 1 ? 'multi' : 'one');
+          const roles = MOTIFS[d.type]?.roles || ['main'], style = d.style || (roles.length > 1 ? 'multi' : 'one');
           const put = fn => ui.update(s => fn(s.layered.decos[decoSlot]));
           return [
             roles.length > 1 ? segmented(`layered.decos.${decoSlot}.style`, { one: 'One colour', multi: 'Multi-colour' }, { value: style }) : hint('This decoration has one colour.'),
-            style === 'one' || roles.length < 2 ? row('Colour', colorPicker(`layered.decos.${decoSlot}.color`, { value: d.color || DM[d.type].colors.main, onSet: (p, v, commit) => { if (commit !== false) put(k => { k.color = v; }); } })) : null,
+            style === 'one' || roles.length < 2 ? row('Colour', colorPicker(`layered.decos.${decoSlot}.color`, { value: d.color || MOTIFS[d.type].colors.main, onSet: (p, v, commit) => { if (commit !== false) put(k => { k.color = v; }); } })) : null,
           ];
         })() : null,
-        d.type !== 'none' && L.decoColors && L.decoColors !== 'layer' && (d.style || ((DM[d.type]?.roles.length || 1) > 1 ? 'multi' : 'one')) === 'multi' && (DM[d.type]?.roles.length || 1) > 1 ? (DM[d.type]?.roles || ['main']).map(role => row(role === 'main' ? 'Colour' : role === 'accent' ? 'Second colour' : 'Third colour', colorPicker(`layered.decos.${decoSlot}.colors.${role}`, {
-          value: d.colors?.[role] || DM[d.type].colors[role],
+        d.type !== 'none' && L.decoColors && L.decoColors !== 'layer' && (d.style || ((MOTIFS[d.type]?.roles.length || 1) > 1 ? 'multi' : 'one')) === 'multi' && (MOTIFS[d.type]?.roles.length || 1) > 1 ? (MOTIFS[d.type]?.roles || ['main']).map(role => row(role === 'main' ? 'Colour' : role === 'accent' ? 'Second colour' : 'Third colour', colorPicker(`layered.decos.${decoSlot}.colors.${role}`, {
+          value: d.colors?.[role] || MOTIFS[d.type].colors[role],
           onSet: (path, v, commit) => { if (commit !== false) ui.update(s => { const k = s.layered.decos[decoSlot]; k.colors = { ...(k.colors || {}), [role]: v }; }); },
         }))) : null),
       sec('Decoration colours', segmented('layered.decoColors', { layer: 'Layer colours', own: 'Choose per kind' }, { value: L.decoColors === 'one' ? 'own' : L.decoColors || 'layer' }),
