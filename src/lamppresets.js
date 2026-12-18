@@ -26,7 +26,7 @@ export const LAMP_TEMPLATES = [
   { emo: '🌀', label: 'Twisted hexagon', desc: 'A twisted shape with a spiral', make: lamp({ shape: 'hexagon', pattern: 'spiral', sleeveColor: '#1d2330', twist: 60, height: 150, corner: 6 }, { color: '#ffffff' }) },
   { emo: '❄️', label: 'Snowfall', desc: 'Snowflakes and flurries', make: lamp({ pattern: 'snowfall', sleeveColor: '#1f4e79', seed: 5 }, { color: '#cfe3ff' }) },
   { emo: '🏙️', label: 'City skyline', desc: 'Lit windows all around', make: lamp({ shape: 'rect', pattern: 'skyline', sleeveColor: '#1d2330', width: 130, depth: 90, height: 140, corner: 6 }, { color: '#ffe680' }) },
-  { emo: '🧸', label: 'Kid\'s name lamp', desc: 'Night sky with a glowing name', make: lamp({ pattern: 'stars', sleeveColor: '#3b2340', density: 0.7 }, { color: '#f49ac1' }, l => { Object.assign(l.text, { on: true, text: 'Jennifer', font: 'pacifico', size: 34, pos: 0.45 }); }) },
+  { emo: '🧸', label: 'Kid\'s name lamp', desc: 'Night sky with a glowing name', make: lamp({ pattern: 'stars', sleeveColor: '#3b2340', density: 0.7 }, { color: '#f49ac1' }, l => { Object.assign(l.text, { on: true, text: 'Jennifer', font: 'pacifico', size: 30, pos: 0.45 }); }) },
   { emo: '💞', label: 'Hearts lamp', desc: 'Scattered hearts · a lovely gift', make: lamp({ pattern: 'motifs', motif: 'heart', sleeveColor: '#c12e2e', density: 1.2 }, { color: '#ffffff' }) },
   { emo: '🌿', label: 'Bamboo', desc: 'Calm bamboo stems', make: lamp({ shape: 'octagon', pattern: 'bamboo', sleeveColor: '#2e3b2a', height: 150 }, { color: '#9dffb0' }) },
 ];
