@@ -51,7 +51,7 @@ export function licenceInfo(state) {
 }
 
 const PRODUCT = {
-  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', magnet: 'Fridge magnet', pettag: 'Pet tag', plant: 'Plant label', gift: 'Gift tag', number: 'House number plaque', layered: 'Layered plaque', birth: 'Birth sign', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
+  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', magnet: 'Fridge magnet', pettag: 'Pet tag', plant: 'Plant label', gift: 'Gift tag', number: 'House number plaque', layered: 'Layered plaque', birth: 'Birth sign', rain: 'Rain cloud planter', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
 };
 
 // Everything the Project tab and the PDF need, as plain data.
@@ -166,6 +166,7 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
     const ITEM_STEPS = {
       organizer: ['Glue on or press in any separate letters (pieces marked "glue on" or "press in").', 'Stick felt pads underneath so it does not slide.'],
       shelf: ['Hang each letter on one or two screws through the keyholes, or use strong double-sided tape.', 'Put the letters up in order and check they are level before you load the shelves.'],
+      rain: ['Set the pot in the base tray. Push the stand\'s bottom end into the slot behind the pot, then push the cloud\'s sleeve down onto its top end.', 'Pour water into the cloud: it rains onto the plant. Extra water runs through the pot into the tray.'],
       pot: ['If there is a saucer, set the pot in it.', 'For a real plant that gets watered, print in PETG.'],
       bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'Add a felt pad under the foot so it does not slide.'],
       keychain: ['Thread a split ring or ball chain through the hole.'],

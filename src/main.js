@@ -906,7 +906,7 @@ function printerModes(st) {
   const mc = (PRINTERS[st.fit.printer] || PRINTERS.custom).mc;
   if (!multiColour(st.fit)) {
     if (st.assembly?.mode === 'multicolor') st.assembly.mode = 'pieces';
-    for (const k of ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'party', 'magnet', 'pettag', 'plant', 'gift', 'number', 'layered', 'birth']) if (st[k]?.printMode === 'ams') st[k].printMode = k === 'party' || k === 'birth' ? 'fit' : 'noams';
+    for (const k of ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'party', 'magnet', 'pettag', 'plant', 'gift', 'number', 'layered', 'birth', 'rain']) if (st[k]?.printMode === 'ams') st[k].printMode = k === 'party' || k === 'birth' ? 'fit' : 'noams';
   } else if (mc?.n > 1 && st.fit.maxColors < mc.n) st.fit.maxColors = mc.n;
 }
 // export buttons: Bambu printers get the Bambu Studio 3MF first, the others the 3MF for their own slicer

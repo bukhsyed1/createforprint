@@ -22,6 +22,7 @@ The page registers WebMCP tools (navigator.modelContext) so an in-browser agent 
 - [Gift tag maker](https://createforprint.com/gift-tags/): name tags with a ribbon hole for every present
 - [House number designer](https://createforprint.com/house-number/): a house number or shop sign with screw holes, keyhole slots or a yard stake
 - [Layered plaque maker](https://createforprint.com/layered-plaque/): words in a heart, circle or arch built up in stacked colour layers with scattered motifs
+- [Rain cloud planter designer](https://createforprint.com/rain-cloud-planter/): a plant pot under a little cloud; water poured into the cloud rains onto the plant through small holes (scattered, a ring, a heart or a letter); lightning bolt, wavy, S-curve or straight stand; any pot texture and a name
 - [Birth sign designer](https://createforprint.com/birth-sign/): a big first letter with the baby's name, a teddy or other animal, and the date, time, length, weight and head size of the birth; a nursery or a sea theme (dolphin, flag, lifebuoy clock, anchor, lighthouse); also as a night light with a glow pattern and a removable back cover
 - [Cake topper & party set designer](https://createforprint.com/cake-topper/): a cake topper with matching place cards and table numbers on stands
 - [Home page as Markdown](https://createforprint.com/index.md): a text summary of the home page

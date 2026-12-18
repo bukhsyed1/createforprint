@@ -1083,6 +1083,131 @@ export function createItemBuilder(M, textCS) {
   const PLAQUE_WORD = { magnet: 'Magnet', pettag: 'Pet tag', plant: 'Plant label', gift: 'Gift tag', number: 'Number plaque' };
   const closing = (cs, r) => cs.offset(r, 'Round').offset(-r, 'Round');
   const bnd = cs => { const b = cs.bounds(); return { ...b, w: b.max[0] - b.min[0], h: b.max[1] - b.min[1], cx: (b.min[0] + b.max[0]) / 2, cy: (b.min[1] + b.max[1]) / 2 }; };
+  // ---------------------------------------------------------------- rain cloud planter
+  // A pot in a base tray; a flat stand slots into the tray behind the pot and carries a cloud-shaped
+  // water box above it. Water poured into the cloud drips through small holes in its floor onto the plant.
+  // Every piece prints without supports: the stand lies flat, the cloud stands on its flat bottom.
+  const CLOUD_LOBES = [[-0.33, 0.12, 0.17], [-0.13, 0.27, 0.24], [0.13, 0.31, 0.26], [0.34, 0.12, 0.165], [0.33, 0.25, 0.1]];
+  function cloudShape(w) { // the cloud as seen from the front, flat on the bottom, w wide
+    const base = CS.square([0.6, 0.14]).translate([-0.3, 0]);
+    let c = CS.union([base, ...CLOUD_LOBES.map(([x, y, r]) => CS.circle(r, 96).translate([x, y]))]).intersect(CS.square([2, 2]).translate([-1, 0]));
+    const b = bnd(c); return c.translate([-b.cx, 0]).scale(w / b.w);
+  }
+  function rainHoles(kind, area, d, n, seed, letter) {
+    const b = bnd(area), dot = CS.circle(d / 2, 16), out = [];
+    if (isEmpty(area)) return EMPTY();
+    if (kind === 'grid' || kind === 'ring') {
+      const step = Math.max(d * 3, Math.sqrt(b.w * b.h / Math.max(4, n)));
+      for (let y = b.min[1] + step / 2; y < b.max[1]; y += step) for (let x = b.min[0] + step / 2; x < b.max[0]; x += step) {
+        if (kind === 'ring') { const r = Math.hypot(x - b.cx, y - b.cy), R = Math.min(b.w, b.h) / 2; if (r < R * 0.45) continue; }
+        out.push([x, y]);
+      }
+    } else if (kind === 'heart' || kind === 'letter') {
+      let sh = kind === 'heart' ? CS.union(makeMotif(CS, 'heart').map(l => l.cs)) : txtCap('fredoka-700', (letter || 'A').slice(0, 1).toUpperCase(), 10);
+      if (isEmpty(sh)) sh = CS.circle(5, 32);
+      const sb = bnd(sh), k = Math.min(b.w, b.h) * 0.8 / Math.max(sb.w, sb.h); sh = sh.translate([-sb.cx, -sb.cy]).scale(k).translate([b.cx, b.cy]);
+      const step = Math.max(d * 2.6, 4.5);
+      for (let y = b.min[1]; y < b.max[1]; y += step) for (let x = b.min[0]; x < b.max[0]; x += step) if (!isEmpty(sh.offset(-d * 0.3).intersect(CS.circle(0.2, 6).translate([x, y])))) out.push([x, y]);
+    } else { // scattered like rain: random, kept apart
+      let sd = ((seed | 0) * 7919 + 13) % 2147483647 || 1; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+      const apart = Math.max(d * 3, Math.sqrt(b.w * b.h / Math.max(4, n)) * 0.6);
+      for (let t = 0; t < n * 60 && out.length < n; t++) {
+        const p = [b.min[0] + rnd() * b.w, b.min[1] + rnd() * b.h];
+        if (out.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < apart)) continue;
+        out.push(p);
+      }
+    }
+    const inside = area.offset(-d, 'Round');
+    const pts = out.filter(p => !isEmpty(inside.intersect(CS.circle(0.2, 6).translate(p))));
+    return pts.length ? CS.union(pts.map(p => dot.translate(p))) : EMPTY();
+  }
+  function standPath(kind, x0, z0, z1, a) { // the stand's centre line, seen from the front: (x, z) points
+    const h = z1 - z0, at = (fx, fz) => [x0 + fx * a, z0 + fz * h];
+    if (kind === 'bolt') return [at(0, 0), at(0, 0.08), at(1, 0.48), at(-0.35, 0.56), at(0.45, 0.94), at(0, 1)];
+    if (kind === 'wave' || kind === 'scurve') {
+      const pts = [];
+      for (let i = 0; i <= 60; i++) { const t = i / 60, f = kind === 'wave' ? Math.sin(t * Math.PI * 3) * 0.7 : Math.sin(t * Math.PI * 2) * (0.5 - 0.5 * Math.cos(t * Math.PI * 2)); pts.push(at(f, t)); }
+      return pts;
+    }
+    return [at(0, 0), at(0, 1)];
+  }
+  const strip = (pts, w, join) => CS.union(pts.slice(1).map((p, i) => {
+    const q = pts[i], dx = p[0] - q[0], dy = p[1] - q[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
+    return CS.nonZero([[[q[0] + nx, q[1] + ny], [p[0] + nx, p[1] + ny], [p[0] - nx, p[1] - ny], [q[0] - nx, q[1] - ny]]]);
+  }).concat(join === 'Round' ? pts.map(p => CS.circle(w / 2, 24).translate(p)) : []));
+
+  function rain(Rp, W) {
+    const potPcs = pot({ ...Rp, use: 'plant', saucer: false }, W);
+    if (!potPcs.length) return [];
+    const potSolid = MF.union(potPcs[0].parts.map(p => p.solid));
+    const pb = potSolid.boundingBox(), Hpot = pb.max[2];
+    const foot = potSolid.slice(0.3).hull(), topR = Math.min(pb.max[0] - pb.min[0], pb.max[1] - pb.min[1]) / 2;
+    const tol = Math.max(0.1, Rp.standTol ?? 0.25), T = Math.max(6, Rp.standT || 10), Wd = Math.max(8, Rp.standW || 16);
+    const trayCol = (Rp.trayColor || Rp.color).toLowerCase(), standCol = (Rp.standColor || Rp.color).toLowerCase(), cloudCol = (Rp.cloudColor || '#ffffff').toLowerCase();
+    // ---- the base tray: catches what drains from the pot, and holds the stand behind the pot
+    const tw = 2.4, tf = 2.4, trayH = Math.max(8, Rp.trayH || 14), ribH = 1.6;
+    const inner = foot.offset(1.5, 'Round'), ib = bnd(inner);
+    const sw = Wd + tol, st = T + tol, Yb = Math.max(ib.max[1] + tw + st / 2 + 0.5, pb.max[1] + 2 + st / 2), bossH = Math.max(trayH, 32);
+    const bossCS = roundRect(sw + 7, st + 7, 3).translate([0, Yb]);
+    const outer = CS.union([inner.offset(tw, 'Round'), bossCS, CS.square([sw + 7, Yb], true).translate([0, Yb / 2])]);
+    let tray = outer.extrude(trayH).subtract(inner.extrude(trayH).translate([0, 0, tf]));
+    const rib = CS.union([0, 60, 120].map(a => CS.square([ib.w * 2, 2.4], true).rotate(a))).intersect(inner.offset(-2.5)).translate([0, 0]);
+    tray = MF.union([tray, rib.extrude(ribH).translate([0, 0, tf]), bossCS.extrude(bossH)]);
+    const slot = CS.square([sw, st], true).translate([0, Yb]);
+    tray = tray.subtract(slot.extrude(bossH).translate([0, 0, 3]));
+    const lift = tf + ribH;
+    // ---- the cloud: a box with cloud-shaped front and back, open at the top, holes in its floor
+    const CW = Math.max(80, Rp.cloudW || 160), wall = 2.4;
+    const sil = cloudShape(CW), sb = bnd(sil), D = Math.max(40, Rp.cloudD || Math.round(topR * 1.8));
+    const zcut = Math.min(sb.h * 0.42, 0.24 * CW); // the side walls stop here: the water line (and no walls leaning in)
+    const sil2 = sil.offset(-wall, 'Round');
+    const side = sil.subtract(sil2).intersect(CS.square([CW * 2, zcut]).translate([-CW, 0]));
+    const ToXZ = m => m.transform(Rx(90)); // (u, v, w) -> (x = u, y = -w, z = v)
+    const plate = sil.extrude(wall);
+    let cloud = MF.union([ToXZ(plate).translate([0, wall - D / 2, 0]), ToXZ(plate).translate([0, D / 2, 0]), ToXZ(side.extrude(D - 2 * wall)).translate([0, D / 2 - wall, 0])]);
+    // the floor's holes, over the pot (the cloud sits centred over the pot)
+    const floorIn = CS.square([bnd(sil2.intersect(CS.square([CW * 2, wall + 1]).translate([-CW, 0]))).w || CW * 0.5, D - 2 * wall], true);
+    const sleeveY = D / 2 + st / 2 + 1.6;
+    const cy = Yb - sleeveY; // cloud centre, so the stand's sleeve on its back lines up with the slot in the tray
+    const dripArea = floorIn.intersect(CS.circle(Math.max(10, topR * 0.8 - 4), 64).translate([0, -cy])).subtract(CS.square([sw + 8, 8], true).translate([0, D / 2 - wall - 4]));
+    const holes = rainHoles(Rp.holes || 'scatter', dripArea, Math.max(0.8, Rp.holeD || 1.4), Math.max(3, Rp.holeN | 0 || 24), Rp.seed || 1, Rp.holeLetter || (Rp.text || 'A'));
+    if (!isEmpty(holes)) cloud = cloud.subtract(holes.extrude(wall + 2).translate([0, 0, -1]));
+    // the sleeve on the back: the stand pushes up into it from below
+    const sleeveH = Math.min(30, sb.h * 0.7);
+    const sleeve = roundRect(sw + 6, st + 3.2, 2).extrude(sleeveH).translate([0, sleeveY, 0]).subtract(CS.square([sw, st], true).extrude(sleeveH - 3).translate([0, sleeveY, -0.01]));
+    cloud = cloud.add(sleeve);
+    // words on the front of the cloud
+    if (String(Rp.cloudText || '').trim()) {
+      let t = txt(Rp.cloudFont || Rp.font || 'fredoka-700', String(Rp.cloudText).trim(), 30), tb = bnd(t);
+      const k = Math.min(CW * 0.62 / tb.w, sb.h * 0.32 / tb.h); t = t.scale(k); tb = bnd(t);
+      t = t.translate([-tb.cx, sb.h * 0.42 - tb.cy]);
+      cloud = cloud.add(ToXZ(t.intersect(sil2).extrude(Rp.cloudRaise || 1.4)).translate([0, -D / 2, 0]));
+    }
+    const vol = Math.round(sil2.intersect(CS.square([CW * 2, zcut - wall]).translate([-CW, wall])).area() * (D - 2 * wall) / 1000);
+    // ---- the stand: from the bottom of the tray slot up into the sleeve; its shape shows between pot and cloud
+    const gap = Math.max(20, Rp.cloudGap ?? 60), zCloud = lift + Hpot + gap;
+    const zBot = 3, zTop = zCloud + sleeveH - 3 - 0.4;
+    const z0 = Math.min(Math.max(bossH + 4, lift + Hpot - 10), zCloud - 20), z1 = zCloud - 6;
+    const kind = Rp.stand || 'bolt', amp = Math.min(Rp.standAmp ?? 22, CW * 0.35);
+    const mid = standPath(kind, 0, z0, z1, amp);
+    const path = [[0, zBot], ...mid, [0, zTop]];
+    let prof;
+    if (kind === 'bolt') { // sharp corners: a hairline outline of the path, grown with mitred joins
+      const e = 0.05, side = k => path.map((p, i) => { const q = path[Math.max(0, i - 1)], r = path[Math.min(path.length - 1, i + 1)], dx = r[0] - q[0], dy = r[1] - q[1], L = Math.hypot(dx, dy) || 1; return [p[0] - dy / L * e * k, p[1] + dx / L * e * k]; });
+      prof = CS.nonZero([[...side(1), ...side(-1).reverse()]]).offset(Wd / 2 - e, 'Miter', 3);
+    } else prof = strip(path, Wd, 'Round');
+    // the ends square, sized to the slots
+    prof = CS.union([prof.intersect(CS.square([CW * 2, zTop - zBot]).translate([-CW, zBot])), CS.square([Wd, 14], true).translate([0, zBot + 7]), CS.square([Wd, 14], true).translate([0, zTop - 7])]);
+    const standShow = ToXZ(prof.extrude(T)).translate([0, Yb + T / 2, 0]);
+    const pieces = [
+      { id: 'pot', label: 'Plant pot', parts: potPcs[0].parts.map(p => ({ ...p, solid: p.solid.translate([0, 0, lift]) })), R: I4, explode: [0, 0, 40], settings: potPcs[0].settings, layers: potPcs[0].layers },
+      { id: 'tray', label: 'Base tray', parts: [{ label: 'Tray', color: trayCol, solid: tray }], R: I4, explode: [0, 0, 0] },
+      { id: 'stand', label: 'Stand (lies flat)', parts: [{ label: 'Stand', color: standCol, solid: standShow }], R: Rx(-90), explode: [0, 30, 0] },
+      { id: 'cloud', label: `Cloud (holds about ${vol} ml)`, parts: [{ label: 'Cloud', color: cloudCol, solid: cloud.translate([0, cy, zCloud]) }], R: I4, explode: [0, 0, 40] },
+    ];
+    if (vol < 60) warnFix(W, `The cloud only holds about ${vol} ml. A wider or deeper cloud holds more.`, { label: 'Bigger cloud', set: { 'rain.cloudW': Math.min(260, Math.round(CW * 1.2)) } });
+    return pieces;
+  }
   // points inside an area, moved to its nearest corner when the wanted spot is outside
   function spotsIn(area, want, apart) {
     const out = [];
@@ -1537,6 +1662,7 @@ export function createItemBuilder(M, textCS) {
     if (product === 'organizer') pieces = organizer(it, W);
     else if (product === 'shelf') pieces = shelf(it, st, W);
     else if (product === 'pot') pieces = pot(it, W);
+    else if (product === 'rain') pieces = rain(it, W);
     else if (product === 'bookend') pieces = bookend(it, W);
     else if (product === 'party') pieces = party(it, W);
     else if (PLAQUES.includes(product)) pieces = plaque(it, W, product);

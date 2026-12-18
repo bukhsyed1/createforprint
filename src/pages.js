@@ -27,6 +27,12 @@ export const PAGES = {
     description: 'Design hollow name letters with shelves for toy cars, figures or treasures, ready to 3D print. Free, no account. Download print-ready 3MF and STL files.',
     blurb: 'Hollow wall letters with shelves for toy cars, figures or treasures.',
   },
+  rain: {
+    slug: 'rain-cloud-planter', label: 'Rain cloud planter',
+    title: 'Free 3D printable rain cloud planter designer — CreateForPrint',
+    description: 'Design a 3D-printable plant pot with a little cloud above it: pour water into the cloud and it rains on the plant. Lightning bolt or wavy stand, any texture, your name. Free, no account. Download print-ready 3MF files.',
+    blurb: 'A plant pot under a little cloud: pour water into the cloud and it rains on the plant.',
+  },
   pot: {
     slug: 'pot', label: 'Pen or plant pot',
     title: 'Free 3D printable name pen cup and plant pot designer — CreateForPrint',

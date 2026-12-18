@@ -14,6 +14,7 @@ const TABS = {
   organizer: [['o_box', '🗂️', 'Box'], ['o_name', '✍️', 'Name'], ['o_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   shelf:     [['s_letters', '🔤', 'Letters'], ['s_shelves', '🚗', 'Shelves'], ['s_colors', '🎨', 'Colours & hanging'], ['printer', '🖨️', 'Printer']],
   pot:       [['p_shape', '🪴', 'Pot'], ['p_name', '✍️', 'Name'], ['p_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
+  rain:      [['r_cloud', '🌧️', 'Cloud & stand'], ['r_pot', '🪴', 'Pot'], ['r_name', '✍️', 'Name'], ['r_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   bookend:   [['b_shape', '📚', 'Bookends'], ['b_text', '✍️', 'Text'], ['b_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   magnet:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_magnet', '🧲', 'Magnet'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   pettag:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🪝', 'Ring hole'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
@@ -42,6 +43,7 @@ export function itemPanels(ui) {
   const HOW = {
     organizer: () => ({ noams: 'Each colour prints on its own plate (no AMS needed). A name in its own colour prints lying flat, then presses into shallow pockets in the front of the box; a drop of glue holds it.', ams: 'Box and name print together in one go, and the AMS changes colours. The letters stand up, so Bambu Studio adds a few small snap-off supports.' }),
     shelf: () => ({ noams: 'Each letter prints in one colour on its own plate. A pattern on the back takes the letter\'s colour.', ams: 'The pattern on the back can have its own colour: the AMS changes to it and back.' }),
+    rain: () => ({ noams: 'The pot, the cloud, the stand and the tray each print on their own plate, in their own colour: no AMS needed. A name on the pot is raised in the pot\'s colour.', ams: 'The pot\'s name can have its own colour. The other pieces each print on their own plate.' }),
     pot: () => ({ noams: 'The name is raised in the pot\'s colour: a name on the side can\'t change colour without an AMS. A two-colour base still works: the printer pauses where the base ends, you swap the spool and press Resume.', ams: 'Pot, name and base each get their own colour in one print.' }),
     bookend: () => ({ noams: S().bookend.shape === 'letter' ? 'Letter bookends print in one colour each; a decoration takes the bookend\'s colour.' : 'Each colour prints on its own plate (no AMS needed). Text in its own colour prints flat, then presses into pockets in the panel.', ams: 'Bookend and text print together in one go, and the AMS changes colours.' }),
     party: () => ({ fit: 'Text in a second colour prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the backing. A drop of glue makes it permanent.', noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
@@ -54,7 +56,7 @@ export function itemPanels(ui) {
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
-  const BY_LAYER = { layered: true, keychain: true, pot: true, party: true, magnet: true, pettag: true, plant: true, gift: true, number: true };
+  const BY_LAYER = { layered: true, keychain: true, pot: true, rain: true, party: true, magnet: true, pettag: true, plant: true, gift: true, number: true };
   const howItPrints = p => {
     const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
     if (p === 'birth' && S().birth.style === 'light') return sec('How it prints', hint(HOW.birth().fit));
@@ -257,21 +259,21 @@ export function itemPanels(ui) {
   };
 
   // ---------------- pot
-  P.p_shape = () => {
-    const Pt = S().pot, plant = Pt.use === 'plant';
+  const potShape = K => () => {
+    const Pt = S()[K], plant = Pt.use === 'plant';
     const c = Pt.color;
     return [
-      ...head('Pen or plant pot', 'A cup with a name on the front. Plant pots get a drain hole and a saucer.'),
+      ...(K === 'pot' ? head('Pen or plant pot', 'A cup with a name on the front. Plant pots get a drain hole and a saucer.') : head('Pot', 'The pot under the cloud: shape, texture and size. It sits in a base tray that catches the water.')),
       ui.overallSize(),
-      howItPrints('pot'),
-      sec('Use it as', cards('pot.use', { pen: 'Pen / brush holder', plant: 'Plant pot' }, id => emojiIcon(id === 'pen' ? '✏️' : '🪴'))),
-      sec('Shape', cards('pot.shape', { round: 'Round', hex: 'Hexagon', octagon: 'Octagon', square: 'Square' }, id => shapeIcon({
+      howItPrints(K),
+      K === 'pot' && sec('Use it as', cards(`${K}.use`, { pen: 'Pen / brush holder', plant: 'Plant pot' }, id => emojiIcon(id === 'pen' ? '✏️' : '🪴'))),
+      sec('Shape', cards(`${K}.shape`, { round: 'Round', hex: 'Hexagon', octagon: 'Octagon', square: 'Square' }, id => shapeIcon({
         octagon: '<path d="M17 6 H31 L42 17 V31 L31 42 H17 L6 31 V17Z" fill="FILL"/>',
         round: '<circle cx="24" cy="24" r="17" fill="FILL"/>',
         hex: '<path d="M14 8 H34 L43 24 L34 40 H14 L5 24Z" fill="FILL"/>',
         square: '<rect x="7" y="7" width="34" height="34" rx="7" fill="FILL"/>',
       }[id], c))),
-      sec('Silhouette', cards('pot.profile', { straight: 'Straight', rounded: 'Soft edges', barrel: 'Barrel', bowl: 'Round bowl', tulip: 'Tulip', cauldron: 'Cauldron' }, id => shapeIcon({
+      sec('Silhouette', cards(`${K}.profile`, { straight: 'Straight', rounded: 'Soft edges', barrel: 'Barrel', bowl: 'Round bowl', tulip: 'Tulip', cauldron: 'Cauldron' }, id => shapeIcon({
         straight: '<path d="M12 8 H36 V42 H12Z" fill="FILL"/>',
         rounded: '<path d="M18 8 H30 Q38 8 38 16 V34 Q38 42 30 42 H18 Q10 42 10 34 V16 Q10 8 18 8Z" fill="FILL"/>',
         barrel: '<path d="M14 8 H34 Q42 25 34 42 H14 Q6 25 14 8Z" fill="FILL"/>',
@@ -279,41 +281,71 @@ export function itemPanels(ui) {
         tulip: '<path d="M8 8 H40 Q34 30 32 42 H16 Q14 30 8 8Z" fill="FILL"/>',
         cauldron: '<path d="M15 8 H33 Q44 26 34 42 H14 Q4 26 15 8Z" fill="FILL"/>',
       }[id], c)), hint('Curves are kept gentle enough to print without supports.')),
-      sec('Surface', cards('pot.texture', { smooth: 'Smooth', ribs: 'Ribbed', flutes: 'Fluted', scallop: 'Scalloped', twist: 'Spiral', swirl: 'Swirl', waves: 'Wavy', ripples: 'Ripples', diamonds: 'Diamonds', quilted: 'Quilted', lattice: 'Lattice', knit: 'Knit', stones: 'Stones', honeycomb: 'Honeycomb', bamboo: 'Bamboo', scales: 'Scales', rings: 'Rings' }, id => texIcon(id, c), 'four'),
+      sec('Surface', cards(`${K}.texture`, { smooth: 'Smooth', ribs: 'Ribbed', flutes: 'Fluted', scallop: 'Scalloped', twist: 'Spiral', swirl: 'Swirl', waves: 'Wavy', ripples: 'Ripples', diamonds: 'Diamonds', quilted: 'Quilted', lattice: 'Lattice', knit: 'Knit', stones: 'Stones', honeycomb: 'Honeycomb', bamboo: 'Bamboo', scales: 'Scales', rings: 'Rings' }, id => texIcon(id, c), 'four'),
         Pt.texture && Pt.texture !== 'smooth' ? [
-          Pt.texture !== 'rings' ? slider(Pt.texture === 'ripples' ? 'Ripples' : 'How many', 'pot.texN', 6, 90, 1, '') : null,
-          slider('Depth', 'pot.texDepth', 0.6, 3.5, 0.1, 'mm'),
+          Pt.texture !== 'rings' ? slider(Pt.texture === 'ripples' ? 'Ripples' : 'How many', `${K}.texN`, 6, 90, 1, '') : null,
+          slider('Depth', `${K}.texDepth`, 0.6, 3.5, 0.1, 'mm'),
           hint('The texture stays clear of the name, so the name sits on a smooth patch.')] : null),
-      sec('Bands', segmented('pot.bands', { none: 'None', rim: 'Rim on top', foot: 'Foot', both: 'Both' }),
-        slider('Two-colour base', 'pot.baseH', 0, 60, 1, 'mm', { hint: '0 = off. A smooth band round the bottom. Give it its own colour in Colours & decor.' })),
-      sec('Finish', toggle('Fuzzy skin (matte, stone-like)', 'pot.fuzzy', { hint: 'Bambu Studio roughens the outside wall slightly, which hides layer lines. Set in the file, nothing to change by hand.' })),
-      sec('Size', slider('Width', 'pot.dia', 40, 200, 1), slider('Height', 'pot.height', 30, 250, 1),
-        slider('Top width', 'pot.taper', 0.7, 1.4, 0.01, '×', { hint: 'Above 1 the pot gets wider towards the top, like a flower pot.' }),
-        Pt.shape !== 'round' ? slider('Corner rounding', 'pot.corner', 0, 40, 0.5) : null,
-        slider('Wall', 'pot.wall', 1.6, 4, 0.1), slider('Floor', 'pot.floor', 2, 6, 0.1)),
-      !plant ? sec('Inside', segmented('pot.inside', { open: 'Open', half: '2 sections', cross: '4 sections' })) : null,
-      plant ? sec('Plant pot', toggle('Drain hole', 'pot.drain'), toggle('Saucer underneath', 'pot.saucer', { hint: 'A separate dish. Little ribs keep the pot out of the water.' })) : null,
+      sec('Bands', segmented(`${K}.bands`, { none: 'None', rim: 'Rim on top', foot: 'Foot', both: 'Both' }),
+        slider('Two-colour base', `${K}.baseH`, 0, 60, 1, 'mm', { hint: '0 = off. A smooth band round the bottom. Give it its own colour in Colours & decor.' })),
+      sec('Finish', toggle('Fuzzy skin (matte, stone-like)', `${K}.fuzzy`, { hint: 'Bambu Studio roughens the outside wall slightly, which hides layer lines. Set in the file, nothing to change by hand.' })),
+      sec('Size', slider('Width', `${K}.dia`, 40, 200, 1), slider('Height', `${K}.height`, 30, 250, 1),
+        slider('Top width', `${K}.taper`, 0.7, 1.4, 0.01, '×', { hint: 'Above 1 the pot gets wider towards the top, like a flower pot.' }),
+        Pt.shape !== 'round' ? slider('Corner rounding', `${K}.corner`, 0, 40, 0.5) : null,
+        slider('Wall', `${K}.wall`, 1.6, 4, 0.1), slider('Floor', `${K}.floor`, 2, 6, 0.1)),
+      !plant ? sec('Inside', segmented(`${K}.inside`, { open: 'Open', half: '2 sections', cross: '4 sections' })) : null,
+      K === 'pot' && plant ? sec('Plant pot', toggle('Drain hole', `${K}.drain`), toggle('Saucer underneath', `${K}.saucer`, { hint: 'A separate dish. Little ribs keep the pot out of the water.' })) : null,
     ];
   };
-  P.p_name = () => {
-    const Pt = S().pot;
+  const potName = K => () => {
+    const Pt = S()[K];
     return [
       ...head('Name', 'Raised or engraved on the front. On a round pot the name follows the curve.'),
-      sec('Name', textInput('pot.text', { placeholder: 'Type a name', max: 24 }), row('Font', fontButton('pot.font', 'Name', 'pot.text'))),
-      sec('Style', segmented('pot.style', { raised: 'Raised', engraved: 'Engraved' }),
-        slider('Letter height', 'pot.textH', 6, 120, 0.5), slider('Height on the pot', 'pot.pos', 0, 1, 0.01, '', { hint: '0 = bottom, 1 = top' }),
-        Pt.style === 'raised' ? slider('Raised by', 'pot.raise', 0.6, 3, 0.1) : null, slider('Boldness', 'pot.bold', 0, 2, 0.1)),
-      sec('Face', cards('pot.face', { none: 'None', smile: 'Smile', happy: 'Happy', sleepy: 'Sleepy', wink: 'Wink', cat: 'Cat' },
+      sec('Name', textInput(`${K}.text`, { placeholder: 'Type a name', max: 24 }), row('Font', fontButton(`${K}.font`, 'Name', `${K}.text`))),
+      sec('Style', segmented(`${K}.style`, { raised: 'Raised', engraved: 'Engraved' }),
+        slider('Letter height', `${K}.textH`, 6, 120, 0.5), slider('Height on the pot', `${K}.pos`, 0, 1, 0.01, '', { hint: '0 = bottom, 1 = top' }),
+        Pt.style === 'raised' ? slider('Raised by', `${K}.raise`, 0.6, 3, 0.1) : null, slider('Boldness', `${K}.bold`, 0, 2, 0.1)),
+      sec('Face', cards(`${K}.face`, { none: 'None', smile: 'Smile', happy: 'Happy', sleepy: 'Sleepy', wink: 'Wink', cat: 'Cat' },
         id => emojiIcon({ none: '∅', smile: '🙂', happy: '😊', sleepy: '😴', wink: '😉', cat: '🐱' }[id]), 'four'),
-        Pt.face && Pt.face !== 'none' ? slider('Face size', 'pot.faceSize', 0.5, 1.8, 0.05, '×', { hint: 'The face sits above the name, in the name\'s colour. Clear the name for a face on its own.' }) : null),
+        Pt.face && Pt.face !== 'none' ? slider('Face size', `${K}.faceSize`, 0.5, 1.8, 0.05, '×', { hint: 'The face sits above the name, in the name\'s colour. Clear the name for a face on its own.' }) : null),
     ];
   };
-  P.p_colors = () => {
-    const Pt = S().pot;
+  const potColors = K => () => {
+    const Pt = S()[K];
     return [...head('Colours & decor', 'One colour by default.'),
-      ...colours('pot', 'Pot', Pt.style === 'raised' && amsOn('pot') ? 'Name' : null, [
-        Pt.baseH > 0 ? row('Base band', colorPicker('pot.baseColor', { allowNone: true, noneLabel: 'Same' })) : null,
-        Pt.use === 'plant' && Pt.saucer ? row('Saucer', colorPicker('pot.saucerColor', { allowNone: true, noneLabel: 'Same' })) : null], { decoColour: amsOn('pot') })];
+      ...colours(K, 'Pot', Pt.style === 'raised' && amsOn(K) ? 'Name' : null, [
+        Pt.baseH > 0 ? row('Base band', colorPicker(`${K}.baseColor`, { allowNone: true, noneLabel: 'Same' })) : null,
+        K === 'pot' && Pt.use === 'plant' && Pt.saucer ? row('Saucer', colorPicker(`${K}.saucerColor`, { allowNone: true, noneLabel: 'Same' })) : null], { decoColour: amsOn(K) })];
+  };
+
+  P.p_shape = potShape('pot'); P.p_name = potName('pot'); P.p_colors = potColors('pot');
+  P.r_pot = potShape('rain'); P.r_name = potName('rain');
+  P.r_cloud = () => {
+    const Rn = S().rain;
+    return [...head('Cloud & stand', 'Pour water into the cloud: it rains through small holes onto the plant.'),
+      sec('Cloud', slider('Width', 'rain.cloudW', 80, 300, 1, 'mm'), slider('Depth', 'rain.cloudD', 0, 200, 1, 'mm', { hint: '0 = about as deep as the pot is wide.' }),
+        slider('Height above the pot', 'rain.cloudGap', 20, 200, 1, 'mm'),
+        row('Words on the cloud', textInput('rain.cloudText', { placeholder: 'e.g. rain', max: 16 })),
+        String(Rn.cloudText || '').trim() ? row('Font', fontButton('rain.cloudFont', 'Aa', 'rain.cloudText')) : null),
+      sec('Rain', cards('rain.holes', { scatter: 'Scattered', grid: 'Even', ring: 'Ring', heart: 'Heart', letter: 'A letter' }, id => emojiIcon({ scatter: '🌧️', grid: '⠿', ring: '⭕', heart: '💗', letter: '🔤' }[id]), 'four'),
+        Rn.holes === 'letter' ? row('Letter', textInput('rain.holeLetter', { placeholder: (Rn.text || 'A').slice(0, 1), max: 1 })) : null,
+        Rn.holes === 'scatter' || Rn.holes === 'grid' || Rn.holes === 'ring' ? slider('How many holes', 'rain.holeN', 4, 80, 1, '') : null,
+        slider('Hole size', 'rain.holeD', 0.8, 2.5, 0.1, 'mm', { hint: 'Smaller holes rain more slowly. 1.2–1.6 mm gives a gentle shower.' }),
+        Rn.holes === 'scatter' ? h('div', { class: 'btnrow' }, btn('Shuffle', () => set('rain.seed', (Rn.seed | 0) + 1))) : null),
+      sec('Stand', cards('rain.stand', { bolt: 'Lightning', wave: 'Wavy', scurve: 'S-curve', straight: 'Straight' }, id => emojiIcon({ bolt: '⚡', wave: '〰️', scurve: '🪝', straight: '▮' }[id]), 'four'),
+        Rn.stand !== 'straight' ? slider('Swing', 'rain.standAmp', 5, 60, 1, 'mm') : null,
+        slider('Width', 'rain.standW', 10, 30, 0.5, 'mm'), slider('Thickness', 'rain.standT', 6, 16, 0.5, 'mm'),
+        slider('Slot fit', 'rain.standTol', 0.1, 0.6, 0.05, 'mm', { hint: 'The gap round the stand in its slots. Tight enough to hold without glue.' })),
+      sec('Base tray', slider('Tray height', 'rain.trayH', 8, 30, 0.5, 'mm', { hint: 'Catches water that runs through the pot.' })),
+    ];
+  };
+  P.r_colors = () => {
+    const Rn = S().rain;
+    return [...head('Colours', 'Each piece prints on its own, so each can have its own colour without an AMS.'),
+      sec('Colours', row('Pot', colorPicker('rain.color')), Rn.style === 'raised' && amsOn('rain') ? row('Name', colorPicker('rain.textColor', { allowNone: true, noneLabel: 'Same' })) : null,
+        row('Cloud', colorPicker('rain.cloudColor')), row('Stand', colorPicker('rain.standColor', { allowNone: true, noneLabel: 'Same as pot' })),
+        row('Base tray', colorPicker('rain.trayColor', { allowNone: true, noneLabel: 'Same as pot' })),
+        Rn.baseH > 0 ? row('Base band', colorPicker('rain.baseColor', { allowNone: true, noneLabel: 'Same' })) : null)];
   };
 
   // ---------------- bookends
@@ -702,6 +734,7 @@ export function itemPanels(ui) {
     organizer: ['The box needs no supports. Letters that stand up (with an AMS, or one colour) get a few small snap-off supports where they overhang, such as the top of an S; glue-on letters print flat and need none.',
       'Lipstick holes are 24 mm by default; measure one of yours, as tubes vary from about 16 to 24 mm.', 'Stick felt pads underneath so it does not slide.'],
     shelf: ['Each letter prints lying on its back, with no supports.', 'Hang each letter on one or two screws through the keyholes, or use strong double-sided tape.', 'PLA is fine. For bigger letters, 3 walls and 15% infill keep them stiff.'],
+    rain: ['Every piece prints without supports: the stand lies flat, the cloud stands on its flat bottom.', 'For a cloud that holds water, use 3 or more walls and solid floors. PETG holds water better than PLA; a coat of clear epoxy inside makes either watertight.', 'If the holes come out closed, clear them with a needle or a 1.5 mm drill. Pour slowly: the cloud holds the amount shown in its name.'],
     pot: ['Prints standing up with no supports.', 'For a real plant pot that gets watered, PETG is better than PLA.', 'The saucer prints on its own plate.'],
     bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'A felt or rubber pad under the foot stops it sliding.', 'For heavy books, use 4 walls and 25% infill.'],
     keychain: ['Thread a split ring or ball chain through the hole.', 'Thin layers (0.12–0.16 mm) make script names crisp.'],

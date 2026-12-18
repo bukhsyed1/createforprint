@@ -1,7 +1,7 @@
 // The personalised products besides the sign and the lamp. Each keeps its own design in state[id],
 // so switching between products never loses a design. Pure data: used by the app and the worker.
 
-export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'number', 'layered', 'party', 'birth'];
+export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'number', 'layered', 'party', 'birth', 'rain'];
 // flat plaques built by one builder: they share every design, shape, edge, colour and print option
 export const PLAQUES = ['magnet', 'pettag', 'plant', 'gift', 'number'];
 export const isItem = p => ITEM_IDS.includes(p);
@@ -17,6 +17,7 @@ export const PRODUCTS = {
   magnet:    { label: 'Fridge magnets', short: 'Magnet', emo: '🧲', desc: 'A name, a monogram or an icon with words, with the magnet hidden inside.' },
   keychain:  { label: 'Keychains',      short: 'Keychain',  emo: '🔑', desc: 'Name keychains. Type a list of names to make a whole set on one plate.' },
   pettag:    { label: 'Pet tags',       short: 'Pet tag',   emo: '🐾', desc: 'A collar tag with your pet\'s name on the front and your phone number on the back.' },
+  rain:      { label: 'Rain cloud planter', short: 'Rain planter', emo: '🌧️', desc: 'A plant pot under a little cloud: pour water into the cloud and it rains on the plant.' },
   plant:     { label: 'Plant labels',   short: 'Plant label', emo: '🌱', desc: 'Garden and pot markers on a stake. Type a list of plants to make a whole set.' },
   gift:      { label: 'Gift tags',      short: 'Gift tag',  emo: '🎁', desc: 'Name tags with a hole for ribbon. Type a list of names for every present.' },
   layered:   { label: 'Layered plaque', short: 'Layered', emo: '🧁', desc: 'Your words in a heart, circle or arch, built up in stacked colour layers with little motifs, like a papercut shadow box.' },
@@ -71,6 +72,16 @@ export function defaultItems() {
       texture: 'smooth', texN: 24, texDepth: 1.6, bands: 'none', profile: 'straight', baseH: 0, baseColor: '',
       face: 'none', faceSize: 1, fuzzy: false,
       drain: true, saucer: true, color: '#7ec850', textColor: '', saucerColor: '', deco: deco(), printMode: 'noams',
+    },
+    rain: {
+      use: 'plant', shape: 'round', dia: 100, height: 90, taper: 1.1, wall: 2.4, floor: 3, corner: 10, inside: 'open',
+      text: 'Fern', font: 'pacifico', textH: 24, style: 'raised', raise: 1.6, pos: 0.5, bold: 0,
+      texture: 'stones', texN: 26, texDepth: 1.4, bands: 'none', profile: 'straight', baseH: 0, baseColor: '',
+      face: 'none', faceSize: 1, fuzzy: false,
+      drain: true, saucer: true, color: '#ece7de', textColor: '', saucerColor: '', deco: deco(), printMode: 'noams',
+      cloudW: 160, cloudD: 0, cloudGap: 60, cloudText: '', cloudFont: 'fredoka-700', cloudRaise: 1.4, cloudColor: '#ffffff',
+      holes: 'scatter', holeD: 1.4, holeN: 24, holeLetter: '', seed: 1,
+      stand: 'bolt', standAmp: 22, standW: 16, standT: 10, standTol: 0.25, standColor: '#f2c230', trayH: 14, trayColor: '',
     },
     bookend: {
       shape: 'letter', left: 'A', right: 'Z', caps: true, font: 'titan-one', height: 160, thick: 16,
@@ -140,6 +151,7 @@ export const ITEM_SIZE = {
   gift:      { label: 'Height of a capital letter', dim: null, range: [4, 40], keys: [['textH', 4, 40]] },
   layered:   { label: 'Height of the first line', dim: null, range: [10, 80], keys: [['textH', 10, 80], ['decoSize', 5, 50], ['room', 4, 60]] },
   number:    { label: 'Height of the numbers', dim: null, range: [20, 200], keys: [['textH', 20, 200]] },
+  rain:      { label: 'Height of the pot', dim: null, range: [40, 250], keys: [['height', 40, 250], ['dia', 40, 220], ['textH', 5, 120], ['cloudW', 80, 300], ['cloudGap', 20, 200], ['corner', 2, 80]] },
   birth:     { label: 'Height of the letter', dim: null, range: [120, 400], keys: [['height', 120, 400]] },
   party:     { label: 'Width of the cake topper', dim: null, range: [60, 260], keys: [['topW', 60, 260], ['cardH', 6, 30], ['tableH', 20, 120]] },
 };
@@ -267,6 +279,10 @@ export const ITEM_TEMPLATES = [
   T('number', 'Yard number stake', '🪧', 'A number on two stakes for a lawn or flower bed.', { names: '128', line2: 'Oak Lane', mount: 'stake', stakeL: 70, stakeW: 12, textH: 36, color: '#2f3640', textColor: '#ffffff' }),
   T('number', 'Shop sign', '🏪', 'Your logo or name over the opening hours.', { names: 'Corner Bakery', line2: 'Open 7am – 4pm', font: 'lobster', font2: 'fredoka-700', textH: 20, line2Ratio: 0.38, shape: 'square', corner: 10, border: 4, edgeW: 1.4, mount: 'keyhole', thick: 6, color: '#ffffff', textColor: '#c0392b', edge: 'line' }),
   T('number', 'Cut-out number', '🔢', 'Just the digits, cut out round their outline, with screw ears.', { names: '9', line2: '', shape: 'cutout', textH: 120, font: 'anton', border: 4, edge: 'none', color: '#2f3640', textColor: '' }),
+  T('rain', 'Rain cloud planter', '🌧️', 'A stone-textured pot under a white cloud on a yellow lightning bolt. Pour water in the cloud and it rains.', {}),
+  T('rain', 'Rainbow heart rain', '💗', 'A pink pot and a cloud that rains in the shape of a heart.', { color: '#f6c6d3', texture: 'ribs', texN: 30, texDepth: 1.2, text: 'Rosie', holes: 'heart', holeN: 40, stand: 'wave', standColor: '#a7cbe8', cloudText: 'love', font: 'pacifico', cloudFont: 'pacifico' }),
+  T('rain', 'Calm grey rain', '☁️', 'A smooth grey pot under a cloud on a gentle S-curve, rain falling in a ring.', { color: '#9aa3ab', texture: 'smooth', profile: 'rounded', text: 'Moss', font: 'fredoka-700', holes: 'ring', stand: 'scurve', standColor: '#ffffff', fuzzy: true }),
+  T('rain', 'Initial rain planter', '🅰️', 'The rain writes a letter on the soil: the drip holes are laid out as an initial.', { color: '#d9825b', texture: 'flutes', texN: 22, texDepth: 1.6, text: 'Ava', holes: 'letter', holeLetter: 'A', holeN: 60, stand: 'straight', standColor: '#ece7de' }),
   T('birth', 'Teddy birth sign', '🧸', 'A big J in pastel pink and blue with a teddy, the name across the bottom, and cards for the date, time, length and weight.', {}),
   T('birth', 'Dolphin night light', '🐬', 'A sea-themed D lamp: a dolphin leaping from a wave, a flag with the date, a lifebuoy clock, a measuring tape, an anchor and a lighthouse.', {
     theme: 'sea', letter: 'D', name: 'Noah', nameFont: 'fredoka-700', nameCase: 'upper', animal: 'dolphin', animalSize: 1, style: 'light', back: 'cover', glow: 'honeycomb',
