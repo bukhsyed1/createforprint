@@ -39,10 +39,25 @@ for (const [id, p] of Object.entries(PAGES)) {
 }
 // ---- the home page: a card per product
 const { PRODUCTS } = await import('../src/items.js');
-const cards = Object.entries(PAGES).map(([id, p]) => `        <a class="pcard" href="${pageUrl(id)}" data-product="${id}">
+// the products in three headed groups, so the list reads in sets instead of one long grid
+const GROUPS = [
+  ['Signs and lights', ['sign', 'layered', 'birth', 'number', 'lamp']],
+  ['For the home and desk', ['organizer', 'shelf', 'pot', 'rain', 'bookend']],
+  ['Small gifts and tags', ['keychain', 'magnet', 'pettag', 'plant', 'gift', 'party']],
+];
+const grouped = new Set(GROUPS.flatMap(g => g[1]));
+const rest = Object.keys(PAGES).filter(id => !grouped.has(id));
+if (rest.length) GROUPS[GROUPS.length - 1][1].push(...rest);
+const card = id => { const p = PAGES[id]; return `        <a class="pcard" href="${pageUrl(id)}" data-product="${id}">
           <div class="art"><img src="/products/${id}.webp" alt="" width="320" height="240" loading="lazy" onerror="this.remove()" /></div>
-          <h3>${esc(p.label)}</h3><p>${esc(p.blurb)}</p><span class="go">Start designing</span>
-        </a>`).join('\n');
+          <h4>${esc(p.label)}</h4><p>${esc(p.blurb)}</p><span class="go">Start designing<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>`; };
+const cards = GROUPS.map(([title, ids]) => `      <div class="pgroup">
+        <h3>${esc(title)}</h3>
+        <div class="pgrid">
+${ids.filter(id => PAGES[id]).map(card).join('\n')}
+        </div>
+      </div>`).join('\n');
 const homeLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -53,6 +68,6 @@ const homeLd = {
 };
 writeFileSync(join(root, 'index.html'), readFileSync(join(root, 'scripts/home.html'), 'utf8')
   .replace('<!DOCTYPE html>\n', '<!DOCTYPE html>\n<!-- Made by scripts/pages.mjs from scripts/home.html: edit those, not this file. -->\n')
-  .replace('{{CARDS}}', cards).replace('{{LD}}', JSON.stringify(homeLd)));
+  .replace('{{CARDS}}', cards).replace('{{COUNT}}', String(Object.keys(PAGES).length)).replace('{{LD}}', JSON.stringify(homeLd)));
 
 console.log('product pages:', Object.values(PAGES).map(p => p.slug + '/').join(' '));

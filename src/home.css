@@ -2,7 +2,7 @@
    Same direction as the designer: warm graphite, one filament-orange accent, the product renders are the colour. */
 :root {
   --bg-0: #121110; --bg: #161514; --card: #1c1b19; --raised: #252321; --raised-2: #2e2b28;
-  --ink: #efebe4; --ink-2: #aba59b; --ink-3: #8a857c;
+  --ink: #efebe4; --ink-2: #aba59b; --ink-3: #9c968c;
   --line: rgba(239, 235, 228, .08); --line-2: rgba(239, 235, 228, .14);
   --accent: #f07a32; --accent-ink: #1d1209; --accent-hi: #f58c4a; --accent-text: #f59a5e;
   --ease: cubic-bezier(.22, 1, .36, 1);
@@ -35,7 +35,7 @@ h2 { font-size: 28px; line-height: 36px; font-weight: 500; margin: 0 0 8px; }
 .sub { color: var(--ink-2); margin: 0 0 24px; }
 
 /* hero: text on the left, a real render on the designer's light stage on the right */
-.hero { margin-top: 0; min-height: calc(100svh - 64px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; align-items: center; padding: 48px 0; }
+.hero { margin-top: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; align-items: center; padding: 64px 0 24px; }
 .hero h1 { font-size: clamp(40px, 5vw, 60px); line-height: 1.06; letter-spacing: -.025em; font-weight: 500; margin: 0 0 20px; max-width: 14ch; }
 .lead { color: var(--ink-2); font-size: 18px; line-height: 28px; max-width: 34rem; margin: 0; }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
@@ -50,8 +50,8 @@ h2 { font-size: 28px; line-height: 36px; font-weight: 500; margin: 0 0 8px; }
 .hero-stage img { position: absolute; left: 6%; top: 4%; width: 88%; height: 82%; object-fit: contain; }
 /* the signature: numbered filament spools, as in the designer's filament list */
 .spools { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; background: rgba(255, 255, 255, .88); border: 1px solid rgba(31, 27, 22, .1); border-radius: 12px; color: #5e554a; font-size: 13px; max-width: calc(100% - 32px); }
-.spool { width: 20px; height: 20px; border-radius: 50%; background: var(--c); border: 1px solid rgba(31, 27, 22, .2); display: grid; place-items: center; flex: none; }
-.spool b { font: 500 9px/1 var(--mono); color: #1f1b16; background: rgba(255, 255, 255, .75); border-radius: 50%; width: 12px; height: 12px; display: grid; place-items: center; }
+.spool { width: 24px; height: 24px; border-radius: 50%; background: var(--c); border: 1px solid rgba(31, 27, 22, .2); display: grid; place-items: center; flex: none; }
+.spool b { font: 500 11px/1 var(--mono); color: #1f1b16; background: rgba(255, 255, 255, .8); border-radius: 50%; width: 16px; height: 16px; display: grid; place-items: center; }
 .spools > span:last-child { margin-left: 4px; }
 
 /* products */
@@ -60,9 +60,15 @@ h2 { font-size: 28px; line-height: 36px; font-weight: 500; margin: 0 0 8px; }
 .pcard:hover { background: var(--raised); border-color: var(--line-2); }
 .pcard .art { position: relative; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #f7f5f1 0%, #e8e5df 100%); }
 .pcard .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.pcard h3 { margin: 16px 12px 4px; font-size: 17px; line-height: 24px; font-weight: 600; }
-.pcard p { margin: 0 12px; color: var(--ink-2); font-size: 14px; line-height: 20px; flex: 1; }
-.pcard .go { margin: 16px 12px 0; color: var(--accent-text); font-weight: 500; font-size: 14px; }
+.pgroup { scroll-margin-top: 88px; }
+.pgroup + .pgroup { margin-top: 40px; }
+.pgroup h3 { font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink-2); margin: 0 0 12px; }
+.pcard h4 { margin: 16px 12px 4px; font-size: 17px; line-height: 24px; font-weight: 600; }
+.pcard p { margin: 0 12px; color: var(--ink-2); font-size: 14px; line-height: 20px; flex: 1; text-wrap: pretty; }
+.lead, .sub, .how small, .facts small { text-wrap: pretty; }
+.pcard .go { margin: 16px 12px 0; color: var(--accent-text); font-weight: 500; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
+.pcard .go svg { transition: transform .15s var(--ease); }
+.pcard:hover .go svg { transform: translateX(2px); }
 
 /* continue where you left off */
 .continue { margin-top: 48px; }
@@ -95,7 +101,7 @@ h2 { font-size: 28px; line-height: 36px; font-weight: 500; margin: 0 0 8px; }
 }
 @media (max-width: 600px) {
   .hbar { padding: 0 16px; height: 56px; }
-  .hbar nav a:not(:first-child) { display: none; }
+  .hbar nav a { padding: 0 8px; font-size: 14px; }
   main { padding: 0 16px 48px; }
   .hero { padding-top: 40px; }
   .hero h1 { font-size: 38px; line-height: 44px; }
@@ -108,8 +114,9 @@ h2 { font-size: 28px; line-height: 36px; font-weight: 500; margin: 0 0 8px; }
   h2 { font-size: 24px; line-height: 32px; }
   .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .pcard { padding: 4px 4px 16px; border-radius: 12px; }
-  .pcard h3 { margin: 12px 8px 4px; font-size: 15px; line-height: 20px; }
+  .pcard h4 { margin: 12px 8px 4px; font-size: 15px; line-height: 20px; }
   .pcard p { margin: 0 8px; font-size: 13px; line-height: 18px; }
-  .pcard .go { display: none; }
+  .pcard .go { margin: 12px 8px 0; font-size: 13px; }
   .how ol { gap: 24px; }
 }
+@media (max-width: 380px) { .brand b { display: none; } }
