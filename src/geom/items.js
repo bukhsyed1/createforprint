@@ -1353,9 +1353,9 @@ export function createItemBuilder(M, textCS) {
     const pieces = [
       { id: 'pot', label: inPot ? 'Plant pot (with post sockets)' : 'Plant pot', parts: potParts.map(p => ({ ...p, solid: p.solid.translate([0, 0, lift]) })), R: I4, explode: [0, 0, 40], settings: potPcs[0].settings, layers: potPcs[0].layers },
       { id: 'tray', label: 'Base tray', parts: [{ label: 'Tray', color: trayCol, solid: tray }], R: I4, explode: [0, 0, 0] },
-      { id: 'postL', label: 'Left post (lies flat)', parts: [{ label: 'Post', color: frameCol, solid: flat(post, 0).translate([-X, 0, 0]) }], R: Rx(-90), explode: [-30, 0, 0] },
-      { id: 'postR', label: 'Right post (lies flat)', parts: [{ label: 'Post', color: frameCol, solid: flat(post, 0).translate([X, 0, 0]) }], R: Rx(-90), explode: [30, 0, 0] },
-      { id: 'arch', label: `${{ spiral: 'Spiral top', lock: 'Shackle', square: 'Top', pointed: 'Arch' }[shape] || 'Arch'} (lies flat)`, parts: [{ label: 'Arch', color: frameCol, solid: flat(archCS, 0) }], R: Rx(-90), explode: [0, 0, 60] },
+      { id: 'postL', label: 'Left pillar (lies flat)', parts: [{ label: 'Pillar', color: frameCol, solid: flat(post, 0).translate([-X, 0, 0]) }], R: Rx(-90), explode: [-30, 0, 0] },
+      { id: 'postR', label: 'Right pillar (lies flat)', parts: [{ label: 'Pillar', color: frameCol, solid: flat(post, 0).translate([X, 0, 0]) }], R: Rx(-90), explode: [30, 0, 0] },
+      { id: 'arch', label: `${{ spiral: 'Spiral frame top', lock: 'Shackle', square: 'Frame top', pointed: 'Pointed frame top' }[shape] || 'Frame top'} (lies flat)`, parts: [{ label: 'Frame top', color: frameCol, solid: flat(archCS, 0) }], R: Rx(-90), explode: [0, 0, 60] },
     ];
     let vol = 0;
     if (dishBuilt) { const d = dishBuilt; vol = d.vol; pieces.push({ id: 'dish', label: `${dishStyle === 'cloud' ? 'Rain cloud' : dishStyle === 'lock' ? 'Padlock body' : 'Rain dish'} (holds about ${vol} ml)`, parts: [{ label: 'Rain dish', color: topCol, solid: d.solid.translate([0, 0, zD]) }], R: I4, explode: [0, 0, 30] });

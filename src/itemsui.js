@@ -14,7 +14,7 @@ const TABS = {
   organizer: [['o_box', '🗂️', 'Box'], ['o_name', '✍️', 'Name'], ['o_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   shelf:     [['s_letters', '🔤', 'Letters'], ['s_shelves', '🚗', 'Shelves'], ['s_colors', '🎨', 'Colours & hanging'], ['printer', '🖨️', 'Printer']],
   pot:       [['p_shape', '🪴', 'Pot'], ['p_name', '✍️', 'Name'], ['p_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
-  rain:      [['r_cloud', '🌧️', 'Style & top'], ['r_pot', '🪴', 'Pot'], ['r_name', '✍️', 'Name'], ['r_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
+  rain:      [['r_cloud', '🌧️', 'Cloud or frame'], ['r_pot', '🪴', 'Pot'], ['r_name', '✍️', 'Name'], ['r_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   bookend:   [['b_shape', '📚', 'Bookends'], ['b_text', '✍️', 'Text'], ['b_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   magnet:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_magnet', '🧲', 'Magnet'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   pettag:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🪝', 'Ring hole'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
@@ -322,30 +322,37 @@ export function itemPanels(ui) {
   P.r_pot = potShape('rain'); P.r_name = potName('rain');
   P.r_cloud = () => {
     const Rn = S().rain;
-    const arch = Rn.frame === 'arch', rainTop = !arch || Rn.archTop !== 'lamp';
-    return [...head(arch ? 'Arch & top' : 'Cloud & stand', arch ? 'A tall arch over the pot. Under its top hangs a rain dish, a lamp shade, or both to swap.' : 'Pour water into the cloud: it rains through small holes onto the plant.'),
-      sec('Style', cards('rain.frame', { cloud: 'Cloud on a stand', arch: 'A frame round the pot' }, id => emojiIcon(id === 'arch' ? '🌂' : '☁️'))),
-      arch ? sec('Frame shape', cards('rain.archShape', { round: 'Round arch', pointed: 'Pointed', square: 'Square', spiral: 'Spiral', lock: 'Padlock' }, id => emojiIcon({ round: '🌂', pointed: '⛪', square: '⬜', spiral: '🌀', lock: '🔒' }[id]), 'four'),
-        row('Posts go in', segmented('rain.postsIn', { tray: 'The base tray', pot: 'Built into the pot' })),
-        Rn.archShape === 'lock' ? hint('The frame is the shackle and the rain box hangs as the lock body, with a keyhole on its front.') : null) : null,
-      arch ? sec('Top', cards('rain.archTop', { rain: 'Rain dish', lamp: 'Lamp shade', both: 'Both, to swap' }, id => emojiIcon({ rain: '🌧️', lamp: '💡', both: '🔁' }[id])),
-        Rn.archTop !== 'lamp' && Rn.archShape !== 'lock' ? cards('rain.dishStyle', { round: 'Round', scallop: 'Scalloped', flower: 'Flower', hex: 'Hexagon', square: 'Square', heart: 'Heart', cloud: 'Cloud' }, id => emojiIcon({ round: '⚪', scallop: '🌼', flower: '🌸', hex: '⬡', square: '⬜', heart: '💗', cloud: '☁️' }[id]), 'four') : null,
-        Rn.archTop !== 'lamp' && Rn.archShape !== 'lock' && Rn.dishStyle === 'cloud' ? cards('rain.cloudStyle', { classic: 'Classic', puffy: 'Puffy', long: 'Long', round: 'Round', sunny: 'Sun behind' }, id => emojiIcon({ classic: '☁️', puffy: '🌥️', long: '🌫️', round: '⛅', sunny: '🌤️' }[id]), 'four') : null,
+    const arch = Rn.frame === 'arch', lock = arch && Rn.archShape === 'lock', rainTop = !arch || Rn.archTop !== 'lamp';
+    const CLOUDS = { classic: 'Classic', puffy: 'Puffy', long: 'Long', round: 'Round', sunny: 'Sun behind' };
+    const cloudIco = id => emojiIcon({ classic: '☁️', puffy: '🌥️', long: '🌫️', round: '⛅', sunny: '🌤️' }[id]);
+    return [...head(arch ? 'Frame & top' : 'Cloud & stand', arch ? 'A frame over the pot. Its top holds a rain dish, a lamp shade, or both to swap.' : 'Pour water into the cloud: it rains through small holes onto the plant.'),
+      sec('Style', cards('rain.frame', { cloud: 'Cloud on a stand', arch: 'Frame over the pot' }, id => emojiIcon(id === 'arch' ? '🌂' : '☁️'))),
+      arch ? sec('Frame',
+        row('Shape', cards('rain.archShape', { round: 'Round arch', pointed: 'Pointed', square: 'Square', spiral: 'Spiral', lock: 'Padlock' }, id => emojiIcon({ round: '🌂', pointed: '⛪', square: '⊓', spiral: '🌀', lock: '🔒' }[id]), 'four')),
+        lock ? hint('The frame is the shackle and the rain box hangs as the lock body, with a keyhole on its front.') : null,
+        row('Pillars stand in', cards('rain.postsIn', { tray: 'The base tray', pot: 'Built into the pot' }, id => emojiIcon(id === 'pot' ? '⫿' : '⊔'))),
+        hint(Rn.postsIn === 'pot' ? 'The pot gets a socket on each side, joined to its wall. The pillars push into them, and the pot holds the whole frame.' : 'The pillars stand in sockets in the base tray, beside the pot. Any pot shape fits.')) : null,
+      arch ? sec('Top', row('What hangs from it', cards('rain.archTop', { rain: 'Rain dish', lamp: 'Lamp shade', both: 'Both, to swap' }, id => emojiIcon({ rain: '🌧️', lamp: '💡', both: '🔁' }[id]))),
+        Rn.archTop !== 'lamp' && !lock ? row('Dish shape', cards('rain.dishStyle', { round: 'Round', scallop: 'Scalloped', flower: 'Flower', hex: 'Hexagon', square: 'Square', heart: 'Heart', cloud: 'Cloud' }, id => emojiIcon({ round: '⚪', scallop: '🌼', flower: '🌸', hex: '⬡', square: '⬜', heart: '💗', cloud: '☁️' }[id]), 'four')) : null,
+        Rn.archTop !== 'lamp' && !lock && Rn.dishStyle === 'cloud' ? row('Cloud shape', cards('rain.cloudStyle', CLOUDS, cloudIco, 'four')) : null,
         slider('Height above the pot', 'rain.archGap', 30, 250, 1, 'mm'),
-        Rn.archTop !== 'rain' ? slider('Puck light size', 'rain.puckD', 40, 120, 1, 'mm', { hint: 'Measure across your battery puck light. It pushes into a ring inside the shade.' }) : null) : null,
-      arch ? null : sec('Cloud', cards('rain.cloudStyle', { classic: 'Classic', puffy: 'Puffy', long: 'Long', round: 'Round', sunny: 'Sun behind' }, id => emojiIcon({ classic: '☁️', puffy: '🌥️', long: '🌫️', round: '⛅', sunny: '🌤️' }[id]), 'four'), slider('Width', 'rain.cloudW', 80, 300, 1, 'mm'), slider('Depth', 'rain.cloudD', 0, 200, 1, 'mm', { hint: '0 = about as deep as the pot is wide.' }),
+        Rn.archTop !== 'rain' ? slider('Battery puck light width', 'rain.puckD', 40, 120, 1, 'mm', { hint: 'Measure across your round battery LED light. It pushes into a ring inside the shade.' }) : null) : null,
+      arch ? null : sec('Cloud', row('Shape', cards('rain.cloudStyle', CLOUDS, cloudIco, 'four')), slider('Width', 'rain.cloudW', 80, 300, 1, 'mm'),
+        toggle('Depth: match the pot', 'rain.cloudD', { onSet: on => set('rain.cloudD', on ? 0 : Math.round((S().rain.dia || 100) * 0.9)) }),
+        Rn.cloudD ? slider('Depth', 'rain.cloudD', 40, 200, 1, 'mm') : null,
         slider('Height above the pot', 'rain.cloudGap', 20, 200, 1, 'mm'),
         row('Words on the cloud', textInput('rain.cloudText', { placeholder: 'e.g. rain', max: 16 })),
         String(Rn.cloudText || '').trim() ? row('Font', fontButton('rain.cloudFont', 'Aa', 'rain.cloudText')) : null),
-      !rainTop ? null : sec('Rain', cards('rain.holes', { scatter: 'Scattered', grid: 'Even', ring: 'Ring', heart: 'Heart', letter: 'A letter' }, id => emojiIcon({ scatter: '🌧️', grid: '⠿', ring: '⭕', heart: '💗', letter: '🔤' }[id]), 'four'),
+      !rainTop ? null : sec('Rain', row('Hole pattern', cards('rain.holes', { scatter: 'Scattered', grid: 'Even', ring: 'Ring', heart: 'Heart', letter: 'A letter' }, id => emojiIcon({ scatter: '🌧️', grid: '⠿', ring: '◌', heart: '💗', letter: '🔤' }[id]), 'four')),
         Rn.holes === 'letter' ? row('Letter', textInput('rain.holeLetter', { placeholder: (Rn.text || 'A').slice(0, 1), max: 1 })) : null,
         Rn.holes === 'scatter' || Rn.holes === 'grid' || Rn.holes === 'ring' ? slider('How many holes', 'rain.holeN', 4, 80, 1, '') : null,
         slider('Hole size', 'rain.holeD', 0.8, 2.5, 0.1, 'mm', { hint: 'Smaller holes rain more slowly. 1.2–1.6 mm gives a gentle shower.' }),
-        Rn.holes === 'scatter' ? h('div', { class: 'btnrow' }, btn('Shuffle', () => set('rain.seed', (Rn.seed | 0) + 1))) : null),
-      sec(arch ? 'Frame' : 'Stand', arch ? null : cards('rain.stand', { bolt: 'Lightning', wave: 'Wavy', scurve: 'S-curve', straight: 'Straight' }, id => emojiIcon({ bolt: '⚡', wave: '〰️', scurve: '🪝', straight: '▮' }[id]), 'four'),
-        !arch && Rn.stand !== 'straight' ? slider('Swing', 'rain.standAmp', 5, 60, 1, 'mm') : null,
+        Rn.holes === 'scatter' ? h('div', { class: 'btnrow' }, btn('Shuffle', () => set('rain.seed', (Rn.seed | 0) + 1))) : null,
+        hint('To hold water, print the top in PETG with 3 or more walls. If a hole comes out closed, clear it with a needle.')),
+      sec(arch ? 'Pillars' : 'Stand', arch ? null : row('Shape', cards('rain.stand', { bolt: 'Lightning', wave: 'Wavy', scurve: 'S-curve', straight: 'Straight' }, id => emojiIcon({ bolt: '⚡', wave: '〰️', scurve: '🪝', straight: '▮' }[id]), 'four')),
+        !arch && Rn.stand !== 'straight' ? slider('How wavy', 'rain.standAmp', 5, 60, 1, 'mm') : null,
         slider('Width', 'rain.standW', 10, 30, 0.5, 'mm'), slider('Thickness', 'rain.standT', 6, 16, 0.5, 'mm'),
-        slider('Slot fit', 'rain.standTol', 0.1, 0.6, 0.05, 'mm', { hint: 'The gap round the stand in its slots. Tight enough to hold without glue.' })),
+        slider('Fit in the sockets', 'rain.standTol', 0.1, 0.6, 0.05, 'mm', { hint: 'The gap round each end. Lower is tighter: 0.25 mm holds without glue on most printers.' })),
       sec('Base tray', slider('Tray height', 'rain.trayH', 8, 30, 0.5, 'mm', { hint: 'Catches water that runs through the pot.' })),
     ];
   };
@@ -744,7 +751,7 @@ export function itemPanels(ui) {
     organizer: ['The box needs no supports. Letters that stand up (with an AMS, or one colour) get a few small snap-off supports where they overhang, such as the top of an S; glue-on letters print flat and need none.',
       'Lipstick holes are 24 mm by default; measure one of yours, as tubes vary from about 16 to 24 mm.', 'Stick felt pads underneath so it does not slide.'],
     shelf: ['Each letter prints lying on its back, with no supports.', 'Hang each letter on one or two screws through the keyholes, or use strong double-sided tape.', 'PLA is fine. For bigger letters, 3 walls and 15% infill keep them stiff.'],
-    rain: ['Every piece prints without supports: the stand, posts and arch lie flat, the cloud and rain dish stand on their flat bottoms, and the lamp shade prints upside down.', 'The lamp shade takes a battery puck light: measure across it and set the size, and it pushes into the ring inside.', 'For a cloud that holds water, use 3 or more walls and solid floors. PETG holds water better than PLA; a coat of clear epoxy inside makes either watertight.', 'If the holes come out closed, clear them with a needle or a 1.5 mm drill. Pour slowly: the cloud holds the amount shown in its name.'],
+    rain: ['Every piece prints without supports: the stand, pillars and frame top lie flat, the cloud and rain dish stand on their flat bottoms, and the lamp shade prints upside down.', 'The lamp shade takes a battery puck light: measure across it and set the size, and it pushes into the ring inside.', 'For a cloud that holds water, use 3 or more walls and solid floors. PETG holds water better than PLA; a coat of clear epoxy inside makes either watertight.', 'If the holes come out closed, clear them with a needle or a 1.5 mm drill. Pour slowly: the cloud holds the amount shown in its name.'],
     pot: ['Prints standing up with no supports.', 'For a real plant pot that gets watered, PETG is better than PLA.', 'The saucer prints on its own plate.'],
     bookend: ['Slide the foot under the first (or last) book; the books hold it in place.', 'A felt or rubber pad under the foot stops it sliding.', 'For heavy books, use 4 walls and 25% infill.'],
     keychain: ['Thread a split ring or ball chain through the hole.', 'Thin layers (0.12–0.16 mm) make script names crisp.'],
@@ -784,5 +791,6 @@ export function itemPanels(ui) {
       ui.exportSec('The Bambu 3MF includes the plates, the printer profile and each part\'s filament colour.'),
     ];
   };
+  P.tips = p => TIPS[p] || [];
   return P;
 }

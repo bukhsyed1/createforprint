@@ -68,6 +68,7 @@ function saveLocal(j) {
   } catch { /* storage full or blocked */ }
 }
 let history = [JSON.stringify(state)], hIdx = 0;
+let exporting = false;
 let tab = 'style', icons = {}, lampIcons = {}, result = null, selected = -1, buildId = 0;
 let customFonts = [];
 let legendOpen = innerWidth > 600; // on phones the colour list starts folded so the model stays visible
@@ -133,7 +134,7 @@ function ask(title, text, okLabel = 'OK', cancelLabel = 'Cancel') {
     let done = false;
     const finish = v => { if (done) return; done = true; closeModal(); res(v); };
     openModal(h('div', { class: 'ask' }, h('h3', {}, title), h('p', {}, text),
-      h('div', { class: 'btnrow' }, btn(okLabel, () => finish(true), 'primary'), btn(cancelLabel, () => finish(false)))), () => finish(false));
+      h('div', { class: 'btnrow' }, btn(okLabel, () => finish(true), 'primary'), cancelLabel ? btn(cancelLabel, () => finish(false)) : null)), () => finish(false));
   });
 }
 // Pick one of several answers: options are { value, title, text (string or nodes) }. null = cancelled.
@@ -184,12 +185,13 @@ worker.postMessage({ type: 'init', fontUrls });
 let busyTimer = null;
 // While a new build runs the preview shows the previous design, so it is marked as updating
 // and export is locked until the preview matches the current settings.
+const exportLabel = t => { const b = $('#btn-export'); b.firstChild.textContent = t; b.querySelector('.long').hidden = t !== 'Export'; };
 function setStale(on, now = false) {
   clearTimeout(busyTimer);
-  $('#btn-export').disabled = on;
+  $('#btn-export').disabled = on || exporting;
   $('#btn-export').title = on ? 'Wait for the preview to finish updating' : '';
-  if (!on) { $('#busy').classList.add('hidden'); $('.stage').classList.remove('stale'); return; }
-  const show = () => { $('#busy').classList.remove('hidden'); $('.stage').classList.add('stale'); };
+  if (!on) { $('#busy').classList.add('hidden'); $('.stage').classList.remove('stale'); if (!exporting) exportLabel('Export'); return; }
+  const show = () => { $('#busy').classList.remove('hidden'); $('.stage').classList.add('stale'); exportLabel('Preparing…'); };
   if (now) show(); else busyTimer = setTimeout(show, 150);
 }
 function requestBuild(big = false) {
@@ -224,6 +226,7 @@ worker.onmessage = ev => {
     requestBuild();
   } else if (m.type === 'result') {
     result = m.result; result.id = m.id;
+    $('.stage').classList.remove('loading');
     if (m.id === buildId) setStale(false);
     const bed = bedSize();
     viewer.lampScene = { ...state.lamp.scene };
@@ -251,7 +254,7 @@ worker.onmessage = ev => {
   } else if (m.type === 'fontok') {
     requestBuild(); renderPanel();
   } else if (m.type === 'fonterr') {
-    alert('That font file could not be read: ' + m.message);
+    notice('That font could not be used', `The file could not be read (${m.message}). Use a .ttf, .otf or .woff font file, or pick one of the fonts in the list.`);
   }
 };
 const bedSize = () => ({ w: state.fit.bedW, d: state.fit.bedD });
@@ -283,25 +286,47 @@ function h(tag, attrs = {}, ...kids) {
   for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
   return el;
 }
-const sec = (title, ...kids) => h('div', { class: 'sec' }, title ? h('div', { class: 'sec-title' }, ...[].concat(title)) : null, ...kids);
+function sec(title, ...kids) {
+  const el = h('div', { class: 'sec' }, title ? h('div', { class: 'sec-title' }, ...[].concat(title)) : null, ...kids);
+  // a group of option cards straight under the title takes the section's name
+  if (typeof title === 'string') for (const c of el.children) if (c.classList.contains('cards') && !c.getAttribute('aria-label')) c.setAttribute('aria-label', title);
+  return el;
+}
 const hint = t => h('div', { class: 'hint' }, t);
-const row = (label, ctrl, right) => h('div', { class: 'row' }, h('label', {}, h('span', {}, label), right || ''), ctrl);
+let uidN = 0;
+const uid = () => 'c' + (++uidN);
+// A row's label names its control: inputs get for/id, groups of cards or buttons get aria-label.
+function row(label, ctrl, right) {
+  const lab = h('label', {}, h('span', {}, label), right || '');
+  if (ctrl?.nodeType && typeof label === 'string') {
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(ctrl.tagName)) { ctrl.id ||= uid(); lab.htmlFor = ctrl.id; }
+    else if (!ctrl.getAttribute('aria-label')) ctrl.setAttribute('aria-label', label);
+  }
+  return h('div', { class: 'row' }, lab, ctrl);
+}
 
 function slider(label, path, min, max, step = 1, unit = 'mm', opts = {}) {
   const v = opts.value ?? get(path);
-  const rng = h('input', { type: 'range', min, max, step, value: +(+v).toFixed(2) });
-  const num = h('input', { type: 'number', step, value: +(+v).toFixed(2) });
+  const id = uid(), name = typeof label === 'string' ? label : '';
+  const rng = h('input', { type: 'range', min, max, step, value: +(+v).toFixed(2), 'aria-label': name || null });
+  // typed numbers may go past the slider only where the slider says so (hardMin / hardMax)
+  const lo = opts.hardMin ?? min, hi = opts.hardMax ?? max;
+  const num = h('input', { type: 'number', id, step, min: opts.clamp === false ? null : lo, max: opts.clamp === false ? null : hi, value: +(+v).toFixed(2) });
   const apply = (x, commit) => {
     let n = parseFloat(x); if (isNaN(n)) return;
     n = Math.round(n * 100) / 100; // no long float tails like 0.6000000238
-    if (opts.clamp !== false) n = Math.min(opts.hardMax ?? Infinity, Math.max(opts.hardMin ?? -Infinity, n));
+    if (opts.clamp !== false) {
+      const c = Math.min(hi, Math.max(lo, n));
+      if (c !== n && commit) toast(`${name || 'That value'} goes from ${lo} to ${hi} ${unit}`.trim() + `, so it was set to ${c}.`);
+      n = c;
+    }
     rng.value = n; num.value = +n.toFixed(2);
     if (opts.onSet) opts.onSet(n, commit); else set(path, n, commit);
   };
   rng.addEventListener('input', () => apply(rng.value, false));
   rng.addEventListener('change', () => apply(rng.value, true));
   num.addEventListener('change', () => apply(num.value, true));
-  return h('div', { class: 'row' }, h('label', {}, label),
+  return h('div', { class: 'row' }, h('label', { for: id }, label),
     h('div', { class: 'slider' }, rng, h('div', { class: 'num' }, num, h('span', {}, unit))),
     opts.hint ? hint(opts.hint) : null);
 }
@@ -437,7 +462,7 @@ function checkAutoFit() {
   if (k < 0.995) shrinkToFit(k); else autoFit = 0;
 }
 function toggle(label, path, opts = {}) {
-  const inp = h('input', { type: 'checkbox' }); inp.checked = !!get(path);
+  const inp = h('input', { type: 'checkbox', 'aria-label': typeof label === 'string' ? label : null }); inp.checked = !!get(path);
   inp.addEventListener('change', () => (opts.onSet ? opts.onSet(inp.checked) : set(path, inp.checked)));
   return h('div', { class: 'row' }, h('label', {}, h('span', {}, label), h('span', { class: 'switch' }, inp, h('span'))), opts.hint ? hint(opts.hint) : null);
 }
@@ -445,7 +470,7 @@ function segmented(path, options, opts = {}) {
   const cur = opts.value !== undefined ? opts.value : get(path);
   return h('div', { class: 'seg ' + (opts.full === false ? '' : 'full') },
     Object.entries(options).map(([val, lab]) => h('button', {
-      class: String(cur) === String(val) ? 'on' : '',
+      class: String(cur) === String(val) ? 'on' : '', 'aria-pressed': String(String(cur) === String(val)),
       onclick: () => { const v = typeof cur === 'number' ? Number(val) : val; opts.onSet ? opts.onSet(v) : set(path, v); },
     }, lab)));
 }
@@ -456,7 +481,7 @@ function selectBox(path, options, opts = {}) {
   return s;
 }
 function textInput(path, opts = {}) {
-  const i = h('input', { class: 'txt', value: get(path), maxlength: opts.max || 40, placeholder: opts.placeholder || '' });
+  const i = h('input', { class: 'txt', value: get(path), maxlength: opts.max || 40, placeholder: opts.placeholder || '', 'aria-label': opts.label || null });
   let t = null;
   // save the typed text as an undo step (and to storage) once typing pauses, not only when the box loses focus
   i.addEventListener('input', () => { set(path, i.value, false); clearTimeout(t); t = setTimeout(pushHistory, 700); });
@@ -466,12 +491,12 @@ function textInput(path, opts = {}) {
 function colorPicker(path, opts = {}) {
   const cur = (get(path) || opts.value || '').toLowerCase();
   const put = opts.onSet || set;
-  const custom = h('input', { type: 'color', class: 'sw-custom', value: cur || '#ffffff', title: 'Any color…' });
+  const custom = h('input', { type: 'color', class: 'sw-custom', value: cur || '#ffffff', title: 'Any colour…', 'aria-label': 'Pick any colour' });
   custom.addEventListener('input', () => put(path, custom.value, false));
   custom.addEventListener('change', () => put(path, custom.value, true));
   return h('div', { class: 'swatches' },
-    opts.allowNone ? h('button', { class: 'sw-none' + (!cur ? ' on' : ''), onclick: () => put(path, '') }, opts.noneLabel || 'Same') : null,
-    (opts.swatches || SWATCHES).map(c => h('button', { class: 'sw' + (cur === c ? ' on' : ''), style: { background: c }, title: c, onclick: () => put(path, c) })),
+    opts.allowNone ? h('button', { class: 'sw-none' + (!cur ? ' on' : ''), 'aria-pressed': String(!cur), onclick: () => put(path, '') }, opts.noneLabel || 'Same') : null,
+    (opts.swatches || SWATCHES).map(c => h('button', { class: 'sw' + (cur === c ? ' on' : ''), style: { background: c }, title: colorName(c), 'aria-label': colorName(c), 'aria-pressed': String(cur === c), onclick: () => put(path, c) })),
     custom);
 }
 // The font button shows the font's own name, written in that font.
@@ -482,8 +507,8 @@ function fontButton(path, sample, textPath) {
 }
 function cards(path, options, iconFn, cls = '', onPick = null) {
   const cur = get(path);
-  return h('div', { class: 'cards ' + cls }, Object.entries(options).map(([id, label]) =>
-    h('button', { class: 'card' + (cur === id ? ' on' : ''), onclick: () => (onPick ? onPick(id) : set(path, id)) }, iconFn ? iconFn(id) : null, typeof label === 'string' ? label : label.label)));
+  return h('div', { class: 'cards ' + cls, role: 'group' }, Object.entries(options).map(([id, label]) =>
+    h('button', { class: 'card' + (cur === id ? ' on' : ''), 'aria-pressed': String(cur === id), onclick: () => (onPick ? onPick(id) : set(path, id)) }, iconFn ? iconFn(id) : null, typeof label === 'string' ? label : label.label)));
 }
 function stepper(val, onSet, min = 0, max = 40) {
   return h('span', { class: 'stepper' },
@@ -550,7 +575,10 @@ function patternIcon(id) {
   }[id] || '';
   return svg('0 0 48 48', `<defs><pattern id="p-${id}" width="10" height="10" patternUnits="userSpaceOnUse">${p}</pattern></defs><rect x="6" y="6" width="36" height="36" rx="6" fill="#e6e9ef"/><rect x="6" y="6" width="36" height="36" rx="6" fill="url(#p-${id})"/>`);
 }
-function emojiIcon(e) { return icon(ICON_FOR[e] || 'circle', 28, 'ico card-ico'); } // option-card icons: one line set, no emoji
+function emojiIcon(e) { // option-card icons: one line set, no emoji
+  if (!ICON_FOR[e] && import.meta.env?.DEV) console.warn('No icon for option emoji', e);
+  return icon(ICON_FOR[e] || 'circle', 28, 'ico card-ico');
+}
 
 // ------------------------------------------------------------------ fonts
 const allFonts = () => [...FONTS, ...customFonts];
@@ -601,8 +629,32 @@ function loadCustomFonts() {
 
 // ------------------------------------------------------------------ modal
 let modalClose = null; // called when a dialog is dismissed without choosing (backdrop click or Escape)
-function openModal(content, onDismiss = null) { const b = $('#modal-body'); b.innerHTML = ''; b.append(content); modalClose = onDismiss; $('#modal').classList.remove('hidden'); }
-function closeModal() { if ($('#modal').classList.contains('hidden')) return; $('#modal').classList.add('hidden'); const f = modalClose; modalClose = null; if (f) f(); }
+let modalReturn = null;
+function openModal(content, onDismiss = null) {
+  const b = $('#modal-body'), wasOpen = !$('#modal').classList.contains('hidden');
+  b.innerHTML = ''; b.append(content); modalClose = onDismiss;
+  if (!wasOpen) modalReturn = document.activeElement;
+  const t = b.querySelector('h3'); if (t) { t.id ||= 'modal-title'; $('.modal-box').setAttribute('aria-labelledby', t.id); }
+  $('#modal').classList.remove('hidden');
+  (b.querySelector('.btn.primary, button.primary, input, button') || $('#modal-x')).focus({ preventScroll: true });
+}
+function closeModal() {
+  if ($('#modal').classList.contains('hidden')) return;
+  $('#modal').classList.add('hidden'); const f = modalClose; modalClose = null;
+  modalReturn?.focus?.({ preventScroll: true }); modalReturn = null;
+  if (f) f();
+}
+$('#modal-x').addEventListener('click', closeModal);
+// keep Tab inside the open dialog
+$('#modal').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const f = [...$('.modal-box').querySelectorAll('button, a[href], input, select, textarea')].filter(x => !x.disabled && x.offsetParent);
+  if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f.at(-1).focus(); }
+  else if (!e.shiftKey && document.activeElement === f.at(-1)) { e.preventDefault(); f[0].focus(); }
+});
+// A message with one button, in place of the browser's alert().
+function notice(title, text) { return ask(title, text, 'OK', null); }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 
 // ------------------------------------------------------------------ panels
@@ -1137,7 +1189,7 @@ function renderLegend() {
   if (!result) { el.innerHTML = ''; return; }
   const slots = filamentSlots(result);
   el.innerHTML = '';
-  el.append(h('h4', { style: { cursor: 'pointer' }, title: 'Show / hide', onclick: () => { legendOpen = !legendOpen; renderLegend(); } }, `${legendOpen ? '▾' : '▸'} Filaments (${slots.length})`));
+  el.append(h('h2', { class: 'legend-h', style: { cursor: 'pointer' }, title: 'Show / hide', onclick: () => { legendOpen = !legendOpen; renderLegend(); } }, `${legendOpen ? '▾' : '▸'} Filaments (${slots.length})`));
   const itemRes = isItem(result.product);
   if (result.product === 'lamp' || (itemRes && !result.ams) || (!itemRes && state.assembly?.mode === 'pieces')) {
     if (!legendOpen) return;
@@ -1228,8 +1280,28 @@ async function colourStep(kind) {
 }
 async function doExport(kind) {
   $('#export-menu').classList.add('hidden');
+  if (exporting) return;
   if (!result || result.id !== buildId) { toast('The preview is still updating. Export again in a moment.'); return; }
   if (kind !== 'stl' && !(await colourStep(kind))) return;
+  exporting = true; $('#btn-export').disabled = true; exportLabel('Preparing your file…');
+  try { const file = await makeExport(kind); if (file) exportDone(kind, file); }
+  catch (err) { console.error(err); notice('The file could not be made', `Something went wrong while making the file (${err.message || err}). Try Export again; if it keeps failing, try STL files or a smaller design.`); }
+  finally { exporting = false; setStale(result?.id !== buildId); }
+}
+// After a download: what was saved and what to do next.
+function exportDone(kind, file) {
+  const p = state.product, slicer = kind === 'bambu' ? 'Bambu Studio' : kind === 'generic' ? slicerOf(state.fit.printer) : 'your slicer';
+  const tips = isItem(p) && P.tips ? P.tips(p) : [];
+  openModal(h('div', { class: 'ask done' }, h('h3', {}, 'Your file is ready'),
+    h('p', {}, 'Saved to your downloads as ', h('b', { class: 'fname' }, file), '.'),
+    h('ol', { class: 'how' },
+      h('li', {}, h('span', { class: 'n' }, '1'), h('div', {}, h('b', {}, `Open it in ${slicer}`), h('small', {}, kind === 'stl' ? 'Unzip it first: there is one STL for each coloured part.' : 'The pieces are already laid out on their plates, turned the right way up.'))),
+      h('li', {}, h('span', { class: 'n' }, '2'), h('div', {}, h('b', {}, 'Check the colours'), h('small', {}, result.ams ? 'Load the filaments in the order shown in the filament list.' : 'Each plate is one colour: load that filament before printing the plate.'))),
+      h('li', {}, h('span', { class: 'n' }, '3'), h('div', {}, h('b', {}, 'Slice and print'), h('small', {}, result.plates > 1 ? `Print the ${result.plates} plates one after another.` : 'No supports needed.')))),
+    tips.length ? h('div', { class: 'tips' }, h('b', {}, 'Good to know'), h('ul', {}, tips.slice(0, 3).map(t => h('li', {}, t)))) : null,
+    h('div', { class: 'btnrow' }, btn('Done', closeModal, 'primary'))));
+}
+async function makeExport(kind) {
   const base = isItem(state.product) ? itemTitle(state) : state.product === 'lamp'
     ? 'lamp_' + state.lamp.pattern + (state.lamp.text.on && state.lamp.text.text ? '_' + state.lamp.text.text.replace(/\W+/g, '_') : '')
     : (state.names[0]?.text || 'sign').replace(/\W+/g, '_') + '_' + (state.letter.shape === 'letter' ? state.letter.char : state.letter.shape);
@@ -1241,11 +1313,13 @@ async function doExport(kind) {
     const { data } = bambu3MF(result, bedSize(), base, png, state.fit.printer, info);
     download(data, base + '.3mf', 'model/3mf');
     if (!isBambu(state.fit.printer)) toast(`That file is set up for a Bambu Lab printer. For your printer, use "3MF for ${slicerOf(state.fit.printer)}" in the Printer tab.`);
+    return base + '.3mf';
   } else if (kind === 'generic') {
     download(generic3MF(result, bedSize(), base, licenceInfo(state)).data, base + '_generic.3mf', 'model/3mf');
-  } else {
-    download(stlZip(result, licenceInfo(state)).data, base + '_stl.zip', 'application/zip');
+    return base + '_generic.3mf';
   }
+  download(stlZip(result, licenceInfo(state)).data, base + '_stl.zip', 'application/zip');
+  return base + '_stl.zip';
 }
 // The Project tab in Bambu Studio: description, pictures, parts list and a PDF build guide.
 const dataBytes = url => Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0));
@@ -1276,15 +1350,31 @@ async function projectInfo(base) {
     bom: { name: `${slug(title)} parts list.csv`, bytes: new TextEncoder().encode(guideCSV(g)) },
   };
 }
-$('#btn-export').addEventListener('click', e => { e.stopPropagation(); $('#export-menu').classList.toggle('hidden'); });
+function orderExportMenu() {
+  const m = $('#export-menu'), bambu = isBambu(state.fit.printer), pr = PRINTERS[state.fit.printer];
+  const first = m.querySelector(`[data-export="${bambu ? 'bambu' : 'generic'}"]`);
+  m.querySelectorAll('.rec').forEach(x => x.remove());
+  m.prepend(first);
+  first.querySelector('b').append(h('span', { class: 'rec' }, `Recommended${pr?.model ? ` for ${pr.brand} ${pr.model}` : ''}`));
+  m.querySelector('[data-export="generic"] b').firstChild.textContent = `3MF for ${bambu ? 'other slicers' : slicerOf(state.fit.printer)}`;
+}
+$('#btn-export').addEventListener('click', e => { e.stopPropagation(); orderExportMenu(); $('#export-menu').classList.toggle('hidden'); });
 document.addEventListener('click', () => $('#export-menu').classList.add('hidden'));
 $('#export-menu').addEventListener('click', e => { const b = e.target.closest('button[data-export]'); if (b) doExport(b.dataset.export); });
 $('#btn-save').addEventListener('click', () => download(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }), (isItem(state.product) ? itemTitle(state) : state.product === 'lamp' ? 'lamp_' + state.lamp.pattern : state.names[0]?.text || 'design') + '.createforprint.json'));
 $('#btn-open').addEventListener('click', () => $('#file-open').click());
+{
+  const fb = $('#btn-file'), fm = $('#file-menu');
+  const setFile = open => { fm.classList.toggle('open', open); fb.setAttribute('aria-expanded', String(open)); };
+  fb.addEventListener('click', e => { e.stopPropagation(); setFile(!fm.classList.contains('open')); });
+  fm.addEventListener('click', () => setFile(false));
+  document.addEventListener('click', e => { if (!e.target.closest('.file-wrap')) setFile(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setFile(false); });
+}
 $('#file-open').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  let d; try { d = JSON.parse(await f.text()); } catch { alert('That file is not a CreateForPrint design.'); return; }
+  let d; try { d = JSON.parse(await f.text()); } catch { notice('That file could not be opened', `"${f.name}" is not a CreateForPrint design. Open a file that ends in .createforprint.json, saved with File → Save design.`); return; }
   const product = productOf(d);
   if (await loadPart(d, product, `Opening "${f.name}"`)) toast(`Opened ${f.name}`);
 });
@@ -1315,7 +1405,7 @@ function openAbout() {
   openModal(h('div', { class: 'about' },
     h('div', { class: 'kicker' }, 'CreateForPrint · createforprint.com'),
     h('h3', {}, 'Design personalised 3D prints'),
-    h('p', { class: 'lead' }, 'CreateForPrint is a free design tool that runs in your browser. Make a name sign, an LED lamp, a desk organizer, letter shelves, a pen or plant pot, bookends or keychains, then download print-ready STL or 3MF files for Bambu Studio and other slicers.'),
+    h('p', { class: 'lead' }, `CreateForPrint is a free design tool that runs in your browser. Make any of ${Object.keys(PRODUCTS).length} kinds of print, from ${Object.values(PRODUCTS).slice(0, 3).map(p => p.label.toLowerCase()).join(', ')} to ${Object.values(PRODUCTS).slice(-2).map(p => p.label.toLowerCase()).join(' and ')}, then download print-ready STL or 3MF files for Bambu Studio and other slicers.`),
     h('div', { class: 'facts' },
       h('span', {}, 'Free, no account, no sign-up'), h('span', {}, 'Your designs stay on your computer'),
       h('span', {}, 'No AMS needed: one colour per plate'), h('span', {}, `${TEMPLATES.length + LAMP_TEMPLATES.length + ITEM_TEMPLATES.length} templates for ${ALL_PRODUCTS.length} kinds of print`)),
@@ -1388,6 +1478,13 @@ $('#scene').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.scene === 'power') setScene('on', !state.lamp.scene.on); else setScene('mode', b.dataset.scene);
 });
+function openShortcuts() {
+  const k = (keys, what) => h('div', { class: 'kb' }, h('span', {}, keys.map(x => h('kbd', {}, x))), h('span', {}, what));
+  openModal(h('div', { class: 'ask' }, h('h3', {}, 'Keyboard shortcuts'),
+    h('div', { class: 'kbs' }, k(['Ctrl', 'Z'], 'Undo'), k(['Ctrl', 'Y'], 'Redo'), k(['1', '–', String(tabsFor().length)], 'Go to a tab'),
+      k(['Delete'], 'Remove the selected decoration'), k(['Esc'], 'Close a dialog or menu'), k(['?'], 'Show this list')),
+    h('div', { class: 'btnrow' }, btn('Done', closeModal, 'primary'))));
+}
 $('#btn-undo').addEventListener('click', undo);
 $('#btn-redo').addEventListener('click', redo);
 document.addEventListener('keydown', e => {
@@ -1396,6 +1493,9 @@ document.addEventListener('keydown', e => {
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && selected >= 0) {
     ensureManual(); state.deco.items.splice(selected, 1); selected = -1; requestBuild(); pushHistory(); renderPanel();
+  } else if (e.key === '?' && !typing && $('#modal').classList.contains('hidden')) { e.preventDefault(); openShortcuts(); }
+  else if (/^[1-9]$/.test(e.key) && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && $('#modal').classList.contains('hidden')) {
+    const t = tabsFor()[+e.key - 1]; if (t) { tab = t[0]; renderTabs(); renderPanel(); }
   } else if (e.key === 'Escape') { closeModal(); $('#export-menu').classList.add('hidden'); selected = -1; viewer.setSelected(-1); renderPanel(); }
 });
 
