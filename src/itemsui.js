@@ -7,6 +7,8 @@ import { pauseHeights } from './export.js';
 import { isBambu, multiColour, colourNote, coloursLoaded, changerName } from './printers.js';
 import { swapPlans } from './swapplan.js';
 import { loadImage, traceImage } from './logotrace.js';
+import { ANIMALS } from './geom/animals.js';
+import { MONTHS } from './geom/birth.js';
 
 const TABS = {
   organizer: [['o_box', '🗂️', 'Box'], ['o_name', '✍️', 'Name'], ['o_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
@@ -20,6 +22,7 @@ const TABS = {
   layered:   [['y_text', '✍️', 'Words'], ['y_shape', '🔷', 'Shape & layers'], ['y_decor', '✨', 'Decorations'], ['y_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   number:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🔩', 'Mounting'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   keychain:  [['k_names', '✍️', 'Names'], ['k_style', '🔑', 'Style'], ['k_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
+  birth:     [['bs_baby', '🧸', 'Baby'], ['bs_letter', '🔤', 'Letter & layout'], ['bs_colors', '🎨', 'Colours & style'], ['printer', '🖨️', 'Printer']],
   party:     [['e_topper', '🎂', 'Cake topper'], ['e_cards', '🪑', 'Cards & tables'], ['e_style', '🎨', 'Style & colours'], ['printer', '🖨️', 'Printer']],
 };
 export const itemTabs = product => TABS[product];
@@ -29,7 +32,7 @@ const DECOS = [...Object.keys(LACE), ...Object.keys(MOTIFS).filter(k => oneColor
 const PLAQUE_WORDS = { magnet: 'magnet', pettag: 'tag', plant: 'label', gift: 'tag', number: 'plaque' };
 
 export function itemPanels(ui) {
-  const { h, sec, hint, row, slider, toggle, segmented, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg, set } = ui;
+  const { h, sec, hint, row, slider, toggle, segmented, selectBox, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg, set } = ui;
   const S = () => ui.state();
   const P = {};
   const head = (title, sub) => [h('h2', {}, title), h('p', { class: 'sub' }, sub)];
@@ -44,19 +47,24 @@ export function itemPanels(ui) {
     party: () => ({ fit: 'Text in a second colour prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the backing. A drop of glue makes it permanent.', noams: 'Every piece prints flat with one spool. Text in a second colour is its own band of layers: the Bambu Studio file pauses the printer where it starts, you swap the spool and press Resume. Stands print in the backing colour.', ams: 'The AMS changes to the text colour by itself, and a decoration can have its own colour.' }),
     ...Object.fromEntries(PLAQUES.map(q => [q, () => ({ fit: `The raised design in other colours prints as its own flat pieces on their own plate (no AMS needed), then presses into matching pockets in the ${PLAQUE_WORDS[q]}. The edge, icon and text can each have their own colour.`, noams: 'Prints in one go with one spool. Raised text and edges in a second colour are their own band of layers: the printer pauses where they start, you swap the spool and press Resume. The edge and icon take the text\'s colour.', ams: 'The AMS changes colours by itself, so the edge and the icon can each have their own colour.' })])),
     layered: () => ({ fit: 'The words, the frame and each decoration print flat as their own pieces, one plate per colour (no AMS needed), then press into matching pockets in the base. Each takes the colour of its top layer, unless the decorations have their own colours. A drop of glue makes it permanent.', noams: 'Each layer is one colour, so it prints in one go with one spool: the Bambu Studio file pauses where each layer starts, you swap the spool and press Resume. Using the same colour for two layers in a row saves a swap.', ams: 'The AMS changes colour at each layer by itself. Expect more purge waste than swapping by layer, since every layer change is a colour change.' }),
+    birth: () => (S().birth.style === 'light' ? { fit: 'A night light always prints as pieces: the thin face and the tray each print on their own, and the cards, name and animal press into pockets in the face.' } : {
+      fit: 'The letter prints on its own. The cards, the clock, the name and the animal print flat as their own pieces, then press into pockets in the letter. Each piece changes colour by height: the printer pauses for a spool swap, or the AMS changes it.',
+      noams: 'The whole sign prints in one go with one spool. Each colour is its own band of layers: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. About five swaps.',
+      ams: 'The whole sign prints in one go and the AMS changes the colours by itself.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
   const BY_LAYER = { layered: true, keychain: true, pot: true, party: true, magnet: true, pettag: true, plant: true, gift: true, number: true };
   const howItPrints = p => {
     const o = S()[p], pockets = !amsOn(p) && (p === 'organizer' || (p === 'bookend' && o.shape !== 'letter'));
-    if (p === 'party' || p === 'layered' || PLAQUES.includes(p)) { // three ways: fit-together pieces, swap by layer, or AMS
+    if (p === 'birth' && S().birth.style === 'light') return sec('How it prints', hint(HOW.birth().fit));
+    if (p === 'party' || p === 'layered' || p === 'birth' || PLAQUES.includes(p)) { // three ways: fit-together pieces, swap by layer, or AMS
       const fit = o.printMode === 'fit';
       return sec('How it prints',
         cards(`${p}.printMode`, { fit: 'Fit-together pieces', noams: 'One spool, swap by layer', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : id === 'fit' ? '🧩' : '🔁')),
         hint(HOW[p]()[o.printMode] || HOW[p]().noams),
         o.printMode === 'ams' && !multiColour(S().fit) ? h('div', { class: 'callout' }, colourNote(S().fit)) : null,
-        fit ? [slider('Pocket depth', `${p}.pocket`, 0, PLAQUES.includes(p) ? 3 : p === 'layered' ? Math.max(0.4, o.baseT - 0.8) : Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: p === 'layered' ? '0 = no pocket: glue the pieces on flat. The base thickness limits how deep it can go.' : PLAQUES.includes(p) ? `0 = no pocket: glue the pieces on flat. A deeper pocket makes the ${PLAQUE_WORDS[p]} a little thicker.` : '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
+        fit ? [slider('Pocket depth', `${p}.pocket`, 0, PLAQUES.includes(p) ? 3 : p === 'layered' ? Math.max(0.4, o.baseT - 0.8) : p === 'birth' ? 3 : Math.max(0.4, o.thick - 0.8), 0.2, 'mm', { hint: p === 'layered' ? '0 = no pocket: glue the pieces on flat. The base thickness limits how deep it can go.' : PLAQUES.includes(p) ? `0 = no pocket: glue the pieces on flat. A deeper pocket makes the ${PLAQUE_WORDS[p]} a little thicker.` : '0 = no pocket: glue the text on flat. The backing\'s thickness limits how deep it can go.' }),
           slider('Fit clearance', `${p}.pocketTol`, 0.05, 0.4, 0.05)] : null);
     }
     return sec('How it prints',
@@ -605,6 +613,61 @@ export function itemPanels(ui) {
     ];
   };
 
+  // ---------------- birth sign
+  const LETTERS = Object.fromEntries('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(c => [c, c]));
+  P.bs_baby = () => {
+    const B = S().birth, us = B.units === 'us';
+    return [...head('Baby', 'The name, the animal, and the birth details on the cards.'),
+      sec('Name', row('Name', textInput('birth.name', { max: 16 })), row('Font', fontButton('birth.nameFont', 'Aa', 'birth.name')),
+        slider('Size', 'birth.nameScale', 0.5, 1.6, 0.05, '×', { hint: 'It is sized to fit across the letter. Bigger lets it run past the edges.' }),
+        slider('Boldness', 'birth.nameBold', 0, 2, 0.1, 'mm'), slider('Outline', 'birth.outlineW', 1.5, 8, 0.25, 'mm'),
+        slider('Move sideways', 'birth.nameX', -80, 80, 1, 'mm', { hint: 'A short name next to the animal reads better a little to one side.' }), slider('Move up or down', 'birth.nameY', -40, 80, 1, 'mm')),
+      sec('Animal', cards('birth.animal', Object.fromEntries(Object.entries(ANIMALS).map(([k, a]) => [k, a.label])), id => emojiIcon({ teddy: '🧸', bunny: '🐰', elephant: '🐘', lamb: '🐑', fox: '🦊', none: '∅' }[id])),
+        B.animal !== 'none' ? [slider('Size', 'birth.animalSize', 0.5, 1.6, 0.05, '×'), slider('Move sideways', 'birth.animalX', -80, 80, 1, 'mm'), slider('Move up or down', 'birth.animalY', -40, 120, 1, 'mm')] : null),
+      sec('Date of birth', slider('Day', 'birth.day', 1, 31, 1, ''), row('Month', selectBox('birth.month', Object.fromEntries(MONTHS.map((m, i) => [i + 1, m])), { onSet: v => set('birth.month', +v) })),
+        slider('Year', 'birth.year', 2000, 2040, 1, '')),
+      sec('Time of birth', slider('Hour', 'birth.hour', 0, 23, 1, '', { hint: 'In 24-hour time: 13 is 1 pm. The clock hands follow.' }), slider('Minute', 'birth.minute', 0, 59, 1, ''),
+        segmented('birth.timeFmt', { 12: '12-hour digits', 24: '24-hour digits' }),
+        row('Digits on the clock', segmented('birth.timeText', { auto: 'Auto', bottom: 'Low', top: 'High', off: 'None' }, { full: false })),
+        hint('Auto moves the digits up when a hand points down, so they stay clear.')),
+      sec('Length & weight', segmented('birth.units', { us: 'Inches, lb & oz', metric: 'cm & grams' }),
+        us ? [slider('Length', 'birth.lenIn', 10, 26, 0.25, 'in'), slider('Pounds', 'birth.lb', 0, 14, 1, 'lb'), slider('Ounces', 'birth.oz', 0, 15, 1, 'oz')]
+          : [slider('Length', 'birth.lenCm', 25, 65, 0.5, 'cm'), slider('Weight', 'birth.weightG', 400, 6500, 5, 'g')]),
+    ];
+  };
+  P.bs_letter = () => {
+    const B = S().birth;
+    return [...head('Letter & layout', 'The big letter, and where the cards go on it.'),
+      sec('Letter', row('Letter', selectBox('birth.letter', LETTERS)), row('Font', fontButton('birth.font', 'M', 'birth.letter')),
+        slider('Height', 'birth.height', 120, 400, 1, 'mm'), slider('Width', 'birth.stretch', 0.7, 1.8, 0.05, '×', { hint: 'Narrow letters such as I or J need more width to hold the cards.' }),
+        slider('Boldness', 'birth.letterBold', 0, 0.15, 0.005, '', { hint: 'Bolder strokes leave more room for the cards.' }),
+        slider('Corner rounding', 'birth.corner', 0, 15, 0.5, 'mm'), slider('Rim', 'birth.rim', 3, 20, 0.5, 'mm', { hint: 'The plain edge round the coloured field.' })),
+      sec('Cards', slider('Card size', 'birth.cardSize', 0.5, 1.4, 0.05, '×', { hint: 'Each card shrinks a little by itself if it does not fit.' }),
+        toggle('Swap sides', 'birth.swapSides', { hint: 'Date and ruler on the right, clock and footprints on the left.' }),
+        slider('Space between', 'birth.gap', 1.5, 8, 0.5, 'mm')),
+      sec('Stars & hearts', slider('How many', 'birth.sprinkles', 0, 30, 1, ''), slider('Size', 'birth.sprinkleSize', 0.5, 2, 0.05, '×'),
+        h('div', { class: 'btnrow' }, btn('Shuffle', () => set('birth.seed', (B.seed | 0) + 1)))),
+    ];
+  };
+  P.bs_colors = () => {
+    const B = S().birth, light = B.style === 'light';
+    return [...head('Colours & style', 'A standing sign, or a night light.'),
+      sec('Style', cards('birth.style', { sign: 'Standing sign', light: 'Night light' }, id => emojiIcon(id === 'light' ? '🌙' : '🖼️')),
+        light ? [hint('The face is thin so the light shines through it. It is glued onto a hollow tray that holds a USB LED strip, fairy lights or a puck light.'),
+          slider('Face thickness', 'birth.faceT', 1.2, 3, 0.2, 'mm', { hint: 'Thinner glows brighter. White or cream filament glows best.' }),
+          slider('Tray depth', 'birth.depth', 15, 60, 1, 'mm'), slider('Wall', 'birth.wall', 1.6, 4, 0.2, 'mm'),
+          segmented('birth.back', { hole: 'Back with a cable hole', open: 'Open back' }),
+          B.back !== 'open' ? slider('Cable hole', 'birth.holeD', 6, 20, 0.5, 'mm', { hint: 'Big enough for the plug of your lights, or just the cable.' }) : hint('Open at the back: the lights also glow onto the wall behind.')]
+          : [slider('Thickness', 'birth.thick', 4, 30, 0.5, 'mm', { hint: 'Thicker stands steadier on a shelf.' }), slider('Layer step', 'birth.layerT', 0.6, 2, 0.2, 'mm', { hint: 'How far each level stands above the one below.' }),
+            segmented('birth.mount', { stand: 'Stands up', keyhole: 'Keyhole slots' })]),
+      howItPrints('birth'),
+      sec('Colours', row(light ? 'Face' : 'Letter', colorPicker('birth.colors.0')), row(light ? 'Muzzle & belly' : 'Field', colorPicker('birth.colors.1')),
+        row('Cards & name', colorPicker('birth.cardColor', { allowNone: true, noneLabel: 'Same' })),
+        row('Animal', colorPicker('birth.colors.2')), light ? null : hint('The muzzle and belly take the field colour.'), row('Writing & outline', colorPicker('birth.colors.3')),
+        light ? row('Tray', colorPicker('birth.trayColor', { allowNone: true, noneLabel: 'Same' })) : null),
+    ];
+  };
+
   // ---------------- printer & export (all items)
   const TIPS = {
     organizer: ['The box needs no supports. Letters that stand up (with an AMS, or one colour) get a few small snap-off supports where they overhang, such as the top of an S; glue-on letters print flat and need none.',
@@ -619,6 +682,7 @@ export function itemPanels(ui) {
     gift: ['Prints flat with no supports.', 'Thread ribbon, string or a split ring through the hole.', 'Thin layers (0.12–0.16 mm) make script names crisp.'],
     number: ['Prints face up with no supports; the screw holes are countersunk from the front and keyhole slots are cut into the back.', 'For outdoors use PETG or ASA: PLA fades and softens in direct sun. 4 walls and 25% infill make it stiff.', 'Use stainless steel screws so they do not rust onto the plaque.'],
     layered: ['Prints flat with no supports: every layer stands on the one below.', 'Thin script strokes print better a little bolder: try Boldness 0.3–0.6 mm.', 'Hang it on the keyhole slots or a ribbon, stand it in its stand, or lean it on a plate stand.'],
+    birth: ['Prints flat with no supports. Fine writing on the cards comes out crisper with thin layers (0.12–0.16 mm) for the pieces.', 'With fit-together pieces, press the cards in first and the name and animal last; a drop of super glue makes them permanent.', 'A big solid letter takes a lot of filament: 2–3 walls and 10–15% infill are plenty.'],
     party: ['Everything prints flat with no supports. Thin layers (0.12–0.16 mm) make script letters crisp.', 'PLA is not food-safe: wrap the prongs in a little cling film, or slide them into drinking straws, before they go into the cake.', 'Glitter or silk filament makes a topper look shop-bought.'],
   };
   // where the printer pauses for a filament swap (colours that change by height, without an AMS)

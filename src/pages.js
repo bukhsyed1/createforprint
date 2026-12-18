@@ -81,6 +81,12 @@ export const PAGES = {
     description: 'Design a multi-colour layered plaque: your words in a heart, circle or arch, built up in stacked layers with flowers, hearts, stars or paws, like a papercut shadow box. Prints with one spool and a swap per layer. Free, no account.',
     blurb: 'Your words in a shape, built up in stacked colour layers with little motifs.',
   },
+  birth: {
+    slug: 'birth-sign', label: 'Birth sign',
+    title: 'Free 3D printable baby birth sign designer — CreateForPrint',
+    description: 'Design a 3D-printable birth sign: a big first letter with the baby\'s name, a teddy or other animal, and the date, time, length and weight of the birth. Also as a night light. Free, no account. Download print-ready 3MF files.',
+    blurb: 'A big first letter with the name, a teddy, and the date, time, length and weight of the birth.',
+  },
   party: {
     slug: 'cake-topper', label: 'Cake topper & party set',
     title: 'Free 3D printable cake topper, place card and table number maker — CreateForPrint',

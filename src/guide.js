@@ -51,7 +51,7 @@ export function licenceInfo(state) {
 }
 
 const PRODUCT = {
-  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', magnet: 'Fridge magnet', pettag: 'Pet tag', plant: 'Plant label', gift: 'Gift tag', number: 'House number plaque', layered: 'Layered plaque', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
+  sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', magnet: 'Fridge magnet', pettag: 'Pet tag', plant: 'Plant label', gift: 'Gift tag', number: 'House number plaque', layered: 'Layered plaque', birth: 'Birth sign', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
 };
 
 // Everything the Project tab and the PDF need, as plain data.
@@ -115,6 +115,10 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
     if (L.mount === 'hole') extras.push('Ribbon, string or a nail');
     if (L.mount === 'keyhole') extras.push(`Screws with a head about ${L.headD || 8} mm across, and wall plugs`);
     if (L.mount === 'magnet' && n) extras.push(`${n} round neodymium magnet${n > 1 ? 's' : ''}, ${L.magD} × ${L.magT} mm, and a little super glue`);
+  } else if (product === 'birth') {
+    const B = state.birth || {};
+    if (B.style === 'light') extras.push(`LED lights for inside the tray: a USB LED strip or fairy lights${B.back === 'open' ? '' : ` (the cable goes through the ${B.holeD || 10} mm hole in the back)`}, or a battery puck light`);
+    else if (B.mount === 'keyhole') extras.push(`Screws with a head about ${B.headD || 8} mm across, and wall plugs`);
   } else if (product === 'party' && state.party?.topper) {
     extras.push('Cling film or drinking straws for the cake topper prongs (PLA is not food-safe)');
   }
@@ -171,6 +175,7 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
       gift: ['Thread ribbon or string through the hole and tie it round the present.'],
       number: [state.number?.mount === 'screws' ? 'Hold it level on the wall, mark through the holes, drill and plug, then screw it on with flat-head screws.' : state.number?.mount === 'keyhole' ? 'Mark the slot centres on the wall, put in two screws leaving about 4 mm sticking out, and hang it on them; slide it down to lock.' : state.number?.mount === 'stake' ? 'Push the stakes into the lawn or bed; water hard soil first.' : 'Fix it with outdoor double-sided tape or glue.'],
       layered: [state.layered?.mount === 'stand' ? 'Slide the flat bottom edge of the plaque into the slot of the stand; it leans back a little.' : state.layered?.mount === 'keyhole' ? 'Put two screws in the wall at the slots\' spacing, leaving about 4 mm sticking out, and hang it on them.' : state.layered?.mount === 'magnet' ? 'Glue a magnet into each pocket on the back, all facing the same way.' : state.layered?.mount === 'hole' ? 'Thread a ribbon through the hole, or hang it on a nail.' : 'Nothing to put together: lean it on a plate stand or stick it up with tape.'],
+      birth: [state.birth?.style === 'light' ? 'Press each piece into its pocket on the face, then put the lights in the tray and glue the face onto the tray\'s rim.' : 'Press each piece into its pocket (pieces marked "press in"), the cards first and the name and animal last.', state.birth?.style === 'light' ? 'Use warm white LEDs: the face glows and the pieces show as shapes in front of it.' : 'It stands on its flat bottom on a shelf or dresser.'],
       party: ['Press each text piece into the pocket in its backing (pieces marked "press in"); a small drop of super glue makes it permanent.', 'Slide the tongue under each place card and table number into the slot of its stand.', 'Wrap the cake topper prongs in cling film or slide them into straws, then push the topper into the cake.'],
     };
     if (product !== 'party' && pieces.some(p => p.glued)) build.push('Press or glue the separate pieces onto the front. A small drop of super glue makes them permanent.');

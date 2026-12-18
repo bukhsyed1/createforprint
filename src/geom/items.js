@@ -4,6 +4,7 @@
 import { warnFix } from './build.js';
 import { MOTIFS, makeMotif, motifAt } from './motifs.js';
 import { LACE, makeLace } from './lace.js';
+import { createBirth } from './birth.js';
 
 
 // column-major 4×4 rotations (exact for multiples of 90°)
@@ -1528,6 +1529,7 @@ export function createItemBuilder(M, textCS) {
   }
 
   // ---------------------------------------------------------------- build + lay out on plates
+  let birthB = null;
   function build(st) {
     const t0 = performance.now();
     const W = [], product = st.product, it = st[product];
@@ -1539,10 +1541,11 @@ export function createItemBuilder(M, textCS) {
     else if (product === 'party') pieces = party(it, W);
     else if (PLAQUES.includes(product)) pieces = plaque(it, W, product);
     else if (product === 'layered') pieces = layered(it, W);
+    else if (product === 'birth') pieces = (birthB ||= createBirth({ CS, MF, txt, txtCap, roundRect, fillHoles, colourParts, onLayer, I4, EMPTY, isEmpty, bnd, spotsIn })).birth(it, W, st);
     else pieces = keychain(it, W);
     pieces = pieces.filter(p => p.parts.length);
 
-    const bedW = st.fit.bedW, bedD = st.fit.bedD, EM = 6, gap = product === 'keychain' || product === 'party' || product === 'layered' || PLAQUES.includes(product) ? 4 : 8;
+    const bedW = st.fit.bedW, bedD = st.fit.bedD, EM = 6, gap = product === 'keychain' || product === 'party' || product === 'layered' || product === 'birth' || PLAQUES.includes(product) ? 4 : 8;
     const printH = st.fit.bedH || 250;
     let fit = Infinity;
     const items = pieces.map(pc => {
@@ -1602,7 +1605,7 @@ export function createItemBuilder(M, textCS) {
       }
       if (multi && !towers[p]) warnFix(W, `Plate ${p + 1} is full, so there is no room for the colour purge tower.`, { label: 'Make it a little smaller', scale: 0.9 });
     }
-    const result = { pieces: [], plates: plateNo, towers, warnings: W, fixes: W.fixes || [], placements: [], product, view: product === 'keychain' || product === 'party' || product === 'layered' || PLAQUES.includes(product) ? 'flat' : 'front', pauses: {}, noAMS: noAMS(it) };
+    const result = { pieces: [], plates: plateNo, towers, warnings: W, fixes: W.fixes || [], placements: [], product, view: product === 'keychain' || product === 'party' || product === 'layered' || product === 'birth' || PLAQUES.includes(product) ? 'flat' : 'front', pauses: {}, noAMS: noAMS(it) };
     const transfer = [];
     let ams = 0;
     for (const x of items) {

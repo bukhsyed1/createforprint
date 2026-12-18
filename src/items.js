@@ -1,7 +1,7 @@
 // The personalised products besides the sign and the lamp. Each keeps its own design in state[id],
 // so switching between products never loses a design. Pure data: used by the app and the worker.
 
-export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'number', 'layered', 'party'];
+export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'number', 'layered', 'party', 'birth'];
 // flat plaques built by one builder: they share every design, shape, edge, colour and print option
 export const PLAQUES = ['magnet', 'pettag', 'plant', 'gift', 'number'];
 export const isItem = p => ITEM_IDS.includes(p);
@@ -21,13 +21,14 @@ export const PRODUCTS = {
   gift:      { label: 'Gift tags',      short: 'Gift tag',  emo: '🎁', desc: 'Name tags with a hole for ribbon. Type a list of names for every present.' },
   layered:   { label: 'Layered plaque', short: 'Layered', emo: '🧁', desc: 'Your words in a heart, circle or arch, built up in stacked colour layers with little motifs, like a papercut shadow box.' },
   number:    { label: 'House & shop numbers', short: 'Number', emo: '🏠', desc: 'A house number or shop sign with a street or business name, with screw holes, keyhole slots or a yard stake.' },
+  birth:     { label: 'Birth sign', short: 'Birth sign', emo: '🧸', desc: 'A big first letter with the baby\'s name, a little animal, and the date, time, length and weight of the birth.' },
   party:     { label: 'Cake topper & party set', short: 'Party', emo: '🎂', desc: 'A cake topper, place cards and table numbers in one matching style, for birthdays and weddings.' },
 };
 
 // a short file name for the current item: "organizer_Karsyn"
 export function itemTitle(st) {
   const o = st[st.product] || {};
-  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : st.product === 'magnet' || st.product === 'layered' ? o.line1 : PLAQUES.includes(st.product) ? (o.names || '').split('\n')[0] : o.text;
+  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : st.product === 'birth' ? o.name : st.product === 'magnet' || st.product === 'layered' ? o.line1 : PLAQUES.includes(st.product) ? (o.names || '').split('\n')[0] : o.text;
   return (st.product + '_' + (words || '').trim()).replace(/\W+/g, '_').replace(/_+$/, '');
 }
 
@@ -100,6 +101,18 @@ export function defaultItems() {
       mount: 'none', holeD: 4, headD: 8, magD: 10, magT: 2, tol: 0.25, standColor: '',
       colors: ['#f7efe8', '#ee8fa6', '#d9486c', '#8e1f3f', '#c9a227', '#f2c230', '#4fa3e0'], printMode: 'noams',
     },
+    birth: {
+      letter: 'M', font: 'titan-one', height: 220, letterBold: 0.04, stretch: 1, corner: 4, rim: 9,
+      name: 'Mila', nameFont: 'pacifico', nameScale: 1, nameBold: 0.6, nameSpacing: 0, nameX: 0, nameY: 0, outlineW: 3.5,
+      animal: 'teddy', animalSize: 1, animalX: 0, animalY: 0,
+      day: 17, month: 11, year: 2026, hour: 11, minute: 41, timeFmt: '12', timeText: 'auto',
+      units: 'us', lenCm: 50, weightG: 3135, lenIn: 19.5, lb: 6, oz: 15,
+      cardSize: 1, gap: 3, swapSides: false, sprinkles: 8, sprinkleSize: 1, seed: 1,
+      style: 'sign', thick: 14, layerT: 1, mount: 'stand', headD: 8,
+      faceT: 2, depth: 30, wall: 2.4, back: 'hole', holeD: 10, trayColor: '',
+      colors: ['#f3e9d8', '#d9b48a', '#9a5b2e', '#3b2418'], cardColor: '',
+      printMode: 'fit', pocket: 1.2, pocketTol: 0.1,
+    },
     party: {
       topper: true, topSmall: 'Happy Birthday', topMain: 'Emma', topW: 150, prongs: 2, prongLen: 60,
       cards: false, names: 'Olivia\nNoah\nAva\nLiam', cardH: 12,
@@ -124,6 +137,7 @@ export const ITEM_SIZE = {
   gift:      { label: 'Height of a capital letter', dim: null, range: [4, 40], keys: [['textH', 4, 40]] },
   layered:   { label: 'Height of the first line', dim: null, range: [10, 80], keys: [['textH', 10, 80], ['decoSize', 5, 50], ['room', 4, 60]] },
   number:    { label: 'Height of the numbers', dim: null, range: [20, 200], keys: [['textH', 20, 200]] },
+  birth:     { label: 'Height of the letter', dim: null, range: [120, 400], keys: [['height', 120, 400]] },
   party:     { label: 'Width of the cake topper', dim: null, range: [60, 260], keys: [['topW', 60, 260], ['cardH', 6, 30], ['tableH', 20, 120]] },
 };
 
@@ -250,6 +264,10 @@ export const ITEM_TEMPLATES = [
   T('number', 'Yard number stake', '🪧', 'A number on two stakes for a lawn or flower bed.', { names: '128', line2: 'Oak Lane', mount: 'stake', stakeL: 70, stakeW: 12, textH: 36, color: '#2f3640', textColor: '#ffffff' }),
   T('number', 'Shop sign', '🏪', 'Your logo or name over the opening hours.', { names: 'Corner Bakery', line2: 'Open 7am – 4pm', font: 'lobster', font2: 'fredoka-700', textH: 20, line2Ratio: 0.38, shape: 'square', corner: 10, border: 4, edgeW: 1.4, mount: 'keyhole', thick: 6, color: '#ffffff', textColor: '#c0392b', edge: 'line' }),
   T('number', 'Cut-out number', '🔢', 'Just the digits, cut out round their outline, with screw ears.', { names: '9', line2: '', shape: 'cutout', textH: 120, font: 'anton', border: 4, edge: 'none', color: '#2f3640', textColor: '' }),
+  T('birth', 'Teddy birth sign', '🧸', 'A big M with a teddy, the name across the bottom, and cards for the date, time, length and weight.', {}),
+  T('birth', 'Bunny birth sign', '🐰', 'A rounded letter with a bunny, in soft pink and grey.', { letter: 'A', name: 'Ava', animal: 'bunny', font: 'fredoka-700', letterBold: 0.07, colors: ['#fbf3f1', '#f4c9cf', '#b9b2b7', '#5b4a55'] }),
+  T('birth', 'Elephant birth sign', '🐘', 'A letter in sage and grey with a little elephant.', { letter: 'L', name: 'Leo', animal: 'elephant', colors: ['#f4f1ea', '#c9d6c0', '#9aa3ab', '#38423d'], stretch: 1.25 }),
+  T('birth', 'Birth night light', '🌙', 'The letter as a night light: a thin face that glows, on a hollow tray for LED lights.', { style: 'light', letter: 'N', name: 'Noah', animal: 'lamb', colors: ['#fbf7ee', '#d9c4a5', '#d0c2ae', '#4a3a2c'] }),
   T('layered', 'My wife, forever', '💍', 'Script words in a lace-edged oval, with cut-lace flowers and butterflies and little hearts in four layers.', {}),
   T('layered', 'Best Dad circle', '🏅', 'Bold words in a circle with stars and trophies.', { tuck: false, line1: 'DAD', line2: 'the best', line2At: 'above', line2Shift: 0, font: 'bowlby-one', font2: 'pacifico', textH: 30, line2Ratio: 0.45, bold: 0, shape: 'circle', decos: [{ type: 'star', layers: 1, size: 0.9 }, { type: 'trophy', layers: 2, size: 1 }, { type: 'sparkle', layers: 3, size: 0.6 }], count: 18, colors: ['#f5f0e6', '#4fa3e0', '#2f3640', '#f2c230', '#e8505b'] }),
   T('layered', 'Happy birthday circle', '🎈', 'A name in a circle with balloons, stars and gifts.', { tuck: false, line1: 'Emma', line2: 'Happy Birthday', line2At: 'above', line2Shift: 0, font: 'titan-one', font2: 'pacifico', textH: 28, line2Ratio: 0.4, bold: 0, shape: 'circle', decos: [{ type: 'balloon', layers: 1, size: 1.1 }, { type: 'star', layers: 2, size: 0.7 }, { type: 'gift', layers: 3, size: 0.9 }], count: 18, colors: ['#ffffff', '#f2c230', '#4fa3e0', '#e8505b', '#9b6dd6'] }),

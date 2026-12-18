@@ -63,7 +63,7 @@ async function runLatest() {
   if (!job) return;
   const st = job.state;
   const lamp = st.product === 'lamp', item = isItem(st.product);
-  const need = new Set(item ? [st[st.product].font, 'fredoka-700'] : lamp ? [st.lamp.text.font] : [st.letter.font, st.base.textFont, ...st.names.slice(0, st.nameCount).map(n => n.font)]);
+  const need = new Set(item ? [...Object.entries(st[st.product]).filter(([k, v]) => /font/i.test(k) && typeof v === 'string' && v).map(([, v]) => v), 'fredoka-700'] : lamp ? [st.lamp.text.font] : [st.letter.font, st.base.textFont, ...st.names.slice(0, st.nameCount).map(n => n.font)]);
   await Promise.all([...need].map(loadFont));
   if (latest) { schedule(); return; } // a newer request arrived while fonts loaded
   for (let attempt = 0; attempt < 2; attempt++) {
