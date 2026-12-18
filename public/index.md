@@ -15,7 +15,7 @@ CreateForPrint (https://createforprint.com/) is a free design tool that runs in 
 | [Keychains](https://createforprint.com/keychains/) | Name keychains: type a list of names to make a whole set on one plate |
 | [Fridge magnets](https://createforprint.com/fridge-magnet/) | A name, monogram or icon magnet with the magnet hidden inside |
 | [Cake topper & party set](https://createforprint.com/cake-topper/) | A cake topper with matching place cards and table numbers |
-| [Birth sign](https://createforprint.com/birth-sign/) | A big first letter with the name, a teddy, and the date, time, length and weight of the birth |
+| [Birth sign](https://createforprint.com/birth-sign/) | A big first letter with the name, a teddy, and the birth details; nursery or sea theme, also as a night light |
 
 ## How it works
 

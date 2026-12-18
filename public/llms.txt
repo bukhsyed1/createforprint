@@ -22,7 +22,7 @@ The page registers WebMCP tools (navigator.modelContext) so an in-browser agent 
 - [Gift tag maker](https://createforprint.com/gift-tags/): name tags with a ribbon hole for every present
 - [House number designer](https://createforprint.com/house-number/): a house number or shop sign with screw holes, keyhole slots or a yard stake
 - [Layered plaque maker](https://createforprint.com/layered-plaque/): words in a heart, circle or arch built up in stacked colour layers with scattered motifs
-- [Birth sign designer](https://createforprint.com/birth-sign/): a big first letter with the baby's name, a teddy or other animal, and the date, time, length and weight of the birth; also as a night light
+- [Birth sign designer](https://createforprint.com/birth-sign/): a big first letter with the baby's name, a teddy or other animal, and the date, time, length, weight and head size of the birth; a nursery or a sea theme (dolphin, flag, lifebuoy clock, anchor, lighthouse); also as a night light with a glow pattern and a removable back cover
 - [Cake topper & party set designer](https://createforprint.com/cake-topper/): a cake topper with matching place cards and table numbers on stands
 - [Home page as Markdown](https://createforprint.com/index.md): a text summary of the home page
 - [About](https://createforprint.com/about.html): what CreateForPrint is, who it is for, and common questions

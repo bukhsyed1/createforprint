@@ -620,34 +620,59 @@ export function itemPanels(ui) {
     return [...head('Baby', 'The name, the animal, and the birth details on the cards.'),
       sec('Name', row('Name', textInput('birth.name', { max: 16 })), row('Font', fontButton('birth.nameFont', 'Aa', 'birth.name')),
         slider('Size', 'birth.nameScale', 0.5, 1.6, 0.05, '×', { hint: 'It is sized to fit across the letter. Bigger lets it run past the edges.' }),
+        row('Letters', segmented('birth.nameCase', { as: 'As typed', upper: 'CAPITALS' })),
         slider('Boldness', 'birth.nameBold', 0, 2, 0.1, 'mm'), slider('Outline', 'birth.outlineW', 1.5, 8, 0.25, 'mm'),
+        slider('Letter spacing', 'birth.nameSpacing', -2, 6, 0.1, ''),
+        slider('Arc', 'birth.nameCurve', -120, 120, 1, '°', { hint: 'Bends the name along an arc: up like a rainbow, or below zero for a smile.' }),
+        slider('Turn', 'birth.nameTurn', -30, 30, 1, '°'),
         slider('Move sideways', 'birth.nameX', -80, 80, 1, 'mm', { hint: 'A short name next to the animal reads better a little to one side.' }), slider('Move up or down', 'birth.nameY', -40, 80, 1, 'mm')),
-      sec('Animal', cards('birth.animal', Object.fromEntries(Object.entries(ANIMALS).map(([k, a]) => [k, a.label])), id => emojiIcon({ teddy: '🧸', bunny: '🐰', elephant: '🐘', lamb: '🐑', fox: '🦊', none: '∅' }[id])),
+      sec('Animal', cards('birth.animal', Object.fromEntries(Object.entries(ANIMALS).map(([k, a]) => [k, a.label])), id => emojiIcon({ teddy: '🧸', bunny: '🐰', elephant: '🐘', lamb: '🐑', fox: '🦊', dolphin: '🐬', none: '∅' }[id])),
         B.animal !== 'none' ? [hint('It finds a spot by itself: in the notch of an M or W, the hole of an O, the corner of an L. Move it from there if you like.'), slider('Size', 'birth.animalSize', 0.5, 1.6, 0.05, '×'), slider('Move sideways', 'birth.animalX', -80, 80, 1, 'mm'), slider('Move up or down', 'birth.animalY', -40, 120, 1, 'mm')] : null),
       sec('Date of birth', slider('Day', 'birth.day', 1, 31, 1, ''), row('Month', selectBox('birth.month', Object.fromEntries(MONTHS.map((m, i) => [i + 1, m])), { onSet: v => set('birth.month', +v) })),
-        slider('Year', 'birth.year', 2000, 2040, 1, '')),
+        slider('Year', 'birth.year', 2000, 2040, 1, ''),
+        B.theme === 'sea' ? row('On the flag', segmented('birth.dateFmt', { mdy: '11/17/2026', dmy: '17.11.2026', ymd: '2026-11-17', long: 'Nov 17, 2026' }, { full: false })) : null),
       sec('Time of birth', slider('Hour', 'birth.hour', 0, 23, 1, '', { hint: 'In 24-hour time: 13 is 1 pm. The clock hands follow.' }), slider('Minute', 'birth.minute', 0, 59, 1, ''),
         segmented('birth.timeFmt', { 12: '12-hour digits', 24: '24-hour digits' }),
         row('Digits on the clock', segmented('birth.timeText', { auto: 'Auto', bottom: 'Low', top: 'High', off: 'None' }, { full: false })),
         hint('Auto moves the digits up when a hand points down, so they stay clear.')),
       sec('Length & weight', segmented('birth.units', { us: 'Inches, lb & oz', metric: 'cm & grams' }),
         us ? [slider('Length', 'birth.lenIn', 10, 26, 0.25, 'in'), slider('Pounds', 'birth.lb', 0, 14, 1, 'lb'), slider('Ounces', 'birth.oz', 0, 15, 1, 'oz')]
-          : [slider('Length', 'birth.lenCm', 25, 65, 0.5, 'cm'), slider('Weight', 'birth.weightG', 400, 6500, 5, 'g')]),
+          : [slider('Length', 'birth.lenCm', 25, 65, 0.5, 'cm'), slider('Weight', 'birth.weightG', 400, 6500, 5, 'g')],
+        us ? slider('Head size', 'birth.headIn', 0, 18, 0.25, 'in', { hint: 'Round the head, on a measuring tape. 0 leaves the tape off.' })
+          : slider('Head size', 'birth.headCm', 0, 45, 0.5, 'cm', { hint: 'Round the head, on a measuring tape. 0 leaves the tape off.' })),
     ];
   };
   P.bs_letter = () => {
     const B = S().birth;
+    const sea = B.theme === 'sea';
+    const names = sea ? { date: 'Flag (date)', time: 'Lifebuoy clock', len: 'Ruler', wt: 'Anchor (weight)', head: 'Measuring tape', deco: 'Lighthouse' }
+      : { date: 'Calendar', time: 'Clock', len: 'Ruler', wt: 'Footprints', head: 'Measuring tape' };
+    if (B.feature && B.feature !== 'none') names.feature = 'Big motif';
+    const which = names[B.moveWhich] ? B.moveWhich : 'date';
+    const SPR = { '': 'Theme default', bubble: 'Bubble', ...Object.fromEntries(Object.keys(MOTIFS).filter(k => oneColor(k) && !LACE[k]).map(k => [k, MOTIFS[k].label])) };
     return [...head('Letter & layout', 'The big letter, and where the cards go on it.'),
+      sec('Theme', cards('birth.theme', { nursery: 'Nursery', sea: 'Sea' }, id => emojiIcon(id === 'sea' ? '⚓' : '🧸')),
+        hint(sea ? 'A flag for the date, a lifebuoy clock, a ruler, an anchor with the weight, a measuring tape for the head, and a lighthouse. Try the dolphin.' : 'A calendar, an alarm clock, a ruler and a footprint card.')),
       sec('Letter', row('Letter', selectBox('birth.letter', LETTERS)), row('Font', fontButton('birth.font', 'M', 'birth.letter')),
         slider('Height', 'birth.height', 120, 400, 1, 'mm'), slider('Width', 'birth.stretch', 0.7, 1.8, 0.05, '×'),
         toggle('Widen narrow letters', 'birth.autoWide', { hint: 'I, J and other narrow letters get wide enough to hold the cards.' }),
         slider('Boldness', 'birth.letterBold', 0, 0.15, 0.005, '', { hint: 'Bolder strokes leave more room for the cards.' }),
+        slider('Tilt', 'birth.letterTilt', -20, 20, 1, '°'),
         slider('Corner rounding', 'birth.corner', 0, 15, 0.5, 'mm'), slider('Rim', 'birth.rim', 3, 20, 0.5, 'mm', { hint: 'The plain edge round the coloured field.' })),
       sec('Cards', slider('Card size', 'birth.cardSize', 0.5, 1.4, 0.05, '×', { hint: 'Each card shrinks a little by itself if it does not fit.' }),
         toggle('Swap sides', 'birth.swapSides', { hint: 'Date and ruler on the right, clock and footprints on the left.' }),
         slider('Space between', 'birth.gap', 1.5, 8, 0.5, 'mm')),
-      sec('Stars & hearts', slider('How many', 'birth.sprinkles', 0, 30, 1, ''), slider('Size', 'birth.sprinkleSize', 0.5, 2, 0.05, '×'),
-        h('div', { class: 'btnrow' }, btn('Shuffle', () => set('birth.seed', (B.seed | 0) + 1)))),
+      sec('Move a piece', row('Piece', selectBox('birth.moveWhich', names, { onSet: v => set('birth.moveWhich', v) })),
+        slider('Left or right', `birth.moves.${which}.0`, -80, 80, 1, 'mm'), slider('Up or down', `birth.moves.${which}.1`, -80, 80, 1, 'mm'),
+        h('div', { class: 'btnrow' }, btn('Put it back', () => set(`birth.moves.${which}`, [0, 0])),
+          btn('Put all back', () => set('birth.moves', Object.fromEntries(Object.keys(B.moves || {}).map(k => [k, [0, 0]]))))),
+        hint('Every piece finds its own spot. Nudge it from there; the others make room.')),
+      sec('Decorations', row('First motif', selectBox('birth.sprinkleA', SPR)), row('Second motif', selectBox('birth.sprinkleB', SPR)),
+        slider('How many', 'birth.sprinkles', 0, 30, 1, ''), slider('Size', 'birth.sprinkleSize', 0.5, 2, 0.05, '×'),
+        h('div', { class: 'btnrow' }, btn('Shuffle', () => set('birth.seed', (B.seed | 0) + 1))),
+        row('Big motif', selectBox('birth.feature', { none: 'None', ...Object.fromEntries(Object.keys(MOTIFS).filter(k => oneColor(k) && !LACE[k]).map(k => [k, MOTIFS[k].label])) })),
+        B.feature && B.feature !== 'none' ? slider('Big motif size', 'birth.featureSize', 0.5, 2, 0.05, '×', { hint: 'In the animal colour, near the top. Move it with "Move a piece".' }) : null,
+        sea ? toggle('Lighthouse', 'birth.lighthouse') : null),
     ];
   };
   P.bs_colors = () => {
@@ -656,9 +681,12 @@ export function itemPanels(ui) {
       sec('Style', cards('birth.style', { sign: 'Standing sign', light: 'Night light' }, id => emojiIcon(id === 'light' ? '🌙' : '🖼️')),
         light ? [hint('The face is thin so the light shines through it. It is glued onto a hollow tray that holds a USB LED strip, fairy lights or a puck light.'),
           slider('Face thickness', 'birth.faceT', 1.2, 3, 0.2, 'mm', { hint: 'Thinner glows brighter. White or cream filament glows best.' }),
+          row('Glow pattern', cards('birth.glow', { none: 'Plain', honeycomb: 'Honeycomb', dots: 'Dots', stars: 'Stars' }, id => emojiIcon({ none: '⬜', honeycomb: '🐝', dots: '⚪', stars: '⭐' }[id]), 'four')),
+          B.glow && B.glow !== 'none' ? [hint('Thinner cells in the back of the face. Hidden in daylight, they glow when the light is on.'), slider('Cell size', 'birth.glowCell', 5, 20, 0.5, 'mm'), slider('Lines between', 'birth.glowWeb', 1.2, 4, 0.1, 'mm')] : null,
           slider('Tray depth', 'birth.depth', 15, 60, 1, 'mm'), slider('Wall', 'birth.wall', 1.6, 4, 0.2, 'mm'),
-          segmented('birth.back', { hole: 'Back with a cable hole', open: 'Open back' }),
-          B.back !== 'open' ? slider('Cable hole', 'birth.holeD', 6, 20, 0.5, 'mm', { hint: 'Big enough for the plug of your lights, or just the cable.' }) : hint('Open at the back: the lights also glow onto the wall behind.')]
+          segmented('birth.back', { hole: 'Back with a cable hole', cover: 'Removable cover', open: 'Open back' }),
+          B.back === 'cover' ? hint('The cover presses into the back and comes out again for the batteries or switch. The notch at the bottom lets a cable out.') : null,
+          B.back !== 'open' ? slider(B.back === 'cover' ? 'Cable notch' : 'Cable hole', 'birth.holeD', 6, 20, 0.5, 'mm', { hint: 'Big enough for the plug of your lights, or just the cable.' }) : hint('Open at the back: the lights also glow onto the wall behind.')]
           : [slider('Thickness', 'birth.thick', 4, 30, 0.5, 'mm', { hint: 'Thicker stands steadier on a shelf.' }), slider('Layer step', 'birth.layerT', 0.6, 2, 0.2, 'mm', { hint: 'How far each level stands above the one below.' }),
             segmented('birth.mount', { stand: 'Stands up', keyhole: 'Keyhole slots' })]),
       howItPrints('birth'),

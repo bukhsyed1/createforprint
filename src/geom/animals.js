@@ -8,6 +8,7 @@ export const ANIMALS = {
   elephant: { label: 'Elephant' },
   lamb:     { label: 'Lamb' },
   fox:      { label: 'Fox' },
+  dolphin:  { label: 'Dolphin and wave' },
   none:     { label: 'None' },
 };
 
@@ -62,6 +63,29 @@ export function makeAnimal(CS, type) {
         ellipse(0.39, 0.29, 0.05, 0.06, -50), ...both(s => poly([[0.14 * s, 0.73], [0.23 * s, 0.73], [0.2 * s, 0.88]]).offset(0.01, 'Round'))]);
       const dark = U([eyes(0.6, 0.085, 0.028), circle(0, 0.4, 0.035)]);
       L = [{ role: 'main', cs: main }, { role: 'light', cs: light }, { role: 'dark', cs: dark }];
+      break;
+    }
+    case 'dolphin': { // leaping up and to the right out of a curling wave
+      const C = [0.95, 0.12], R = 0.78, a0 = 186, a1 = 98, N = 60;
+      const at = t => { const a = (a0 + (a1 - a0) * t) * Math.PI / 180; return { p: [C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)], n: [Math.cos(a), Math.sin(a)] }; }; // n points away from the centre: the back
+      const half = t => (t > 0.9 ? 0.034 : Math.max(0.018, 0.15 * Math.sin(Math.PI * Math.min(1, Math.pow(t, 0.8) / 0.97))));
+      const side = (k, f = 1, t0 = 0, t1 = 1) => { const pts = []; for (let i = 0; i <= N; i++) { const t = t0 + (t1 - t0) * i / N, { p, n } = at(t), w = half(t) * f; pts.push([p[0] + n[0] * w * k, p[1] + n[1] * w * k]); } return pts; };
+      const body = poly([...side(1), ...side(-1).reverse()]).offset(0.01, 'Round');
+      const onBack = (t, out) => { const { p, n } = at(t), w = half(t); return [p[0] + n[0] * (w + out), p[1] + n[1] * (w + out)]; };
+      const fin = poly([onBack(0.4, -0.02), onBack(0.58, -0.02), (() => { const q = onBack(0.43, 0.13); return q; })()]).offset(0.012, 'Round');
+      const flip = (t, out) => { const { p, n } = at(t), w = half(t); return [p[0] - n[0] * (w + out), p[1] - n[1] * (w + out)]; };
+      const flipper = poly([flip(0.62, -0.03), flip(0.72, -0.03), flip(0.58, 0.1)]).offset(0.012, 'Round');
+      const tail = at(0), tg = [-tail.n[1], tail.n[0]];
+      const fluke = k => ellipse(tail.p[0] - tg[0] * 0.02 + tail.n[0] * 0.09 * k, tail.p[1] - tg[1] * 0.02 + tail.n[1] * 0.09 * k, 0.1, 0.035, Math.atan2(tail.n[1], tail.n[0]) * 180 / Math.PI + 18 * k);
+      const dolphin = U([body, fin, flipper, fluke(1), fluke(-1)]);
+      const belly = poly([...side(-1, 1, 0.3, 0.93), ...side(-0.2, 1, 0.3, 0.93).reverse()]).intersect(body);
+      const eye = (() => { const { p, n } = at(0.85); return circle(p[0] + n[0] * 0.035, p[1] + n[1] * 0.035, 0.022); })();
+      // a curling wave: a band with a wavy top and two hooked crests
+      const wpts = []; for (let k = 0; k <= 60; k++) { const x = -0.2 + 1.3 * k / 60; wpts.push([x, 0.1 + 0.035 * Math.sin(x * 14)]); }
+      const band = CS.nonZero([[...wpts, [1.1, -0.02], [-0.2, -0.02]]]);
+      const curl = (x, y, r) => circle(x, y, r).subtract(circle(x + 0.42 * r, y + 0.22 * r, 0.72 * r)).intersect(CS.square([4, 4]).translate([-2, y - r * 0.2]));
+      const wave = U([band, curl(0.66, 0.2, 0.2), curl(0.02, 0.15, 0.13), circle(0.66, 0.06, 0.14)]).intersect(CS.square([3, 3]).translate([-1.5, -0.02]));
+      L = [{ role: 'dark', cs: dolphin }, { role: 'pale', cs: belly }, { role: 'light', cs: eye }, { role: 'pale', cs: wave }];
       break;
     }
     default: { // teddy

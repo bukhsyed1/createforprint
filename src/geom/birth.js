@@ -8,7 +8,7 @@
 // Three ways to print: one piece with colour swaps by height, one piece with an AMS, or fit-together
 // pieces that press into pockets. The night light is a thin face on a hollow tray, with press-in pieces.
 import { makeAnimal, ANIMALS } from './animals.js';
-import { makeMotif } from './motifs.js';
+import { makeMotif, MOTIFS } from './motifs.js';
 import { warnFix } from './build.js';
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -22,7 +22,10 @@ export function birthTexts(G) {
   const h = Math.max(0, Math.min(23, parseInt(G.hour, 10) || 0)), m = Math.max(0, Math.min(59, parseInt(G.minute, 10) || 0));
   const time = `${G.timeFmt === '12' ? (h % 12) || 12 : h}:${String(m).padStart(2, '0')}`;
   const mi = Math.max(1, Math.min(12, parseInt(G.month, 10) || 1)) - 1;
-  return { len, wt, time, h, m, day: v(G.day), month: MONTHS[mi].toUpperCase(), year: v(G.year) };
+  const head = us ? (v(G.headIn) && +G.headIn > 0 ? `${v(G.headIn)} in` : '') : (v(G.headCm) && +G.headCm > 0 ? `${v(G.headCm)} cm` : '');
+  const dd = String(v(G.day)).padStart(2, '0'), mm = String(mi + 1).padStart(2, '0'), yy = v(G.year);
+  const date = { dmy: `${dd}.${mm}.${yy}`, ymd: `${yy}-${mm}-${dd}`, long: `${MONTHS[mi].slice(0, 3)} ${v(G.day)}, ${yy}` }[G.dateFmt] || `${mm}/${dd}/${yy}`;
+  return { len, wt, head, date, time, h, m, day: v(G.day), month: MONTHS[mi].toUpperCase(), year: v(G.year) };
 }
 
 export function createBirth(E) {
@@ -39,10 +42,74 @@ export function createBirth(E) {
   const ink = w => Math.max(1, w); // thin lines no thinner than about two lines of plastic
 
   // ---- the cards, centred on (0, 0). Each is { foot, regions: [{ cs, top }] }, regions seen from the front.
-  const card = (paper, inkCs) => {
-    const foot = U([paper, inkCs]);
-    return { foot, regions: [{ cs: foot.subtract(inkCs), top: 2 }, { cs: inkCs.intersect(foot), top: 5 }].filter(r => !isEmpty(r.cs)) };
+  const card = (paper, inkCs, accent) => {
+    const foot = U([paper, inkCs, accent]), acc = accent && !isEmpty(accent) ? accent.subtract(inkCs) : EMPTY();
+    return { foot, regions: [{ cs: foot.subtract(inkCs).subtract(acc), top: 2 }, { cs: acc, top: 3 }, { cs: inkCs.intersect(foot), top: 5 }].filter(r => !isEmpty(r.cs)) };
   };
+  const bend = (cs, deg) => { // along an arc, like the name sign: + arches up, - smiles
+    if (!deg) return cs;
+    const b = bnd(cs), R = b.w / (deg * D2R);
+    return cs.translate([-b.cx, 0]).warp(v => { const t = v[0] / R, r = R + v[1]; v[0] = r * Math.sin(t); v[1] = r * Math.cos(t) - R; });
+  };
+  const hands = (s, T, ri) => {
+    const ah = 90 - 30 * ((T.h % 12) + T.m / 60), am = 90 - 6 * T.m;
+    const hand = (a, L, wd) => roundRect(wd, L + 2.5 * s, wd / 2).translate([0, (L + 2.5 * s) / 2 - 2.5 * s]).rotate(a - 90);
+    return { ah, am, cs: U([hand(ah, ri * 0.5, ink(2.2 * s)), hand(am, ri * 0.78, ink(1.5 * s)), CS.circle(2.4 * s, 32)]) };
+  };
+  const downish = a => { const d = ((a % 360) + 360) % 360; return Math.abs(d - 270) < 48; };
+  // ---- sea pieces
+  function flag(s, T) { // a waving flag on a pole, the date on it
+    const w = 58 * s, h = 30 * s, A = 2.6 * s, wave = x => A * Math.sin(2 * Math.PI * (x + w / 2) / w);
+    const pts = []; for (let i = 0; i <= 40; i++) { const x = -w / 2 + w * i / 40; pts.push([x, h / 2 + wave(x)]); }
+    for (let i = 40; i >= 0; i--) { const x = -w / 2 + w * i / 40; pts.push([x, -h / 2 + wave(x)]); }
+    const paper = CS.nonZero([pts]).offset(-1.5 * s, 'Round').offset(1.5 * s, 'Round');
+    const band = 3.4 * s, accent = U([paper.subtract(paper.translate([0, band])), paper.subtract(paper.translate([0, -band]))]);
+    let text = label(T.date, 7.4 * s, w - 10 * s, 0, 0);
+    if (!isEmpty(text)) text = text.warp(v => { v[1] += wave(v[0]); });
+    const px = -w / 2 - 1.6 * s, pole = U([CS.square([3.2 * s, h + 30 * s]).translate([px - 1.6 * s, -h / 2 - 24 * s]), CS.circle(3.2 * s, 32).translate([px, h / 2 + 7 * s])]);
+    return card(paper, U([text, pole]), accent);
+  }
+  function lifebuoy(s, T, G) { // a ring buoy with a clock in the middle
+    const R = 24 * s, ri = 15.5 * s, face = CS.circle(R, 96), ring = face.subtract(CS.circle(ri, 96));
+    const wedge = a => CS.nonZero([[[0, 0], [Math.cos((a - 20) * D2R) * 2 * R, Math.sin((a - 20) * D2R) * 2 * R], [Math.cos((a + 20) * D2R) * 2 * R, Math.sin((a + 20) * D2R) * 2 * R]]]);
+    const accent = ring.intersect(U([45, 135, 225, 315].map(wedge)));
+    const parts = [CS.circle(ri + ink(0.9 * s), 96).subtract(CS.circle(ri, 96))];
+    for (let i = 0; i < 12; i++) { const big = i % 3 === 0, L = (big ? 3.4 : 2.2) * s; parts.push(CS.square([ink((big ? 1.4 : 1) * s), L + 0.5 * s], true).translate([0, ri - L / 2 + 0.25 * s]).rotate(i * 30)); }
+    const hd = hands(s, T, ri - 1 * s); parts.push(hd.cs);
+    const where = G.timeText || 'auto';
+    if (where !== 'off') { const top = where === 'top' || (where === 'auto' && (downish(hd.ah) || downish(hd.am))); parts.push(label(T.time, 4 * s, ri * 1.05, 0, (top ? 1 : -1) * ri * 0.45)); }
+    return card(face, U(parts), accent);
+  }
+  function tape(s, T) { // a measuring tape: the head size on the pulled-out band
+    const r = 15 * s, cs0 = CS.circle(r, 72), sy0 = -r, sy1 = -r + 11 * s, x1 = r + 34 * s;
+    const strip = CS.square([x1 - 4 * s, sy1 - sy0]).translate([4 * s, sy0]);
+    const paper = U([cs0, strip]);
+    const accent = cs0.subtract(CS.circle(r - 3.4 * s, 72));
+    const parts = [CS.circle(3 * s, 32), CS.circle(7.2 * s, 48).subtract(CS.circle(6 * s, 48)), CS.square([2.2 * s, 14 * s]).translate([x1 - 2.2 * s, sy0 - 1.5 * s])];
+    for (let x = r + 1 * s, i = 0; x < x1 - 4 * s; x += 2.6 * s, i++) parts.push(CS.square([ink(0.8 * s), (i % 2 ? 2 : 3.2) * s]).translate([x, sy1 - (i % 2 ? 2 : 3.2) * s]));
+    parts.push(label(T.head, 4.6 * s, x1 - r - 8 * s, (r + x1) / 2 - 1.5 * s, sy0 + 4 * s));
+    return card(paper, U(parts), accent);
+  }
+  function anchorCard(s, T) { // an anchor on a round badge, baby feet beside it, the weight below
+    const disc = CS.circle(26 * s, 96).translate([0, 4 * s]), plate = roundRect(40 * s, 11 * s, 4 * s).translate([0, -24 * s]);
+    const accent = U([CS.circle(4.2 * s, 32).subtract(CS.circle(2.2 * s, 32)).translate([0, 23 * s]), CS.square([4.4 * s, 34 * s]).translate([-2.2 * s, -15 * s]),
+      roundRect(22 * s, 4 * s, 2 * s).translate([0, 14 * s]),
+      CS.circle(17 * s, 96).subtract(CS.circle(13 * s, 96)).intersect(CS.square([40 * s, 20 * s]).translate([-20 * s, -22 * s])).translate([0, -1 * s]),
+      ...[-1, 1].map(k => CS.nonZero([[[k * 12 * s, -3 * s], [k * 19 * s, -3 * s], [k * 15.5 * s, 3 * s]]]))]);
+    const parts = [footPrint(11 * s).mirror([1, 0]).rotate(8).translate([-8 * s, -6.5 * s]), footPrint(11 * s).rotate(-8).translate([8 * s, -6.5 * s])];
+    if (T.wt) parts.push(label(T.wt, 5.6 * s, 34 * s, 0, -24 * s));
+    return card(U([disc, plate]), U(parts), accent);
+  }
+  function lighthouse(s) {
+    const tower = CS.nonZero([[[-10 * s, -26 * s], [10 * s, -26 * s], [6.5 * s, 14 * s], [-6.5 * s, 14 * s]]]);
+    const accent = tower.intersect(U([CS.square([30 * s, 7 * s]).translate([-15 * s, -16 * s]), CS.square([30 * s, 7 * s]).translate([-15 * s, -1 * s])]));
+    const lantern = CS.square([11 * s, 9 * s]).translate([-5.5 * s, 17 * s]);
+    const inkCs = U([roundRect(19 * s, 3.2 * s, 1.2 * s).translate([0, 15.6 * s]), lantern.subtract(CS.square([7 * s, 5.4 * s]).translate([-3.5 * s, 18.8 * s])),
+      CS.nonZero([[[-7.5 * s, 26 * s], [7.5 * s, 26 * s], [0, 33 * s]]]), CS.circle(1.4 * s, 16).translate([0, 34 * s]),
+      U([CS.square([5 * s, 5 * s]).translate([-2.5 * s, -26 * s]), CS.circle(2.5 * s, 24).translate([0, -21 * s])]),
+      roundRect(30 * s, 5 * s, 2.5 * s).translate([0, -28 * s])]);
+    return card(U([tower, lantern]), inkCs, accent);
+  }
   function calendar(s, T) {
     const w = 50 * s, h = 56 * s, body = roundRect(w, h, 5 * s), sh = 14 * s;
     const strip = body.intersect(CS.square([w + 2, sh]).translate([-w / 2 - 1, h / 2 - sh]));
@@ -150,7 +217,7 @@ export function createBirth(E) {
   // Where the animal sits: it should rest on the letter or the name (its feet on something), stay inside
   // the letter's box, and fill space the letter leaves empty (the notch of an M or W, the hole of an O,
   // the corner of an L), so the strokes stay free for the cards. Checked on a grid of cells.
-  function seatAnimal(sil, letter, nameOut, lb) {
+  function seatAnimal(sil, letter, nameOut, lb, minSolid = 0.3) {
     const ab = bnd(sil), r = Math.max(1, lb.h / 200);
     const gx = { res: r, x0: lb.min[0] - ab.w, y0: lb.min[1] - ab.h, nx: Math.ceil((lb.w + 2 * ab.w) / r), ny: Math.ceil((lb.h + 2 * ab.h) / r) };
     const Lm = raster(letter, gx), Nm = isEmpty(nameOut) ? new Uint8Array(Lm.length) : raster(nameOut, gx);
@@ -171,7 +238,7 @@ export function createBirth(E) {
         const id = J * gx.nx + I;
         if (Lm[id]) solid++; else if (Nm[id]) { onN++; solid++; } else gap++;
       }
-      if (solid < 0.3 * n) continue;
+      if (solid < minSolid * n) continue;
       let sup = 0;
       for (let k = 0; k < feet.length; k += 2) { const id = (oj + feet[k + 1] - 1) * gx.nx + oi + feet[k]; if (Lm[id] || Nm[id]) sup++; }
       if (sup < 0.5 * nf) continue;
@@ -203,6 +270,7 @@ export function createBirth(E) {
     if (G.stretch && G.stretch !== 1) letter = letter.scale([G.stretch, 1]);
     const cr = Math.max(0, G.corner || 0);
     if (cr > 0.2) letter = letter.offset(cr, 'Round').offset(-2 * cr, 'Round').offset(cr, 'Round', 2, 64);
+    if (G.letterTilt) letter = letter.rotate(G.letterTilt);
     // narrow letters (I, J, l…) are widened so the cards fit side by side
     { const b = bnd(letter); if (G.autoWide !== false && b.w < b.h * 0.72) letter = letter.scale([b.h * 0.72 / b.w, 1]); }
     { const b = bnd(letter); letter = letter.scale(G.height / b.h); } // exactly as tall as asked, a J's tail included
@@ -213,10 +281,13 @@ export function createBirth(E) {
 
     // ---- the name across the bottom, with an outline round it
     let name = EMPTY(), nameOut = EMPTY();
-    if (String(G.name || '').trim()) {
-      name = txt(G.nameFont || 'pacifico', String(G.name).trim(), 100, G.nameSpacing || 0);
+    let nameStr = String(G.name || '').trim(); if (G.nameCase === 'upper') nameStr = nameStr.toUpperCase();
+    if (nameStr) {
+      name = txt(G.nameFont || 'pacifico', nameStr, 100, G.nameSpacing || 0);
       const nb = bnd(name), k = Math.min(lb.w * 0.94 / nb.w, Hh * 0.34 / nb.h) * (G.nameScale || 1);
       name = name.scale(k);
+      if (G.nameCurve) name = bend(name, G.nameCurve);
+      if (G.nameTurn) name = name.rotate(G.nameTurn);
       if (G.nameBold > 0) name = name.offset(G.nameBold, 'Round');
       const ow = Math.max(1.2, G.outlineW ?? 3.5), b = bnd(name);
       // the outline's bottom sits just above the bottom of the letter
@@ -229,7 +300,7 @@ export function createBirth(E) {
     if (G.animal && G.animal !== 'none' && ANIMALS[G.animal]) {
       const A = Hh * 0.38 * (G.animalSize || 1);
       const parts = makeAnimal(CS, G.animal).map(r => ({ role: r.role, cs: r.cs.scale(A) })); // feet on y = 0, centred on x = 0
-      const [X, Y] = seatAnimal(U(parts.map(p => p.cs)), letter, nameOut, lb);
+      const [X, Y] = seatAnimal(U(parts.map(p => p.cs)), letter, nameOut, lb, G.animal === 'dolphin' ? 0.15 : 0.3);
       animal = parts.map(r => ({ role: r.role, cs: r.cs.translate([X + (G.animalX || 0), Y + (G.animalY || 0)]) }));
     }
     const animalAll = U(animal.map(r => r.cs));
@@ -240,14 +311,30 @@ export function createBirth(E) {
     const freeCS = field.offset(-gap * 0.5, 'Round').subtract(U([nameOut, animalAll]).offset(gap, 'Round'));
     const room = makeRoom(raster(freeCS, g), g);
     const flip = G.swapSides ? -1 : 1, AX = f => lb.cx + flip * (f - 0.5) * lb.w, AY = f => lb.min[1] + f * lb.h;
-    const wants = [
+    const sea = G.theme === 'sea';
+    const wants = sea ? [
+      { key: 'date', label: 'Flag', word: 'flag', make: k => flag(s * k, T), on: !!(T.day || T.year), at: [AX(0.24), AY(0.84)] },
+      { key: 'time', label: 'Lifebuoy clock', word: 'lifebuoy clock', make: k => lifebuoy(s * k, T, G), on: true, at: [AX(0.8), AY(0.84)] },
+      { key: 'len', label: 'Ruler', word: 'ruler', make: k => ruler(s * k, T), on: !!T.len, at: [AX(0.15), AY(0.55)] },
+      { key: 'wt', label: 'Anchor', word: 'anchor', make: k => anchorCard(s * k, T), on: true, at: [AX(0.82), AY(0.42)] },
+      { key: 'head', label: 'Measuring tape', word: 'measuring tape', make: k => tape(s * k, T), on: !!T.head, at: [AX(0.8), AY(0.64)] },
+      { key: 'deco', label: 'Lighthouse', word: '', make: k => lighthouse(s * k), on: G.lighthouse !== false, at: [AX(0.2), AY(0.34)], extra: true },
+    ] : [
       { key: 'date', label: 'Calendar', word: 'calendar', make: k => calendar(s * k, T), on: !!(T.day || T.year), at: [AX(0.2), AY(0.82)] },
       { key: 'time', label: 'Clock', word: 'clock', make: k => clock(s * k, T, G), on: true, at: [AX(0.8), AY(0.82)] },
       { key: 'len', label: 'Ruler', word: 'ruler', make: k => ruler(s * k, T), on: !!T.len, at: [AX(0.18), AY(0.5)] },
       { key: 'wt', label: 'Footprints', word: 'footprint card', make: k => feet(s * k, T), on: true, at: [AX(0.82), AY(0.5)] },
+      { key: 'head', label: 'Measuring tape', word: 'measuring tape', make: k => tape(s * k, T), on: !!T.head, at: [AX(0.5), AY(0.62)] },
     ];
+    // a big motif of the user's choice (a moon, a cloud, a crown…), in the animal colour
+    if (G.feature && G.feature !== 'none' && MOTIFS[G.feature]) {
+      const unit = U(makeMotif(CS, G.feature).map(l => l.cs)), ub = bnd(unit), fs = Hh * 0.16 * (G.featureSize || 1) / Math.max(ub.w, ub.h);
+      const fcs = unit.translate([-ub.cx, -ub.cy]).scale(fs);
+      wants.push({ key: 'feature', label: MOTIFS[G.feature].label, word: '', make: k => ({ foot: fcs.scale(k), regions: [{ cs: fcs.scale(k), top: 3 }] }), on: true, at: [AX(0.5), AY(0.97)], extra: true });
+    }
+    const mv = G.moves || {};
     const els = [];
-    const missed = [];
+    const missed = []; let cramped = false;
     for (const c of wants) {
       if (!c.on || G.show?.[c.key] === false) continue;
       let done = false;
@@ -255,15 +342,15 @@ export function createBirth(E) {
         const made = c.make(k), b = bnd(made.foot);
         const spot = room.best(b.w + gap, b.h + gap, c.at[0], c.at[1]);
         if (!spot) continue;
-        const dx = spot[0] - b.cx, dy = spot[1] - b.cy;
+        const m = mv[c.key] || [0, 0], dx = spot[0] - b.cx + (m[0] || 0), dy = spot[1] - b.cy + (m[1] || 0);
         els.push({ label: c.label, regions: made.regions.map(r => ({ ...r, cs: r.cs.translate([dx, dy]) })), foot: made.foot.translate([dx, dy]) });
-        room.take(spot[0], spot[1], b.w + 2 * gap, b.h + 2 * gap);
-        done = true; break;
+        room.take(spot[0] + (m[0] || 0), spot[1] + (m[1] || 0), b.w + 2 * gap, b.h + 2 * gap);
+        done = true; if (k < 0.7 && !c.extra) cramped = true; break;
       }
-      if (!done) missed.push(c.word);
+      if (!done && !c.extra) missed.push(c.word);
     }
     // letters too narrow for every card grow a little wider, up to three times, before giving up
-    if (missed.length && G.autoWide !== false && (G._grow || 0) < 3 && lb.w < lb.h * 1.15) {
+    if ((missed.length || cramped) && G.autoWide !== false && (G._grow || 0) < 3 && lb.w * 1.15 <= lb.h * 1.1) {
       W.length = w0; if (W.fixes) W.fixes.length = f0;
       return birth({ ...G, stretch: (G.stretch || 1) * 1.15, _grow: (G._grow || 0) + 1 }, W, st);
     }
@@ -271,7 +358,11 @@ export function createBirth(E) {
     // ---- stars and hearts in the space that is left
     const sprinkle = [];
     let seed = ((G.seed | 0) * 7919 + 17) % 2147483647 || 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    const STAR = makeMotif(CS, 'star')[0].cs, HEART = makeMotif(CS, 'heart')[0].cs;
+    const unitOf = t => {
+      if (t === 'bubble') return CS.circle(0.5, 40).subtract(CS.circle(0.36, 40)).add(CS.circle(0.1, 16).translate([0.16, 0.16]).intersect(CS.circle(0.36, 40)));
+      const u = U(makeMotif(CS, MOTIFS[t] ? t : 'star').map(l => l.cs)), b = bnd(u); return u.translate([-b.cx, -b.cy]).scale(1 / Math.max(b.w, b.h));
+    };
+    const STAR = unitOf(G.sprinkleA || (sea ? 'fish' : 'star')), HEART = unitOf(G.sprinkleB || (sea ? 'bubble' : 'heart'));
     for (let i = 0; i < Math.min(30, G.sprinkles | 0); i++) {
       const sz = Hh * 0.05 * (G.sprinkleSize || 1) * (0.75 + 0.5 * rnd());
       const spot = room.any(sz + gap, sz + gap, rnd, 300);
@@ -279,7 +370,7 @@ export function createBirth(E) {
       sprinkle.push((i % 2 ? HEART : STAR).scale(sz).rotate((rnd() - 0.5) * 30).translate(spot));
       room.take(spot[0], spot[1], sz + 2 * gap, sz + 2 * gap);
     }
-    if (sprinkle.length) { const cs = U(sprinkle); els.push({ label: 'Stars and hearts', regions: [{ cs, top: 2 }], foot: cs }); }
+    if (sprinkle.length) { const cs = U(sprinkle); els.push({ label: 'Little motifs', regions: [{ cs, top: 2 }], foot: cs }); }
     // the name and the animal: the animal sits in front
     if (!isEmpty(nameOut)) {
       const ring = nameOut.subtract(name).subtract(animalAll), fill = name.subtract(animalAll);
@@ -339,20 +430,49 @@ export function createBirth(E) {
       }
       const pegH = Math.min(1.2, faceT - 0.6);
       let face = silhouette.extrude(faceT).subtract(pockets(faceT, d, tol));
+      // a glow pattern: thinner cells cut into the back of the face, which shine brighter when the light is on
+      if (G.glow && G.glow !== 'none') {
+        const cell = Math.max(5, G.glowCell || 9), web = Math.max(1.2, G.glowWeb || 1.8), cut = onLayer(Math.max(0.4, faceT - Math.max(0.6, G.glowSkin || 0.8)));
+        const area = L.offset(-wall - 1.5, 'Round').subtract(U(els.map(e => e.foot)).offset(1.5, 'Round')).subtract(U(pegs.map(p => CS.circle(pegR + 1.5, 16).translate(p))));
+        const ab = bnd(area), cells = [];
+        if (!isEmpty(area)) {
+          let unit;
+          if (G.glow === 'dots') unit = CS.circle((cell - web) / 2, 32);
+          else if (G.glow === 'stars') { const u = U(makeMotif(CS, 'star').map(l => l.cs)), b = bnd(u); unit = u.translate([-b.cx, -b.cy]).scale((cell - web) / Math.max(b.w, b.h)); }
+          else { const p = []; for (let i = 0; i < 6; i++) { const a = (i * 60 + 30) * D2R; p.push([Math.cos(a) * (cell - web) / Math.sqrt(3), Math.sin(a) * (cell - web) / Math.sqrt(3)]); } unit = CS.nonZero([p]); }
+          const dx = cell, dy = cell * Math.sqrt(3) / 2;
+          for (let j = 0, y = ab.min[1]; y <= ab.max[1] + dy; y += dy, j++) for (let x = ab.min[0] - (j % 2 ? dx / 2 : 0); x <= ab.max[0] + dx; x += dx) cells.push(unit.translate([x, y]));
+          const holes = U(cells).intersect(area.offset(-0.01));
+          if (!isEmpty(holes)) face = face.subtract(holes.extrude(cut + 0.01).translate([0, 0, -0.01]));
+        }
+      }
       if (pegs.length) face = face.subtract(MF.union(pegs.map(p => MF.cylinder(pegH + 0.2, pegR + 0.15, pegR + 0.15, 24).translate([p[0], p[1], -0.01]))));
       const pieces = [{ id: 'birth-face', label: 'Face (glue onto the tray)', parts: [{ label: 'Face', color: c0, solid: face }], R: I4, explode: [0, 0, 0] }];
       els.forEach((e, i) => pieces.push(pieceOf(e, faceT - d, i)));
       const inner = L.offset(-wall, 'Round');
       let tray = L.subtract(inner).extrude(depth);
       if (pegs.length) tray = tray.add(MF.union(pegs.map(p => MF.cylinder(pegH + 0.01, pegR, pegR, 24).translate([p[0], p[1], depth - 0.01]))));
-      if (G.back !== 'open') {
+      const extra = [];
+      if (G.back === 'cover') {
+        // a removable cover pressed into the back, resting on a sloped ledge inside the walls; the notch lets the cable out
+        const ct = onLayer(Math.max(1.2, backT)), ctol = 0.15;
+        const steps = [1.2, 1.7, 2.2, 2.7];
+        tray = tray.add(MF.union(steps.map((w, i) => inner.subtract(inner.offset(-w, 'Round')).extrude(0.5).translate([0, 0, ct + i * 0.5]))));
+        const hr = Math.max(3, (G.holeD || 10) / 2), ib = bnd(inner);
+        let cover = inner.offset(-ctol, 'Round');
+        const notch = CS.circle(hr, 40).translate([ib.cx, ib.min[1]]);
+        cover = cover.subtract(notch);
+        const lip = CS.circle(hr * 1.2, 40).translate([ib.cx, ib.max[1] - Math.min(20, ib.h * 0.1)]).intersect(inner.offset(-3, 'Round'));
+        extra.push({ id: 'birth-cover', label: 'Back cover (press in)', parts: [{ label: 'Cover', color: (G.trayColor || c0).toLowerCase(), solid: cover.subtract(lip.offset(-hr * 0.55, 'Round')).extrude(ct) }], R: I4, explode: [0, 0, -8] });
+        tray = tray.subtract(notch.offset(0.5, 'Round').extrude(ct + 0.02).translate([0, 0, -0.01]));
+      } else if (G.back !== 'open') {
         let back = L.extrude(backT);
         const hr = Math.max(3, (G.holeD || 10) / 2), ib = bnd(inner);
         const spot = E.spotsIn(inner.offset(-(hr + 2), 'Round'), [[ib.cx, ib.min[1] + Math.min(25, ib.h * 0.12)]], 1)[0];
         if (spot) back = back.subtract(CS.circle(hr, 48).translate(spot).extrude(backT + 0.1).translate([0, 0, -0.05]));
         tray = tray.add(back);
       }
-      pieces.push({ id: 'birth-tray', label: 'Tray for the lights', parts: [{ label: 'Tray', color: (G.trayColor || c0).toLowerCase(), solid: tray }], R: I4, explode: [0, 0, 0] });
+      pieces.push({ id: 'birth-tray', label: 'Tray for the lights', parts: [{ label: 'Tray', color: (G.trayColor || c0).toLowerCase(), solid: tray }], R: I4, explode: [0, 0, 0] }, ...extra);
       return pieces;
     }
 
