@@ -157,9 +157,9 @@ export function createBuilder(M, getFont) {
     return motifAt(CS, type, sizeMm).map(l => ({ role: l.role, cs: l.cs.rotate(rot).translate([x, y]) }));
   }
   // the filled outline, for finding room: drawn once per kind, then moved around
-  const outlines = new Map();
+  const outlines = new Map(), keep = M.keep || (o => o); // cached across builds, so kept out of the memory clean-up
   function motifOutline(type, sizeMm, rot, x, y) {
-    if (!outlines.has(type)) { const u = CS.union(makeMotif(CS, type).map(l => l.cs)); outlines.set(type, LACE[type] ? solidOutline(CS, u).simplify(0.008) : u); }
+    if (!outlines.has(type)) { const u = CS.union(makeMotif(CS, type).map(l => l.cs)); outlines.set(type, keep(LACE[type] ? solidOutline(CS, u).simplify(0.008) : u)); }
     return outlines.get(type).scale(sizeMm).rotate(rot).translate([x, y]);
   }
   const openwork = type => (LACE[type] ? 1.6 : 1); // lace is drawn bigger, so its openings stay open
@@ -859,7 +859,8 @@ export function trackMemory(M) {
   const CSorig = M.CrossSection;
   const CS = new Proxy(CSorig, { construct(t, args) { const r = new t(...args); pool.add(r); return r; } });
   return {
-    M: { ...M, CrossSection: CS },
+    // keep(o): a shape a builder caches between builds (free() would otherwise delete it under the cache)
+    M: { ...M, CrossSection: CS, keep: o => { pool.delete(o); return o; } },
     free() {
       for (const o of pool) { try { if (!o.isDeleted || !o.isDeleted()) o.delete(); } catch { /* already gone */ } }
       pool.clear();
