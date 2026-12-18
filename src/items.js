@@ -80,7 +80,7 @@ export function defaultItems() {
       face: 'none', faceSize: 1, fuzzy: false,
       drain: true, saucer: true, color: '#ece7de', textColor: '', saucerColor: '', deco: deco(), printMode: 'noams',
       cloudStyle: 'classic', cloudW: 160, cloudD: 0, cloudGap: 60, cloudText: '', cloudFont: 'fredoka-700', cloudRaise: 1.4, cloudColor: '#ffffff',
-      holes: 'scatter', holeD: 1.4, holeN: 24, holeLetter: '', seed: 1, frame: 'cloud', archTop: 'rain', archGap: 110, puckD: 70,
+      holes: 'scatter', holeD: 1.4, holeN: 24, holeLetter: '', seed: 1, frame: 'cloud', archTop: 'rain', archGap: 110, puckD: 70, dishStyle: 'round',
       stand: 'bolt', standAmp: 22, standW: 16, standT: 10, standTol: 0.25, standColor: '#f2c230', trayH: 14, trayColor: '',
     },
     bookend: {
