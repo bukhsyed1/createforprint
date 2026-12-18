@@ -99,6 +99,14 @@ const P = {
   coin: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z',
   tooth: 'M7 3c-2.5 0-4 2-4 5 0 4 2 6 3 9 .6 2 1 4 2.5 4s1.5-4 3.5-4 2 4 3.5 4 1.9-2 2.5-4c1-3 3-5 3-9 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3Z',
   plug: 'M9 2v5 M15 2v5 M7 7h10v4a5 5 0 0 1-10 0z M12 16v6',
+  question: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3 M12 17h.01',
+  mountain: 'M2 20 9 7l4 7 2.5-3.5L22 20Z',
+  city: 'M3 21V10h5v11 M8 21V4h7v17 M15 21v-8h6v8 M2 21h20 M11 8h1 M11 12h1 M11 16h1',
+  boat: 'M3 16h18l-2.5 4h-13Z M12 3v13 M12 4l6 10h-6 M11 7l-5 7h5 M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1',
+  bottle: 'M10 2h4v3h-4Z M9 5h6l1 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8Z M8 11h3 M8 15h3',
+  ring: 'M12 22a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z M9 8 7.5 4.5 9.5 2h5l2 2.5L15 8 M9.5 2 12 8l2.5-6',
+  building: 'M5 21V3h14v18 M3 21h18 M9 7h1 M14 7h1 M9 11h1 M14 11h1 M9 15h1 M14 15h1 M11 21v-3h2v3',
+  mail: 'M3 6h18v12H3Z M3 7l9 6 9-6',
   bee: 'M12 20a4 5 0 1 0 0-10 4 5 0 0 0 0 10Z M8.3 13h7.4 M8.3 16h7.4 M10 10.5C8 6.5 4 6.5 4 9s4 3 6 1.5 M14 10.5c2-4 6-4 6-1.5s-4 3-6 1.5',
 };
 
@@ -109,7 +117,7 @@ export const ICON_FOR = { '🤫': 'secretLamp', '📽️': 'projector', '🚿': 
   '😉': 'wink', '🐱': 'cat', '〰️': 'wave', '🫧': 'disc', '☁️': 'cloud', '🎨': 'palette', '🏷️': 'tag', '🖼️': 'frame', '🔘': 'dot',
   '💗': 'heart', '∅': 'none', '⭕': 'none', '✕': 'none', '🔦': 'flashlight', '🔑': 'key', '🪝': 'hook', '🧲': 'magnet', '✨': 'pattern',
   '🌟': 'halo', '🎂': 'cake', '🔢': 'number', '🪑': 'chair', '🫓': 'tag', '⌒': 'frame', '🍰': 'cake', '⬤': 'capClosed', '◯': 'capOpen', '▮▮': 'glue', '⧓': 'dovetail',
-  '⊔': 'trayPillars', '⫿': 'potPillars',
+  '⊔': 'trayPillars', '🏠': 'house', '❓': 'question', '⛰️': 'mountain', '🌃': 'city', '⛵': 'boat', '💞': 'heart', '💙': 'heart', '🍼': 'bottle', '💍': 'ring', '🏢': 'building', '💌': 'mail', '⫿': 'potPillars',
   '🌂': 'archFrame', '⛪': 'pointedFrame', '⊓': 'squareFrame', '🌀': 'spiralFrame', '🔒': 'padlock', '🌧️': 'rain', '💡': 'bulb',
   '🌼': 'scallop', '🌸': 'flower', '⬡': 'hexagon', '⬜': 'roundSquare', '🌥️': 'cloudPuffy', '🌫️': 'cloudLong', '⛅': 'cloudRound', '🌤️': 'cloudSun',
   '⠿': 'dotGrid', '◌': 'ringDots', '⚡': 'bolt', '▮': 'post', '✍️': 'pencil', '⭐': 'star', '🎞️': 'film', '🌱': 'sprout', '🔩': 'screw',

@@ -102,8 +102,8 @@ export const PAGES = {
   secret: {
     slug: 'secret-message-lamp', label: 'Secret message lamp',
     title: 'Free 3D printable secret message lamp designer — CreateForPrint',
-    description: 'Design a 3D-printable lamp whose face looks plain by day. Turn the light on and your words glow through. For LED strips, fairy lights or a puck light. Free, no account. Download print-ready 3MF and STL files.',
-    blurb: 'A plain white panel by day. Switch the light on and the message glows through it.',
+    description: 'Design a 3D-printable lamp that asks a question by day and lights up the answer at night. Lit windows that spell a word, a coloured glow, or a night scene where the stars come out. Stands, puck-light base, fit-together pieces. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'A question on the front by day. Switch the light on and the answer glows through.',
   },
   projector: {
     slug: 'ceiling-name-projector', label: 'Ceiling name projector',

@@ -25,7 +25,7 @@ const TABS = {
   keychain:  [['k_names', '✍️', 'Names'], ['k_style', '🔑', 'Style'], ['k_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   birth:     [['bs_baby', '🧸', 'Baby'], ['bs_letter', '🔤', 'Letter & layout'], ['bs_colors', '🎨', 'Colours & style'], ['printer', '🖨️', 'Printer']],
   keepsake:  [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['ks_pocket', '💎', 'Keepsake'], ['g_mount', '🪝', 'Ring hole'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
-  secret:    [['sl_words', '✍️', 'Message'], ['sl_shape', '🔷', 'Shape & light'], ['sl_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
+  secret:    [['sl_words', '✍️', 'Message'], ['sl_deco', '✨', 'Decorations'], ['sl_shape', '🔷', 'Shape & light'], ['sl_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   projector: [['pj_name', '✍️', 'Name'], ['pj_shape', '📽️', 'Projector'], ['pj_colors', '🎨', 'Colour'], ['printer', '🖨️', 'Printer']],
   sprinkler: [['sp_cap', '🚿', 'Cap'], ['sp_holes', '💧', 'Holes'], ['sp_colors', '🎨', 'Colour'], ['printer', '🖨️', 'Printer']],
   party:     [['e_topper', '🎂', 'Cake topper'], ['e_cards', '🪑', 'Cards & tables'], ['e_style', '🎨', 'Style & colours'], ['printer', '🖨️', 'Printer']],
@@ -57,7 +57,7 @@ export function itemPanels(ui) {
       fit: 'The letter prints on its own. The cards, the clock, the name and the animal print flat as their own pieces, then press into pockets in the letter. Each piece changes colour by height: the printer pauses for a spool swap, or the AMS changes it.',
       noams: 'The whole sign prints in one go with one spool. Each colour is its own band of layers: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. About five swaps.',
       ams: 'The whole sign prints in one go and the AMS changes the colours by itself.' }),
-    secret: () => ({ fit: 'The face and the tray each print on their own plate, in their own colour.', noams: 'The face and the tray each print on their own plate, in their own colour.' }),
+    secret: () => ({ fit: 'The face and the tray each print on their own plate, in their own colour.', noams: 'The face and the tray each print on their own plate. A raised question is the face\'s last layers: the printer pauses for its colour.', ams: 'The face and the tray each print on their own plate; the AMS adds the question\'s colour.' }),
     projector: () => ({ fit: 'One piece in one colour.', noams: 'One piece in one colour.' }),
     sprinkler: () => ({ fit: 'One piece in one colour.', noams: 'One piece in one colour.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
@@ -775,34 +775,95 @@ export function itemPanels(ui) {
 
   // ---------------- secret message lamp
   P.sl_words = () => {
-    const L = S().secret;
-    return [...head('Message', 'Cut into the back of a thin face. In daylight the front looks plain; with the light on, the words glow through.'),
-      sec('Words', row('First line', textInput('secret.line1', { max: 30 })), row('Second line', textInput('secret.line2', { max: 40, placeholder: 'Optional' })),
+    const L = S().secret, st = L.style || 'question';
+    const STY = { question: 'Question and answer', windows: 'Lit windows', glow: 'Coloured glow', scene: 'Day and night scene', plain: 'Plain white' };
+    const INTRO = {
+      question: 'A question raised on the front, readable all day. The answer is cut into the back and only glows when the light is on.',
+      windows: 'A building with rows of windows on the front. At night only some light up, and the lit ones spell your word.',
+      glow: 'A coloured layer printed inside the face. By day the front has a soft tint; at night the words glow in that colour.',
+      scene: 'A raised picture by day. At night the moon, stars, windows and your message light up around it.',
+      plain: 'A plain white front by day. With the light on, the words glow through.',
+    };
+    const words = (title, iconTitle) => [
+      sec(title, row('First line', textInput('secret.line1', { max: 30 })), row('Second line', textInput('secret.line2', { max: 40, placeholder: 'Optional' })),
         row('Font', fontButton('secret.font', 'Aa', 'secret.line1')), L.line2 ? row('Second line font', fontButton('secret.font2', 'Aa', 'secret.line2')) : null,
         slider('Letter height', 'secret.textH', 6, 60, 0.5, 'mm'), L.line2 ? slider('Second line size', 'secret.line2Ratio', 0.25, 1, 0.01, '×') : null,
         slider('Boldness', 'secret.bold', 0, 2, 0.1, 'mm', { hint: 'Bolder strokes let more light through.' }), slider('Up or down', 'secret.textY', -40, 40, 1, 'mm')),
-      sec('Icon above the words', cards('secret.icon', { none: 'None', moon: 'Moon', star: 'Star', heart: 'Heart', cloud: 'Cloud', sun: 'Sun', flower: 'Flower', paw: 'Paw' }, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
-        L.icon !== 'none' ? slider('Icon size', 'secret.iconSize', 0.4, 2.5, 0.05, '×') : null),
-      sec('How hidden', slider('Face thickness', 'secret.faceT', 1.6, 4, 0.2, 'mm'), slider('Left over the words', 'secret.show', 0.4, 1.2, 0.2, 'mm', { hint: 'Thinner shows the words brighter at night, but a little more by day. 0.6 mm (3 layers) in white PLA is nearly invisible in daylight.' })),
-    ];
+      iconTitle ? sec(iconTitle, cards('secret.icon', { none: 'None', moon: 'Moon', star: 'Star', heart: 'Heart', cloud: 'Cloud', sun: 'Sun', flower: 'Flower', paw: 'Paw' }, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
+        L.icon !== 'none' ? slider('Icon size', 'secret.iconSize', 0.4, 2.5, 0.05, '×') : null) : null];
+    const hidden = sec('How hidden', slider('Face thickness', 'secret.faceT', 1.6, 4, 0.2, 'mm'),
+      slider(st === 'glow' ? 'White in front of the colour' : 'Left over the glowing parts', 'secret.show', 0.4, 1.2, 0.2, 'mm', { hint: st === 'glow' ? 'Thinner gives a stronger tint by day and brighter colour at night.' : 'Thinner glows brighter at night, but shows a little more by day. 0.6 mm (3 layers) in white PLA is nearly invisible in daylight.' }),
+      st === 'glow' ? slider('Colour layer', 'secret.glowT', 0.2, 1, 0.2, 'mm', { hint: 'Thicker gives a deeper colour.' }) : null);
+    const raised = st === 'question' || st === 'windows' || st === 'scene' ? slider('Raised by', 'secret.qRaise', 0.4, 2, 0.2, 'mm') : null;
+    let body;
+    if (st === 'question') {
+      body = [sec('Question on the front', row('First line', textInput('secret.q1', { max: 30 })), row('Second line', textInput('secret.q2', { max: 40, placeholder: 'Optional' })),
+        row('Font', fontButton('secret.qFont', 'Aa', 'secret.q1')), slider('Letter height', 'secret.qH', 4, 30, 0.5, 'mm'),
+        L.q2 ? slider('Second line size', 'secret.q2Ratio', 0.4, 1.5, 0.01, '×') : null, slider('Boldness', 'secret.qBold', 0, 1.5, 0.1, 'mm'), raised,
+        slider('Space above the answer', 'secret.qGap', 4, 40, 1, 'mm'),
+        hint('At night the question goes dark against the glow, and the answer lights up under it.')),
+        ...words('Answer that glows', 'Icon above the answer')];
+    } else if (st === 'windows') {
+      body = [sec('The word the windows spell', row('First line', textInput('secret.win1', { max: 10 })), row('Second line', textInput('secret.win2', { max: 10, placeholder: 'Optional' })),
+        hint('Capital letters, numbers and ! ? & - . are drawn in blocky window letters. Short words make bigger windows.')),
+        sec('Windows', slider('Window size', 'secret.winFill', 0.4, 0.8, 0.02, '×', { hint: 'How much of each space the window fills.' }), slider('Window height', 'secret.winTall', 1, 1.8, 0.05, '×'),
+          slider('Spare windows round the word', 'secret.winMargin', 0, 3, 1, ''), slider('Wall round the windows', 'secret.frame', 1, 15, 0.5, 'mm'), raised, slider('Up or down', 'secret.textY', -40, 40, 1, 'mm'),
+          L.shape === 'house' ? toggle('Front door', 'secret.door') : null,
+          hint('By day every window looks the same: white squares in a coloured wall.'))];
+    } else if (st === 'scene') {
+      body = [sec('Scene', cards('secret.scene', { hills: 'Hills and a house', city: 'City skyline', sea: 'Boat on the sea' }, id => emojiIcon({ hills: '⛰️', city: '🌃', sea: '⛵' }[id])), raised,
+        toggle('Moon (an outline by day, full at night)', 'secret.moon'), slider('Stars', 'secret.stars', 0, 30, 1, ''),
+        L.scene === 'city' ? slider('Windows that light up', 'secret.litShare', 0, 1, 0.05, '×') : null,
+        h('div', { class: 'btnrow' }, btn('Shuffle', () => set('secret.seed', (L.seed | 0) + 1))), hint('Shuffle moves the stars' + (L.scene === 'city' ? ' and builds a new skyline.' : '.'))),
+        ...words('Message in the sky', null)];
+    } else body = words(st === 'glow' ? 'Words that glow' : 'Words', 'Icon above the words');
+    return [...head('Message', INTRO[st]),
+      sec('Style', cards('secret.style', STY, id => emojiIcon({ question: '❓', windows: '🏠', glow: '🌸', scene: '🌙', plain: '⬜' }[id]))),
+      ...body, hidden];
+  };
+  P.sl_deco = () => {
+    const L = S().secret;
+    const MOT = { none: 'None', star: 'Star', sparkle: 'Sparkle', heart: 'Heart', moon: 'Moon', cloud: 'Cloud', sun: 'Sun', flower: 'Flower', tulip: 'Tulip', leaf: 'Leaf', butterfly: 'Butterfly', snowflake: 'Snowflake', note: 'Music note', paw: 'Paw', fish: 'Fish', dot: 'Dot' };
+    const pickM = key => cards(key, MOT, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four');
+    return [...head('Decorations', 'Little motifs in the free space round the message. Some show by day; others are hidden and only come out with the light on.'),
+      sec('By day', pickM('secret.dayDeco'), L.dayDeco !== 'none' ? [slider('How many', 'secret.dayN', 1, 30, 1, ''), slider('Size', 'secret.daySize', 3, 30, 0.5, 'mm'),
+        hint('Raised on the front in the front colour. At night they go dark against the glow.')] : null),
+      sec('With the light on', pickM('secret.nightDeco'), L.nightDeco !== 'none' ? [slider('How many', 'secret.nightN', 1, 40, 1, ''), slider('Size', 'secret.nightSize', 3, 30, 0.5, 'mm'),
+        hint('Cut into the back like the message: invisible by day, glowing at night.')] : null),
+      sec('Placement', h('div', { class: 'btnrow' }, btn('Shuffle', () => set('secret.decoSeed', (L.decoSeed | 0) + 1))), hint('Shuffle scatters them again. They keep clear of the message and of each other.'))];
   };
   P.sl_shape = () => {
     const L = S().secret;
     return [...head('Shape & light', 'The face and the tray behind it, and what lights it.'),
-      sec('Shape', cards('secret.shape', { rect: 'Rounded rectangle', arch: 'Arch', cloud: 'Cloud', circle: 'Circle', heart: 'Heart' }, id => emojiIcon({ rect: '⬜', arch: '⛪', cloud: '☁️', circle: '⚪', heart: '💗' }[id])),
+      sec('Shape', cards('secret.shape', { rect: 'Rounded rectangle', arch: 'Arch', house: 'House', cloud: 'Cloud', circle: 'Circle', heart: 'Heart' }, id => emojiIcon({ rect: '⬜', arch: '⛪', house: '🏠', cloud: '☁️', circle: '⚪', heart: '💗' }[id])),
         slider('Width', 'secret.w', 60, 300, 1, 'mm'), slider('Height', 'secret.h', 50, 300, 1, 'mm'),
         L.shape === 'rect' || L.shape === 'arch' ? slider('Corner rounding', 'secret.corner', 0, 40, 0.5, 'mm') : null,
         slider('Border', 'secret.border', 2, 30, 0.5, 'mm', { hint: 'Plain space round the message.' }), hint('Round shapes are cut flat at the bottom so the lamp stands up.')),
       sec('Tray', slider('Depth', 'secret.depth', 20, 100, 1, 'mm', { hint: 'Deeper spreads the light more evenly.' }), slider('Wall', 'secret.wall', 1.6, 4, 0.2, 'mm'),
-        cards('secret.back', { cable: 'Cable hole', puck: 'Puck light', open: 'Open back' }, id => emojiIcon({ cable: '🔌', puck: '🔆', open: '🪟' }[id])),
-        hint({ cable: 'A hole low in the back for a USB LED strip or battery fairy lights inside.', puck: 'A round hole in the back: a battery puck light pushes in from behind and shines inside. A remote-control puck is easiest to switch.', open: 'No back: stand it in front of a light, or hang it over one.' }[L.back]),
+        cards('secret.back', L.stand === 'lightbase' ? { cable: 'Cable hole', closed: 'Closed back', open: 'Open back' } : { cable: 'Cable hole', puck: 'Puck light', closed: 'Closed back', open: 'Open back' }, id => emojiIcon({ cable: '🔌', puck: '🔆', closed: '⬜', open: '🪟' }[id])),
+        hint({ cable: 'A hole low in the back for a USB LED strip or battery fairy lights inside.', puck: 'A round hole as low in the back as it fits: a battery puck light pushes in from behind. Low down, its weight keeps the lamp from tipping. A remote-control puck is easiest to switch.', closed: 'A solid back. Use it with the light base, or battery fairy lights put in before you glue the face on.', open: 'No back: stand it in front of a light, or hang it over one.' }[L.stand === 'lightbase' && L.back === 'puck' ? 'closed' : L.back]),
         L.back === 'cable' ? slider('Hole size', 'secret.holeD', 4, 16, 0.5, 'mm') : null,
-        L.back === 'puck' ? slider('Puck light width', 'secret.puckD', 40, 120, 0.5, 'mm', { hint: 'Measure across your light; the hole is 0.6 mm wider.' }) : null),
+        L.back === 'puck' && L.stand !== 'lightbase' ? slider('Puck light width', 'secret.puckD', 40, 120, 0.5, 'mm', { hint: 'Measure across your light; the hole is 0.6 mm wider.' }) : null),
+      sec('Stand', cards('secret.stand', { none: 'No stand', foot: 'Foot', lightbase: 'Light base' }, id => emojiIcon({ none: '∅', foot: '🪑', lightbase: '🔆' }[id])),
+        hint({ none: 'The lamp stands on its own flat bottom edge.', foot: 'A wide foot that the lamp\'s bottom edge sits in, so it can\'t tip.', lightbase: 'A heavy base that goes over a battery puck light. The light shines up through an opening in the lamp\'s bottom, and its weight sits low.' }[L.stand || 'none']),
+        L.stand === 'lightbase' ? [slider('Puck light width', 'secret.puckD', 40, 120, 0.5, 'mm', { hint: 'Measure across your light.' }), slider('Puck light height', 'secret.puckH', 10, 50, 0.5, 'mm', { hint: 'Measure it standing on the table, switch included.' })] : null),
     ];
   };
-  P.sl_colors = () => [...head('Colours', 'The face should be white or natural, so the light shows through. The tray can be any colour.'),
-    sec('Colours', row('Face', colorPicker('secret.color')), row('Tray', colorPicker('secret.trayColor', { allowNone: true, noneLabel: 'Same' })),
-      hint('Coloured or dark filament stops the light. White PLA works best for the face.'))];
+  P.sl_colors = () => {
+    const L = S().secret, st = L.style || 'question', front = st === 'question' || st === 'windows' || st === 'scene';
+    return [...head('Colours', 'The face should be white or natural, so the light shows through. The tray can be any colour.'),
+      sec('Colours', row('Face', colorPicker('secret.color')),
+        front ? row({ question: 'Question', windows: 'Window frames', scene: 'Scene' }[st], colorPicker('secret.qColor')) : null,
+        st === 'glow' ? row('Glow colour', colorPicker('secret.glowColor')) : null,
+        row('Tray', colorPicker('secret.trayColor', { allowNone: true, noneLabel: 'Same' })),
+        hint('Coloured or dark filament stops the light. White PLA works best for the face.' + (front ? ' A strong front colour reads best by day and goes dark at night.' : st === 'glow' ? ' A bright, light glow colour works best: pastel pink, sky blue, lemon.' : ''))),
+      st !== 'plain' || (L.dayDeco !== 'none' && L.dayN > 0) ? sec('How it prints',
+        cards('secret.printMode', st === 'glow' ? { noams: 'One spool, swap by layer', ams: 'One multi-colour print' } : { fit: 'Fit-together pieces', noams: 'One spool, swap by layer', ams: 'One multi-colour print' }, id => emojiIcon(id === 'ams' ? '🌈' : id === 'fit' ? '🧩' : '🔁')),
+        hint(st === 'glow' ? (L.printMode === 'ams' ? 'The AMS prints the colour layer inside the face.' : 'The face prints front-down. The Bambu Studio file pauses twice: swap to the glow colour for its layers, then back to white.') + (L.dayDeco !== 'none' && L.dayN > 0 ? ' Day decorations print as their own piece and press into pockets on the front.' : '')
+          : L.printMode === 'fit' ? 'The raised design prints flat as its own piece, in its own colour, and presses into shallow pockets on the front. The face prints front-down for the smoothest finish.'
+          : L.printMode === 'ams' ? 'The AMS prints the raised design in its colour on top of the face.' : 'The face prints in white, then the Bambu Studio file pauses where the raised design starts: swap to its colour and press Resume.'),
+        L.printMode === 'fit' || st === 'glow' ? [slider('Pocket depth', 'secret.pocket', 0.4, 1.4, 0.2, 'mm'), slider('Fit clearance', 'secret.pocketTol', 0.05, 0.4, 0.05, 'mm')] : null) : null];
+  };
 
   // ---------------- ceiling name projector
   P.pj_name = () => {
@@ -867,7 +928,7 @@ export function itemPanels(ui) {
     layered: ['Prints flat with no supports: every layer stands on the one below.', 'Thin script strokes print better a little bolder: try Boldness 0.3–0.6 mm.', 'Hang it on the keyhole slots or a ribbon, stand it in its stand, or lean it on a plate stand.'],
     birth: ['Prints flat with no supports. Fine writing on the cards comes out crisper with thin layers (0.12–0.16 mm) for the pieces.', 'With fit-together pieces, press the cards in first and the name and animal last; a drop of super glue makes them permanent.', 'A big solid letter takes a lot of filament: 2–3 walls and 10–15% infill are plenty.'],
     keepsake: ['Prints face up with no supports. The first lid layer bridges over the keepsake, so keep it flat in the pocket.', 'When the printer pauses, put the keepsake in, check nothing sticks up, and press Resume. Do not move the plate.', 'A coin heats up under the nozzle: that is fine for PLA. Paper, hair and flowers should lie flat and dry.'],
-    secret: ['The face prints front-down on the bed, which gives the smoothest front. Use white PLA, and a smooth (not textured) plate for a plain front.', 'The tray prints back-down with no supports. Glue the face onto the tray; the small pegs line it up.', 'Use cool LEDs only: an LED strip, battery fairy lights or a puck light, never a bulb.'],
+    secret: [['question', 'windows', 'scene'].includes(S().secret?.style || 'question') ? 'With a raised design on the front, the face prints front-up: the glowing pockets are bridged over on the first layers. Turn on ironing (top surfaces) in Bambu Studio for a smoother front.' : 'The face prints front-down on the bed, which gives the smoothest front. Use white PLA, and a smooth (not textured) plate for a plain front.', 'The tray prints back-down with no supports. Glue the face onto the tray; the small pegs line it up.', 'Use cool LEDs only: an LED strip, battery fairy lights or a puck light, never a bulb.'],
     projector: ['Prints top-down, so the cut-out name lies on the bed: no supports, and the edges come out clean.', 'Dark, matte filament blocks stray light best.', 'Works best in a dark room, with the torch right under the middle of the tube.'],
     sprinkler: ['Prints rose-down with no supports. The thread is cut for the short PCO 1881 neck found on most soda and water bottles; older bottles with a taller neck may not fit.', 'PETG suits a cap that stays wet. Use 3 or more walls so it does not leak through the sides.', 'Print one first to check the fit, then change the thread clearance if needed.'],
     party: ['Everything prints flat with no supports. Thin layers (0.12–0.16 mm) make script letters crisp.', 'PLA is not food-safe: wrap the prongs in a little cling film, or slide them into drinking straws, before they go into the cake.', 'Glitter or silk filament makes a topper look shop-bought.'],
