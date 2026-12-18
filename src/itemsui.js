@@ -324,10 +324,13 @@ export function itemPanels(ui) {
     const Rn = S().rain;
     const arch = Rn.frame === 'arch', rainTop = !arch || Rn.archTop !== 'lamp';
     return [...head(arch ? 'Arch & top' : 'Cloud & stand', arch ? 'A tall arch over the pot. Under its top hangs a rain dish, a lamp shade, or both to swap.' : 'Pour water into the cloud: it rains through small holes onto the plant.'),
-      sec('Style', cards('rain.frame', { cloud: 'Cloud on a stand', arch: 'Arch frame' }, id => emojiIcon(id === 'arch' ? '🌂' : '☁️'))),
+      sec('Style', cards('rain.frame', { cloud: 'Cloud on a stand', arch: 'A frame round the pot' }, id => emojiIcon(id === 'arch' ? '🌂' : '☁️'))),
+      arch ? sec('Frame shape', cards('rain.archShape', { round: 'Round arch', pointed: 'Pointed', square: 'Square', spiral: 'Spiral', lock: 'Padlock' }, id => emojiIcon({ round: '🌂', pointed: '⛪', square: '⬜', spiral: '🌀', lock: '🔒' }[id]), 'four'),
+        row('Posts go in', segmented('rain.postsIn', { tray: 'The base tray', pot: 'Built into the pot' })),
+        Rn.archShape === 'lock' ? hint('The frame is the shackle and the rain box hangs as the lock body, with a keyhole on its front.') : null) : null,
       arch ? sec('Top', cards('rain.archTop', { rain: 'Rain dish', lamp: 'Lamp shade', both: 'Both, to swap' }, id => emojiIcon({ rain: '🌧️', lamp: '💡', both: '🔁' }[id])),
-        Rn.archTop !== 'lamp' ? cards('rain.dishStyle', { round: 'Round', scallop: 'Scalloped', flower: 'Flower', hex: 'Hexagon', square: 'Square', heart: 'Heart', cloud: 'Cloud' }, id => emojiIcon({ round: '⚪', scallop: '🌼', flower: '🌸', hex: '⬡', square: '⬜', heart: '💗', cloud: '☁️' }[id]), 'four') : null,
-        Rn.archTop !== 'lamp' && Rn.dishStyle === 'cloud' ? cards('rain.cloudStyle', { classic: 'Classic', puffy: 'Puffy', long: 'Long', round: 'Round', sunny: 'Sun behind' }, id => emojiIcon({ classic: '☁️', puffy: '🌥️', long: '🌫️', round: '⛅', sunny: '🌤️' }[id]), 'four') : null,
+        Rn.archTop !== 'lamp' && Rn.archShape !== 'lock' ? cards('rain.dishStyle', { round: 'Round', scallop: 'Scalloped', flower: 'Flower', hex: 'Hexagon', square: 'Square', heart: 'Heart', cloud: 'Cloud' }, id => emojiIcon({ round: '⚪', scallop: '🌼', flower: '🌸', hex: '⬡', square: '⬜', heart: '💗', cloud: '☁️' }[id]), 'four') : null,
+        Rn.archTop !== 'lamp' && Rn.archShape !== 'lock' && Rn.dishStyle === 'cloud' ? cards('rain.cloudStyle', { classic: 'Classic', puffy: 'Puffy', long: 'Long', round: 'Round', sunny: 'Sun behind' }, id => emojiIcon({ classic: '☁️', puffy: '🌥️', long: '🌫️', round: '⛅', sunny: '🌤️' }[id]), 'four') : null,
         slider('Height above the pot', 'rain.archGap', 30, 250, 1, 'mm'),
         Rn.archTop !== 'rain' ? slider('Puck light size', 'rain.puckD', 40, 120, 1, 'mm', { hint: 'Measure across your battery puck light. It pushes into a ring inside the shade.' }) : null) : null,
       arch ? null : sec('Cloud', cards('rain.cloudStyle', { classic: 'Classic', puffy: 'Puffy', long: 'Long', round: 'Round', sunny: 'Sun behind' }, id => emojiIcon({ classic: '☁️', puffy: '🌥️', long: '🌫️', round: '⛅', sunny: '🌤️' }[id]), 'four'), slider('Width', 'rain.cloudW', 80, 300, 1, 'mm'), slider('Depth', 'rain.cloudD', 0, 200, 1, 'mm', { hint: '0 = about as deep as the pot is wide.' }),

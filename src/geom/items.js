@@ -1232,17 +1232,30 @@ export function createItemBuilder(M, textCS) {
     const tol = Math.max(0.1, Rp.standTol ?? 0.25), T = Math.max(6, Rp.standT || 10), Wd = Math.max(8, Rp.standW || 16);
     const trayCol = (Rp.trayColor || Rp.color).toLowerCase(), frameCol = (Rp.standColor || Rp.color).toLowerCase(), topCol = (Rp.cloudColor || '#ffffff').toLowerCase();
     const ToXZ = m => m.transform(Rx(90));
-    const halfW = Math.max(-pb.min[0], pb.max[0]), X = halfW + 5 + Wd / 2; // post centre lines, clear of the pot's widest point
+    const inPot = Rp.postsIn === 'pot';
+    const halfW = Math.max(-pb.min[0], pb.max[0]), X = halfW + (inPot ? 3 : 5) + Wd / 2; // post centre lines, clear of the pot's widest point
+    const sw = Wd + tol, st = T + tol;
+    // ---- posts built into the pot: a socket each side, joined to the wall by a fin the full height of the pot
+    let potParts = potPcs[0].parts, sockDepth = 0;
+    if (inPot) {
+      const potSolid = MF.union(potParts.map(p => p.solid)), cavity = potSolid.hull().subtract(potSolid);
+      sockDepth = Math.min(45, Hpot - 6);
+      const col = CS.union([1, -1].map(sx => roundRect(sw + 6, st + 6, 3).translate([sx * X, 0])));
+      let soc = MF.union([col.extrude(Hpot), CS.square([2 * X, st + 6], true).extrude(Hpot).subtract(cavity)]);
+      soc = soc.subtract(CS.union([1, -1].map(sx => CS.square([sw, st], true).translate([sx * X, 0]))).extrude(sockDepth + 1).translate([0, 0, Hpot - sockDepth]));
+      const bi = Math.max(0, potParts.findIndex(p => /pot/i.test(p.label)));
+      potParts = potParts.map((p, i) => i === bi ? { ...p, solid: p.solid.add(soc) } : p);
+      foot = MF.union(potParts.map(p => p.solid)).slice(0.3).hull();
+    }
     // ---- base tray: the pot sits on ribs; a socket each side holds a post
     const tw = 2.4, tf = 2.4, trayH = Math.max(8, Rp.trayH || 14), ribH = 1.6, sockH = 36;
     const inner = foot.offset(1.5, 'Round'), ib = bnd(inner);
-    const sw = Wd + tol, st = T + tol;
     const boss = sx => roundRect(sw + 7, st + 7, 3).translate([sx * X, 0]);
-    const outer = CS.union([inner.offset(tw, 'Round'), boss(1), boss(-1), CS.square([2 * X, st + 7], true)]);
+    const outer = inPot ? inner.offset(tw, 'Round') : CS.union([inner.offset(tw, 'Round'), boss(1), boss(-1), CS.square([2 * X, st + 7], true)]);
     let tray = outer.extrude(trayH).subtract(inner.extrude(trayH).translate([0, 0, tf]));
     const rib = CS.union([0, 60, 120].map(a => CS.square([ib.w * 2, 2.4], true).rotate(a))).intersect(inner.offset(-2.5));
-    tray = MF.union([tray, rib.extrude(ribH).translate([0, 0, tf]), boss(1).extrude(sockH), boss(-1).extrude(sockH)]);
-    for (const sx of [1, -1]) tray = tray.subtract(CS.square([sw, st], true).translate([sx * X, 0]).extrude(sockH).translate([0, 0, 3]));
+    tray = MF.union([tray, rib.extrude(ribH).translate([0, 0, tf]), ...(inPot ? [] : [boss(1).extrude(sockH), boss(-1).extrude(sockH)])]);
+    if (!inPot) for (const sx of [1, -1]) tray = tray.subtract(CS.square([sw, st], true).translate([sx * X, 0]).extrude(sockH).translate([0, 0, 3]));
     const lift = tf + ribH;
     // ---- the top: a rain dish or a lamp shade, with an ear each side that the posts and arch plug into
     const top = Rp.archTop || 'rain', gap = Math.max(30, Rp.archGap ?? 110), zD = lift + Hpot + gap;
@@ -1251,7 +1264,7 @@ export function createItemBuilder(M, textCS) {
     const earHole = CS.union([1, -1].map(sx => CS.square([tenW + tol, T + tol], true).translate([sx * X, 0])));
     const wall = 2.4;
     // the rain dish as seen from above; arms join any shape to the ears
-    const dishStyle = Rp.dishStyle || 'round';
+    const shape = Rp.archShape || 'round', dishStyle = shape === 'lock' ? 'lock' : (Rp.dishStyle || 'round');
     const dishOutline = () => {
       if (dishStyle === 'scallop') return CS.union([CS.circle(rd * 0.84, 128), ...Array.from({ length: 12 }, (_, i) => CS.circle(rd * 0.2, 48).translate([Math.cos(i * Math.PI / 6) * rd * 0.8, Math.sin(i * Math.PI / 6) * rd * 0.8]))]);
       if (dishStyle === 'flower') return CS.union([CS.circle(rd * 0.5, 96), ...Array.from({ length: 6 }, (_, i) => CS.circle(rd * 0.42, 96).translate([Math.cos(i * Math.PI / 3) * rd * 0.56, Math.sin(i * Math.PI / 3) * rd * 0.56]))]).offset(-2, 'Round').offset(2, 'Round');
@@ -1263,9 +1276,11 @@ export function createItemBuilder(M, textCS) {
     const armsTo = (shape, h) => CS.union([1, -1].map(sx => CS.square([X, T + 2], true).translate([sx * X / 2, 0]))).subtract(shape.offset(-wall, 'Round')).extrude(h);
     const dish = () => {
       const dishH = earH;
-      if (dishStyle === 'cloud') { // a cloud seen from the front, like the cloud style, open at the top
-        const CW = rd * 2, sil = cloudShape(CW, Rp.cloudStyle), sb = bnd(sil), D = Math.max(40, Math.round(rd * 1.1));
-        const zcut = Math.min(sb.h * 0.42, 0.24 * CW), sil2 = sil.offset(-wall, 'Round');
+      let keySolid = null;
+      if (dishStyle === 'cloud' || dishStyle === 'lock') { // a box seen from the front (a cloud, or a padlock's body), open at the top
+        const lock = dishStyle === 'lock', CW = lock ? rd * 1.84 : rd * 2, lh = CW * 0.78, lr = CW * 0.13;
+        const sil = lock ? roundRect(CW, lh, lr).translate([0, lh / 2]) : cloudShape(CW, Rp.cloudStyle), sb = bnd(sil), D = Math.max(40, Math.round(rd * (lock ? 0.9 : 1.1)));
+        const zcut = lock ? lh - lr : Math.min(sb.h * 0.42, 0.24 * CW), sil2 = sil.offset(-wall, 'Round');
         const side = sil.subtract(sil2).intersect(CS.square([CW * 2, zcut]).translate([-CW, 0]));
         const plate = sil.extrude(wall);
         const ToXZ2 = m => m.transform(Rx(90));
@@ -1273,11 +1288,18 @@ export function createItemBuilder(M, textCS) {
         const cavity = ToXZ2(sil2.intersect(CS.square([CW * 2, sb.h]).translate([-CW, wall])).extrude(D - 2 * wall)).translate([0, D / 2 - wall, 0]);
         const arm = CS.union([1, -1].map(sx => CS.square([X, T + 2], true).translate([sx * X / 2, 0]))).extrude(earH);
         c = MF.union([c, arm.subtract(cavity), ear.extrude(earH)]).subtract(earHole.extrude(earH + 2).translate([0, 0, -1]));
+        if (lock) { // a raised keyhole on the front
+          const kr = CW * 0.085, ky = lh * 0.56;
+          const key = CS.union([CS.circle(kr, 64).translate([0, ky]), CS.nonZero([[[-kr * 0.45, ky], [kr * 0.45, ky], [kr * 0.8, ky - kr * 2.6], [-kr * 0.8, ky - kr * 2.6]]])]);
+          // a pocket in the front, and a keyhole in the frame's colour that presses into it
+          c = c.subtract(ToXZ2(key.offset(0.15, 'Round').extrude(1.2)).translate([0, -D / 2 + 1.2, 0]));
+          keySolid = ToXZ2(key.extrude(2.8)).translate([0, -D / 2 + 1.2, 0]);
+        }
         const floorW = bnd(sil2.intersect(CS.square([CW * 2, wall + 1]).translate([-CW, 0]))).w || CW * 0.5;
         const area = CS.square([floorW, D - 2 * wall], true).intersect(CS.circle(Math.max(8, topR * 0.85), 96)).offset(-2);
         const holes = rainHoles(Rp.holes || 'scatter', area, Math.max(0.8, Rp.holeD || 1.4), Math.max(3, Rp.holeN | 0 || 24), Rp.seed || 1, Rp.holeLetter || (Rp.text || 'A'));
         if (!isEmpty(holes)) c = c.subtract(holes.extrude(wall + 2).translate([0, 0, -1]));
-        return { solid: c, h: sb.h, vol: Math.round(sil2.intersect(CS.square([CW * 2, zcut - wall]).translate([-CW, wall])).area() * (D - 2 * wall) / 1000) };
+        return { solid: c, key: keySolid, h: sb.h, vol: Math.round(sil2.intersect(CS.square([CW * 2, zcut - wall]).translate([-CW, wall])).area() * (D - 2 * wall) / 1000) };
       }
       const shape = dishOutline(), inner = shape.offset(-wall, 'Round');
       let d = MF.union([shape.extrude(dishH).subtract(inner.extrude(dishH).translate([0, 0, wall])), ear.extrude(dishH), armsTo(shape, dishH)]);
@@ -1304,23 +1326,40 @@ export function createItemBuilder(M, textCS) {
     };
     // ---- the frame: two posts and the arch, each with a narrower tenon that plugs into an ear
     const tenon = (z0, z1) => CS.square([tenW, z1 - z0]).translate([-tenW / 2, z0]);
-    const zBot = 3, zEar = zD, legL = Math.max(12, (dishBuilt ? dishBuilt.h : 0) + 4 - earH); // the arch clears a tall cloud
+    const zBot = inPot ? lift + Hpot - sockDepth + 0.3 : 3, zEar = zD, topH = dishBuilt ? dishBuilt.h : earH;
+    let legL = Math.max(12, topH + 4 - earH); // the arch clears a tall cloud
+    if (shape === 'lock') legL = Math.max(legL, X * 0.9); // a tall shackle
+    if (shape === 'spiral') legL = Math.max(legL, topH - earH + 0.42 * X + Wd / 2 + 4); // the curls hang down inside
     const post = CS.union([CS.square([Wd, zEar - zBot]).translate([-Wd / 2, zBot]), tenon(zEar - 0.01, zEar + tenL)]);
     const zA = zEar + earH + legL; // centre of the arch's half circle
     const n = 48, arc = Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * i / n; return [X * Math.cos(a), zA + X * Math.sin(a)]; });
-    let archCS = CS.union([strip(arc, Wd, 'Round').intersect(CS.square([4 * X, 4 * X]).translate([-2 * X, zA])),
+    let top2;
+    if (shape === 'pointed') { // two arcs meeting in a point
+      const R = 1.6 * X, th0 = Math.acos((X - R) / R), half = Array.from({ length: 33 }, (_, i) => { const a = Math.PI - (Math.PI - th0) * i / 32; return [-X + R + R * Math.cos(a), zA + R * Math.sin(a)]; });
+      top2 = CS.union([strip(half, Wd, 'Round'), strip(half.map(([x, z]) => [-x, z]), Wd, 'Round')]);
+    } else if (shape === 'square') {
+      const zt = zA + X * 0.75;
+      top2 = strip([[-X, zA - 1], [-X, zt], [X, zt], [X, zA - 1]], Wd, 'Round');
+    } else if (shape === 'spiral') { // each post rises into a half circle that meets the other at the top, then curls into a spiral
+      const r0 = X / 2, rEnd = Math.max(X * 0.13, Wd * 0.9), cx = -X / 2, pts = [];
+      for (let i = 0; i <= 40; i++) { const a = Math.PI - Math.PI * i / 40; pts.push([cx + r0 * Math.cos(a), zA + r0 * Math.sin(a)]); }
+      for (let i = 1; i <= 60; i++) { const t = i / 60, a = -1.5 * Math.PI * t, r = r0 - (r0 - rEnd) * t; pts.push([cx + r * Math.cos(a), zA + r * Math.sin(a)]); }
+      top2 = CS.union([strip(pts, Wd, 'Round'), strip(pts.map(([x, z]) => [-x, z]), Wd, 'Round')]);
+    } else top2 = strip(arc, Wd, 'Round').intersect(CS.square([4 * X, 4 * X]).translate([-2 * X, zA]));
+    let archCS = CS.union([top2,
       ...[1, -1].map(sx => CS.square([Wd, legL + 0.02]).translate([sx * X - Wd / 2, zEar + earH - 0.01])),
       ...[1, -1].map(sx => tenon(zEar + earH - tenL, zEar + earH + 0.01).translate([sx * X, 0]))]);
     const flat = (cs, y) => ToXZ(cs.extrude(T)).translate([0, y + T / 2, 0]);
     const pieces = [
-      { id: 'pot', label: 'Plant pot', parts: potPcs[0].parts.map(p => ({ ...p, solid: p.solid.translate([0, 0, lift]) })), R: I4, explode: [0, 0, 40], settings: potPcs[0].settings, layers: potPcs[0].layers },
+      { id: 'pot', label: inPot ? 'Plant pot (with post sockets)' : 'Plant pot', parts: potParts.map(p => ({ ...p, solid: p.solid.translate([0, 0, lift]) })), R: I4, explode: [0, 0, 40], settings: potPcs[0].settings, layers: potPcs[0].layers },
       { id: 'tray', label: 'Base tray', parts: [{ label: 'Tray', color: trayCol, solid: tray }], R: I4, explode: [0, 0, 0] },
       { id: 'postL', label: 'Left post (lies flat)', parts: [{ label: 'Post', color: frameCol, solid: flat(post, 0).translate([-X, 0, 0]) }], R: Rx(-90), explode: [-30, 0, 0] },
       { id: 'postR', label: 'Right post (lies flat)', parts: [{ label: 'Post', color: frameCol, solid: flat(post, 0).translate([X, 0, 0]) }], R: Rx(-90), explode: [30, 0, 0] },
-      { id: 'arch', label: 'Arch (lies flat)', parts: [{ label: 'Arch', color: frameCol, solid: flat(archCS, 0) }], R: Rx(-90), explode: [0, 0, 60] },
+      { id: 'arch', label: `${{ spiral: 'Spiral top', lock: 'Shackle', square: 'Top', pointed: 'Arch' }[shape] || 'Arch'} (lies flat)`, parts: [{ label: 'Arch', color: frameCol, solid: flat(archCS, 0) }], R: Rx(-90), explode: [0, 0, 60] },
     ];
     let vol = 0;
-    if (dishBuilt) { const d = dishBuilt; vol = d.vol; pieces.push({ id: 'dish', label: `${dishStyle === 'cloud' ? 'Rain cloud' : 'Rain dish'} (holds about ${vol} ml)`, parts: [{ label: 'Rain dish', color: topCol, solid: d.solid.translate([0, 0, zD]) }], R: I4, explode: [0, 0, 30] }); }
+    if (dishBuilt) { const d = dishBuilt; vol = d.vol; pieces.push({ id: 'dish', label: `${dishStyle === 'cloud' ? 'Rain cloud' : dishStyle === 'lock' ? 'Padlock body' : 'Rain dish'} (holds about ${vol} ml)`, parts: [{ label: 'Rain dish', color: topCol, solid: d.solid.translate([0, 0, zD]) }], R: I4, explode: [0, 0, 30] });
+      if (d.key) pieces.push({ id: 'keyhole', label: 'Keyhole (press in)', parts: [{ label: 'Keyhole', color: frameCol, solid: d.key.translate([0, 0, zD]) }], R: Rx(-90), explode: [0, -20, 0], glued: true, pressIn: true }); }
     if (top === 'lamp' || top === 'both') {
       const s = shade();
       // printed upside down: flat top on the bed. Shown in place only when it is the chosen top.
