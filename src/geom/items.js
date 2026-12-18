@@ -1088,9 +1088,25 @@ export function createItemBuilder(M, textCS) {
   // water box above it. Water poured into the cloud drips through small holes in its floor onto the plant.
   // Every piece prints without supports: the stand lies flat, the cloud stands on its flat bottom.
   const CLOUD_LOBES = [[-0.33, 0.12, 0.17], [-0.13, 0.27, 0.24], [0.13, 0.31, 0.26], [0.34, 0.12, 0.165], [0.33, 0.25, 0.1]];
-  function cloudShape(w) { // the cloud as seen from the front, flat on the bottom, w wide
-    const base = CS.square([0.6, 0.14]).translate([-0.3, 0]);
-    let c = CS.union([base, ...CLOUD_LOBES.map(([x, y, r]) => CS.circle(r, 96).translate([x, y]))]).intersect(CS.square([2, 2]).translate([-1, 0]));
+  // other cloud shapes: [x, y, r] lobes on a flat base (base half-width, base height)
+  const CLOUD_STYLES = {
+    classic: { lobes: CLOUD_LOBES, bw: 0.3, bh: 0.14 },
+    puffy: { lobes: [[-0.36, 0.1, 0.13], [-0.22, 0.2, 0.16], [-0.04, 0.26, 0.18], [0.15, 0.25, 0.17], [0.31, 0.17, 0.14], [0.4, 0.09, 0.1], [0.06, 0.1, 0.16]], bw: 0.36, bh: 0.12 },
+    long: { lobes: [[-0.42, 0.07, 0.1], [-0.24, 0.13, 0.15], [0.0, 0.17, 0.18], [0.24, 0.13, 0.15], [0.43, 0.07, 0.1]], bw: 0.44, bh: 0.1 },
+    round: { lobes: [[0, 0.3, 0.3], [-0.3, 0.1, 0.13], [0.3, 0.1, 0.13]], bw: 0.3, bh: 0.14 },
+    sunny: { lobes: [[-0.2, 0.12, 0.15], [-0.02, 0.24, 0.21], [0.2, 0.22, 0.17], [0.36, 0.1, 0.12]], bw: 0.32, bh: 0.12, sun: [-0.2, 0.38, 0.17] },
+  };
+  function cloudShape(w, style = 'classic') { // the cloud as seen from the front, flat on the bottom, w wide
+    const S = CLOUD_STYLES[style] || CLOUD_STYLES.classic;
+    const base = CS.square([2 * S.bw, S.bh]).translate([-S.bw, 0]);
+    const extra = [];
+    if (S.sun) { // a sun peeking out behind the cloud, with short rays pointing up and out
+      const [sx, sy, sr] = S.sun;
+      extra.push(CS.circle(sr, 96).translate([sx, sy]));
+      for (let i = 0; i < 7; i++) { const a = Math.PI * (0.3 + i * 0.12), p = (r, da) => [sx + Math.cos(a + da) * r, sy + Math.sin(a + da) * r];
+        extra.push(CS.nonZero([[p(sr * 0.9, -0.13), p(sr * 1.45, 0), p(sr * 0.9, 0.13)]])); }
+    }
+    let c = CS.union([base, ...S.lobes.map(([x, y, r]) => CS.circle(r, 96).translate([x, y])), ...extra]).intersect(CS.square([2, 2]).translate([-1, 0]));
     const b = bnd(c); return c.translate([-b.cx, 0]).scale(w / b.w);
   }
   function rainHoles(kind, area, d, n, seed, letter) {
@@ -1159,7 +1175,7 @@ export function createItemBuilder(M, textCS) {
     const lift = tf + ribH;
     // ---- the cloud: a box with cloud-shaped front and back, open at the top, holes in its floor
     const CW = Math.max(80, Rp.cloudW || 160), wall = 2.4;
-    const sil = cloudShape(CW), sb = bnd(sil), D = Math.max(40, Rp.cloudD || Math.round(topR * 1.8));
+    const sil = cloudShape(CW, Rp.cloudStyle), sb = bnd(sil), D = Math.max(40, Rp.cloudD || Math.round(topR * 1.8));
     const zcut = Math.min(sb.h * 0.42, 0.24 * CW); // the side walls stop here: the water line (and no walls leaning in)
     const sil2 = sil.offset(-wall, 'Round');
     const side = sil.subtract(sil2).intersect(CS.square([CW * 2, zcut]).translate([-CW, 0]));

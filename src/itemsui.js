@@ -328,7 +328,7 @@ export function itemPanels(ui) {
       arch ? sec('Top', cards('rain.archTop', { rain: 'Rain dish', lamp: 'Lamp shade', both: 'Both, to swap' }, id => emojiIcon({ rain: '🌧️', lamp: '💡', both: '🔁' }[id])),
         slider('Height above the pot', 'rain.archGap', 30, 250, 1, 'mm'),
         Rn.archTop !== 'rain' ? slider('Puck light size', 'rain.puckD', 40, 120, 1, 'mm', { hint: 'Measure across your battery puck light. It pushes into a ring inside the shade.' }) : null) : null,
-      arch ? null : sec('Cloud', slider('Width', 'rain.cloudW', 80, 300, 1, 'mm'), slider('Depth', 'rain.cloudD', 0, 200, 1, 'mm', { hint: '0 = about as deep as the pot is wide.' }),
+      arch ? null : sec('Cloud', cards('rain.cloudStyle', { classic: 'Classic', puffy: 'Puffy', long: 'Long', round: 'Round', sunny: 'Sun behind' }, id => emojiIcon({ classic: '☁️', puffy: '🌥️', long: '🌫️', round: '⛅', sunny: '🌤️' }[id]), 'four'), slider('Width', 'rain.cloudW', 80, 300, 1, 'mm'), slider('Depth', 'rain.cloudD', 0, 200, 1, 'mm', { hint: '0 = about as deep as the pot is wide.' }),
         slider('Height above the pot', 'rain.cloudGap', 20, 200, 1, 'mm'),
         row('Words on the cloud', textInput('rain.cloudText', { placeholder: 'e.g. rain', max: 16 })),
         String(Rn.cloudText || '').trim() ? row('Font', fontButton('rain.cloudFont', 'Aa', 'rain.cloudText')) : null),
