@@ -30,7 +30,7 @@ export const PAGES = {
   rain: {
     slug: 'rain-cloud-planter', label: 'Rain cloud planter',
     title: 'Free 3D printable rain cloud planter designer — CreateForPrint',
-    description: 'Design a 3D-printable plant pot with a little cloud above it: pour water into the cloud and it rains on the plant. Lightning bolt or wavy stand, any texture, your name. Free, no account. Download print-ready 3MF files.',
+    description: 'Design a 3D-printable plant pot with a little cloud or a tall arch above it: pour water in and it rains on the plant. Lightning bolt or wavy stand, an arch with a rain dish or a lamp shade, any texture, your name. Free, no account. Download print-ready 3MF files.',
     blurb: 'A plant pot under a little cloud: pour water into the cloud and it rains on the plant.',
   },
   pot: {

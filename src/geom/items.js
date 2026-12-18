@@ -1142,6 +1142,7 @@ export function createItemBuilder(M, textCS) {
     const potSolid = MF.union(potPcs[0].parts.map(p => p.solid));
     const pb = potSolid.boundingBox(), Hpot = pb.max[2];
     const foot = potSolid.slice(0.3).hull(), topR = Math.min(pb.max[0] - pb.min[0], pb.max[1] - pb.min[1]) / 2;
+    if (Rp.frame === 'arch') return rainArch(Rp, W, potPcs, pb, Hpot, foot, topR);
     const tol = Math.max(0.1, Rp.standTol ?? 0.25), T = Math.max(6, Rp.standT || 10), Wd = Math.max(8, Rp.standW || 16);
     const trayCol = (Rp.trayColor || Rp.color).toLowerCase(), standCol = (Rp.standColor || Rp.color).toLowerCase(), cloudCol = (Rp.cloudColor || '#ffffff').toLowerCase();
     // ---- the base tray: catches what drains from the pot, and holds the stand behind the pot
@@ -1206,6 +1207,83 @@ export function createItemBuilder(M, textCS) {
       { id: 'cloud', label: `Cloud (holds about ${vol} ml)`, parts: [{ label: 'Cloud', color: cloudCol, solid: cloud.translate([0, cy, zCloud]) }], R: I4, explode: [0, 0, 40] },
     ];
     if (vol < 60) warnFix(W, `The cloud only holds about ${vol} ml. A wider or deeper cloud holds more.`, { label: 'Bigger cloud', set: { 'rain.cloudW': Math.min(260, Math.round(CW * 1.2)) } });
+    return pieces;
+  }
+  // The arch version: two posts and a round arch over the pot. A rain dish (or a lamp shade for a puck
+  // light) hangs between the posts on two "ears" that join each post to the arch. Every frame piece
+  // prints lying flat; posts stand in sockets in the base tray, outside the pot, so any pot shape works.
+  function rainArch(Rp, W, potPcs, pb, Hpot, foot, topR) {
+    const tol = Math.max(0.1, Rp.standTol ?? 0.25), T = Math.max(6, Rp.standT || 10), Wd = Math.max(8, Rp.standW || 16);
+    const trayCol = (Rp.trayColor || Rp.color).toLowerCase(), frameCol = (Rp.standColor || Rp.color).toLowerCase(), topCol = (Rp.cloudColor || '#ffffff').toLowerCase();
+    const ToXZ = m => m.transform(Rx(90));
+    const halfW = Math.max(-pb.min[0], pb.max[0]), X = halfW + 5 + Wd / 2; // post centre lines, clear of the pot's widest point
+    // ---- base tray: the pot sits on ribs; a socket each side holds a post
+    const tw = 2.4, tf = 2.4, trayH = Math.max(8, Rp.trayH || 14), ribH = 1.6, sockH = 36;
+    const inner = foot.offset(1.5, 'Round'), ib = bnd(inner);
+    const sw = Wd + tol, st = T + tol;
+    const boss = sx => roundRect(sw + 7, st + 7, 3).translate([sx * X, 0]);
+    const outer = CS.union([inner.offset(tw, 'Round'), boss(1), boss(-1), CS.square([2 * X, st + 7], true)]);
+    let tray = outer.extrude(trayH).subtract(inner.extrude(trayH).translate([0, 0, tf]));
+    const rib = CS.union([0, 60, 120].map(a => CS.square([ib.w * 2, 2.4], true).rotate(a))).intersect(inner.offset(-2.5));
+    tray = MF.union([tray, rib.extrude(ribH).translate([0, 0, tf]), boss(1).extrude(sockH), boss(-1).extrude(sockH)]);
+    for (const sx of [1, -1]) tray = tray.subtract(CS.square([sw, st], true).translate([sx * X, 0]).extrude(sockH).translate([0, 0, 3]));
+    const lift = tf + ribH;
+    // ---- the top: a rain dish or a lamp shade, with an ear each side that the posts and arch plug into
+    const top = Rp.archTop || 'rain', gap = Math.max(30, Rp.archGap ?? 110), zD = lift + Hpot + gap;
+    const earH = 24, tenW = Math.max(4, Wd - 5), tenL = 10, rd = X - Wd / 2 - 1.5; // dish radius: its wall meets the ears
+    const ear = CS.union([roundRect(Wd + 6, T + 6, 2.5).translate([X, 0]), roundRect(Wd + 6, T + 6, 2.5).translate([-X, 0])]);
+    const earHole = CS.union([1, -1].map(sx => CS.square([tenW + tol, T + tol], true).translate([sx * X, 0])));
+    const wall = 2.4;
+    const dish = () => {
+      const dishH = earH, disc = CS.circle(rd, 128);
+      let d = MF.union([disc.extrude(dishH).subtract(CS.circle(rd - wall, 128).extrude(dishH).translate([0, 0, wall])), ear.extrude(dishH)]);
+      d = d.subtract(earHole.extrude(dishH + 2).translate([0, 0, -1]));
+      const area = CS.circle(Math.max(8, Math.min(topR * 0.85, rd - wall - 3)), 96);
+      const holes = rainHoles(Rp.holes || 'scatter', area, Math.max(0.8, Rp.holeD || 1.4), Math.max(3, Rp.holeN | 0 || 24), Rp.seed || 1, Rp.holeLetter || (Rp.text || 'A'));
+      if (!isEmpty(holes)) d = d.subtract(holes.extrude(wall + 2).translate([0, 0, -1]));
+      return { solid: d, vol: Math.round(Math.PI * (rd - wall) ** 2 * (dishH - wall - 2) / 1000) };
+    };
+    const shade = () => { // a flat-topped shade with 45° sides, so it prints upside down with no supports
+      const pr = Math.max(20, (Rp.puckD || 70) / 2), r0 = Math.min(rd - 6, pr + 2.4 + 3), skirt = 6, hCone = rd - r0, H = skirt + hCone + wall;
+      const outerP = [[0, 0], [rd, 0], [rd, skirt], [r0, skirt + hCone], [r0, H], [0, H]];
+      const innerP = [[0, -1], [rd - wall, -1], [rd - wall, skirt], [r0 - wall * 0.6, skirt + hCone - wall * 0.4], [r0 - wall * 0.6, H - wall], [0, H - wall]];
+      const rev = pts => MF.revolve(CS.nonZero([pts]), 128);
+      let sh = rev(outerP).subtract(rev(innerP));
+      // a ring that holds the puck light, hanging from the inside of the top
+      const ringD = 8, ring = CS.circle(pr + 0.3 + 2, 128).subtract(CS.circle(pr + 0.3, 128));
+      if (pr + 2.3 < r0 - wall * 0.6) sh = sh.add(ring.extrude(ringD).translate([0, 0, H - wall - ringD]));
+      // the ears, and an arm from each ear to the flat top: their tops all line up, so upside down they all sit on the bed
+      sh = sh.translate([0, 0, earH - H]);
+      sh = MF.union([sh, ear.extrude(earH), CS.square([2 * X, Wd * 0.8], true).subtract(CS.circle(r0 - wall, 128)).extrude(4).translate([0, 0, earH - 4])]).subtract(earHole.extrude(earH + 2).translate([0, 0, -1]));
+      return { solid: sh, H, small: pr + 2.3 >= r0 - wall * 0.6 };
+    };
+    // ---- the frame: two posts and the arch, each with a narrower tenon that plugs into an ear
+    const tenon = (z0, z1) => CS.square([tenW, z1 - z0]).translate([-tenW / 2, z0]);
+    const zBot = 3, zEar = zD, legL = 12;
+    const post = CS.union([CS.square([Wd, zEar - zBot]).translate([-Wd / 2, zBot]), tenon(zEar - 0.01, zEar + tenL)]);
+    const zA = zEar + earH + legL; // centre of the arch's half circle
+    const n = 48, arc = Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * i / n; return [X * Math.cos(a), zA + X * Math.sin(a)]; });
+    let archCS = CS.union([strip(arc, Wd, 'Round').intersect(CS.square([4 * X, 4 * X]).translate([-2 * X, zA])),
+      ...[1, -1].map(sx => CS.square([Wd, legL + 0.02]).translate([sx * X - Wd / 2, zEar + earH - 0.01])),
+      ...[1, -1].map(sx => tenon(zEar + earH - tenL, zEar + earH + 0.01).translate([sx * X, 0]))]);
+    const flat = (cs, y) => ToXZ(cs.extrude(T)).translate([0, y + T / 2, 0]);
+    const pieces = [
+      { id: 'pot', label: 'Plant pot', parts: potPcs[0].parts.map(p => ({ ...p, solid: p.solid.translate([0, 0, lift]) })), R: I4, explode: [0, 0, 40], settings: potPcs[0].settings, layers: potPcs[0].layers },
+      { id: 'tray', label: 'Base tray', parts: [{ label: 'Tray', color: trayCol, solid: tray }], R: I4, explode: [0, 0, 0] },
+      { id: 'postL', label: 'Left post (lies flat)', parts: [{ label: 'Post', color: frameCol, solid: flat(post, 0).translate([-X, 0, 0]) }], R: Rx(-90), explode: [-30, 0, 0] },
+      { id: 'postR', label: 'Right post (lies flat)', parts: [{ label: 'Post', color: frameCol, solid: flat(post, 0).translate([X, 0, 0]) }], R: Rx(-90), explode: [30, 0, 0] },
+      { id: 'arch', label: 'Arch (lies flat)', parts: [{ label: 'Arch', color: frameCol, solid: flat(archCS, 0) }], R: Rx(-90), explode: [0, 0, 60] },
+    ];
+    let vol = 0;
+    if (top === 'rain' || top === 'both') { const d = dish(); vol = d.vol; pieces.push({ id: 'dish', label: `Rain dish (holds about ${vol} ml)`, parts: [{ label: 'Rain dish', color: topCol, solid: d.solid.translate([0, 0, zD]) }], R: I4, explode: [0, 0, 30] }); }
+    if (top === 'lamp' || top === 'both') {
+      const s = shade();
+      // printed upside down: flat top on the bed. Shown in place only when it is the chosen top.
+      const shown = top === 'lamp' ? s.solid.translate([0, 0, zD]) : s.solid.translate([2 * X + 40, 0, 0]);
+      pieces.push({ id: 'shade', label: 'Lamp shade (prints upside down)', parts: [{ label: 'Lamp shade', color: topCol, solid: shown }], R: Rx(180), explode: [0, 0, 30] });
+      if (s.small) warnFix(W, 'The puck light is too big for the shade. A wider pot makes a wider shade.', { label: 'Smaller light', set: { 'rain.puckD': Math.max(40, Math.round((rd - 14) * 2)) } });
+    }
+    if (vol && vol < 60) warnFix(W, `The rain dish only holds about ${vol} ml. A wider pot makes a wider dish.`, null);
     return pieces;
   }
   // points inside an area, moved to its nearest corner when the wanted spot is outside
