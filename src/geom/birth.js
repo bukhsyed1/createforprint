@@ -61,8 +61,8 @@ export function createBirth(E) {
       const f = (270 + k * 38) * D2R;
       parts.push(roundRect(3.4 * s, 7 * s, 1.4 * s).rotate(k * 38).translate([Math.cos(f) * (r + 2 * s), Math.sin(f) * (r + 2 * s)]).subtract(face));
     }
-    parts.push(CS.circle(2.4 * s, 32).translate([0, r + 6.6 * s]), CS.square([ink(1.6 * s), 5 * s], true).translate([0, r + 3.6 * s]));
-    for (let i = 0; i < 12; i++) { const big = i % 3 === 0, L = (big ? 4.2 : 2.8) * s; parts.push(CS.square([ink((big ? 1.5 : 1.1) * s), L], true).translate([0, ri - 1.2 * s - L / 2]).rotate(i * 30)); }
+    parts.push(CS.circle(2.4 * s, 32).translate([0, r + 6.6 * s]), CS.square([ink(1.6 * s), 7.5 * s], true).translate([0, r + 2.6 * s]));
+    for (let i = 0; i < 12; i++) { const big = i % 3 === 0, L = (big ? 4.2 : 2.8) * s; parts.push(CS.square([ink((big ? 1.5 : 1.1) * s), L + 0.5 * s], true).translate([0, ri - L / 2 + 0.25 * s]).rotate(i * 30)); } // ticks run into the rim: no loose specks
     const ah = 90 - 30 * ((T.h % 12) + T.m / 60), am = 90 - 6 * T.m;
     const hand = (a, L, wd) => roundRect(wd, L + 2.5 * s, wd / 2).translate([0, (L + 2.5 * s) / 2 - 2.5 * s]).rotate(a - 90);
     parts.push(hand(ah, ri * 0.5, ink(2.2 * s)), hand(am, ri * 0.78, ink(1.5 * s)), CS.circle(2.4 * s, 32));
@@ -147,6 +147,40 @@ export function createBirth(E) {
     return { best, take, any };
   }
 
+  // Where the animal sits: it should rest on the letter or the name (its feet on something), stay inside
+  // the letter's box, and fill space the letter leaves empty (the notch of an M or W, the hole of an O,
+  // the corner of an L), so the strokes stay free for the cards. Checked on a grid of cells.
+  function seatAnimal(sil, letter, nameOut, lb) {
+    const ab = bnd(sil), r = Math.max(1, lb.h / 200);
+    const gx = { res: r, x0: lb.min[0] - ab.w, y0: lb.min[1] - ab.h, nx: Math.ceil((lb.w + 2 * ab.w) / r), ny: Math.ceil((lb.h + 2 * ab.h) / r) };
+    const Lm = raster(letter, gx), Nm = isEmpty(nameOut) ? new Uint8Array(Lm.length) : raster(nameOut, gx);
+    const ga = { res: r, x0: ab.min[0], y0: ab.min[1], nx: Math.ceil(ab.w / r), ny: Math.ceil(ab.h / r) };
+    const Am = raster(sil, ga), cells = [], feet = [];
+    for (let j = 0; j < ga.ny; j++) for (let i = 0; i < ga.nx; i++) if (Am[j * ga.nx + i]) cells.push(i, j);
+    for (let i = 0; i < ga.nx; i++) for (let j = 0; j < ga.ny; j++) if (Am[j * ga.nx + i]) { feet.push(i, j); break; }
+    const n = cells.length / 2, nf = feet.length / 2;
+    const bi0 = Math.round((lb.min[0] - gx.x0) / r), bi1 = Math.round((lb.max[0] - gx.x0) / r), bj0 = Math.round((lb.min[1] - gx.y0) / r), bj1 = Math.round((lb.max[1] - gx.y0) / r);
+    const yLow = isEmpty(nameOut) ? lb.min[1] : bnd(nameOut).cy;
+    let best = [lb.cx, isEmpty(nameOut) ? lb.min[1] + lb.h * 0.08 : bnd(nameOut).max[1] - lb.h * 0.07], bs = -Infinity;
+    for (let Y = yLow; Y <= lb.max[1] - ab.h * 0.6; Y += 2 * r) for (let X = lb.min[0] + ab.w * 0.3; X <= lb.max[0] - ab.w * 0.3; X += 2 * r) {
+      const oi = Math.round((X + ab.min[0] - gx.x0) / r), oj = Math.round((Y + ab.min[1] - gx.y0) / r);
+      let gap = 0, out = 0, onN = 0, solid = 0;
+      for (let k = 0; k < cells.length; k += 2) {
+        const I = oi + cells[k], J = oj + cells[k + 1];
+        if (I < bi0 || I >= bi1 || J < bj0 || J >= bj1) { out++; continue; }
+        const id = J * gx.nx + I;
+        if (Lm[id]) solid++; else if (Nm[id]) { onN++; solid++; } else gap++;
+      }
+      if (solid < 0.3 * n) continue;
+      let sup = 0;
+      for (let k = 0; k < feet.length; k += 2) { const id = (oj + feet[k + 1] - 1) * gx.nx + oi + feet[k]; if (Lm[id] || Nm[id]) sup++; }
+      if (sup < 0.5 * nf) continue;
+      const sc = gap - 4 * out - 0.25 * onN - 0.15 * Math.abs(X - lb.cx) / r - 0.1 * (Y - yLow) / r;
+      if (sc > bs) { bs = sc; best = [X, Y]; }
+    }
+    return best;
+  }
+
   // a flat bottom to stand on: cut where the outline is first wide enough
   function flatBottom(cs) {
     const b = bnd(cs);
@@ -159,6 +193,7 @@ export function createBirth(E) {
 
   function birth(G, W, st) {
     const T = birthTexts(G), light = G.style === 'light';
+    const w0 = W.length, f0 = W.fixes?.length || 0;
     // ---- the letter: bolder than the font, with rounded corners
     const ch = String(G.letter || '').trim().slice(0, 1) || 'M';
     const bf = Math.max(0, G.letterBold || 0), H0 = G.height / (1 + 2 * bf);
@@ -168,6 +203,9 @@ export function createBirth(E) {
     if (G.stretch && G.stretch !== 1) letter = letter.scale([G.stretch, 1]);
     const cr = Math.max(0, G.corner || 0);
     if (cr > 0.2) letter = letter.offset(cr, 'Round').offset(-2 * cr, 'Round').offset(cr, 'Round', 2, 64);
+    // narrow letters (I, J, l…) are widened so the cards fit side by side
+    { const b = bnd(letter); if (G.autoWide !== false && b.w < b.h * 0.72) letter = letter.scale([b.h * 0.72 / b.w, 1]); }
+    { const b = bnd(letter); letter = letter.scale(G.height / b.h); } // exactly as tall as asked, a J's tail included
     let lb = bnd(letter); letter = letter.translate([-lb.cx, -lb.min[1]]); lb = bnd(letter);
     const Hh = lb.h, s = Hh / 240 * (G.cardSize || 1), gap = Math.max(1, G.gap ?? 3);
     const rim = Math.max(2, G.rim ?? 9);
@@ -190,8 +228,9 @@ export function createBirth(E) {
     let animal = [];
     if (G.animal && G.animal !== 'none' && ANIMALS[G.animal]) {
       const A = Hh * 0.38 * (G.animalSize || 1);
-      const y0 = (isEmpty(nameOut) ? Hh * 0.08 : bnd(nameOut).max[1] - Hh * 0.07) + (G.animalY || 0);
-      animal = makeAnimal(CS, G.animal).map(r => ({ role: r.role, cs: r.cs.scale(A).translate([lb.cx + (G.animalX || 0), y0]) }));
+      const parts = makeAnimal(CS, G.animal).map(r => ({ role: r.role, cs: r.cs.scale(A) })); // feet on y = 0, centred on x = 0
+      const [X, Y] = seatAnimal(U(parts.map(p => p.cs)), letter, nameOut, lb);
+      animal = parts.map(r => ({ role: r.role, cs: r.cs.translate([X + (G.animalX || 0), Y + (G.animalY || 0)]) }));
     }
     const animalAll = U(animal.map(r => r.cs));
 
@@ -212,17 +251,21 @@ export function createBirth(E) {
     for (const c of wants) {
       if (!c.on || G.show?.[c.key] === false) continue;
       let done = false;
-      for (const k of [1, 0.9, 0.8, 0.7, 0.6]) {
+      for (const k of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
         const made = c.make(k), b = bnd(made.foot);
         const spot = room.best(b.w + gap, b.h + gap, c.at[0], c.at[1]);
         if (!spot) continue;
         const dx = spot[0] - b.cx, dy = spot[1] - b.cy;
         els.push({ label: c.label, regions: made.regions.map(r => ({ ...r, cs: r.cs.translate([dx, dy]) })), foot: made.foot.translate([dx, dy]) });
         room.take(spot[0], spot[1], b.w + 2 * gap, b.h + 2 * gap);
-        if (k < 1) warnFix(W, `The ${c.word} was made smaller to fit on the letter.`, null);
         done = true; break;
       }
       if (!done) missed.push(c.word);
+    }
+    // letters too narrow for every card grow a little wider, up to three times, before giving up
+    if (missed.length && G.autoWide !== false && (G._grow || 0) < 3 && lb.w < lb.h * 1.15) {
+      W.length = w0; if (W.fixes) W.fixes.length = f0;
+      return birth({ ...G, stretch: (G.stretch || 1) * 1.15, _grow: (G._grow || 0) + 1 }, W, st);
     }
     if (missed.length) warnFix(W, `No room on the letter for the ${missed.join(' and the ')}. A bolder or bigger letter, or smaller cards, makes room.`, { label: 'Smaller cards', set: { 'birth.cardSize': Math.max(0.5, Math.round((G.cardSize || 1) * 0.85 * 20) / 20) } });
     // ---- stars and hearts in the space that is left
@@ -247,7 +290,7 @@ export function createBirth(E) {
     // ---- colours by level
     const C = G.colors || [];
     const c0 = (C[0] || '#f3e9d8').toLowerCase(), c1 = (C[1] || '#d9b48a').toLowerCase(), c3 = (C[2] || '#9a5b2e').toLowerCase(), c5 = (C[3] || '#3b2418').toLowerCase();
-    const cc = (G.cardColor || c0).toLowerCase();
+    const cc = (G.cardColor || (light ? c1 : c0)).toLowerCase(); // on a night light the face is the background
     const col = k => [c0, c1, cc, c3, c1, c5][k];
     const lt = onLayer(Math.max(0.4, G.layerT || 1));
     const ams = G.printMode === 'ams', canChange = (st.fit?.maxColors || 1) > 1;
@@ -280,12 +323,28 @@ export function createBirth(E) {
       // night light: a thin face (light shines through it) glued on a hollow tray that holds the LEDs
       const faceT = onLayer(Math.max(1.2, G.faceT || 2)), d = onLayer(Math.min(Math.max(0.4, G.pocket ?? 0.8), faceT - 0.8)), tol = Math.max(0.05, G.pocketTol ?? 0.1);
       seat0 = faceT; // the face is level 1
-      const face = silhouette.extrude(faceT).subtract(pockets(faceT, d, tol));
+      const L = flatBottom(letter), wall = Math.max(1.6, G.wall || 2.4), depth = Math.max(15, G.depth || 30), backT = 2;
+      // pegs on top of the tray wall fit blind holes in the back of the face, so it goes on straight
+      const pegR = Math.max(0.6, (wall - 0.8) / 2), keep = U(els.map(e => e.foot)).offset(pegR + 1.5, 'Round');
+      const line = L.offset(-wall / 2, 'Round').toPolygons().filter(p => p.length > 2).sort((a, b) => b.length - a.length)[0] || [];
+      const pegs = [];
+      if (line.length) {
+        let per = 0; for (let i = 0; i < line.length; i++) { const a = line[i], b = line[(i + 1) % line.length]; per += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+        const step = per / 10; let run = step / 2;
+        for (let i = 0; i < line.length && pegs.length < 10; i++) {
+          const a = line[i], b = line[(i + 1) % line.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          while (run <= len) { const t = run / len, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; if (isEmpty(keep.intersect(CS.circle(0.3, 8).translate(p)))) pegs.push(p); run += step; }
+          run -= len;
+        }
+      }
+      const pegH = Math.min(1.2, faceT - 0.6);
+      let face = silhouette.extrude(faceT).subtract(pockets(faceT, d, tol));
+      if (pegs.length) face = face.subtract(MF.union(pegs.map(p => MF.cylinder(pegH + 0.2, pegR + 0.15, pegR + 0.15, 24).translate([p[0], p[1], -0.01]))));
       const pieces = [{ id: 'birth-face', label: 'Face (glue onto the tray)', parts: [{ label: 'Face', color: c0, solid: face }], R: I4, explode: [0, 0, 0] }];
       els.forEach((e, i) => pieces.push(pieceOf(e, faceT - d, i)));
-      const L = flatBottom(letter), wall = Math.max(1.6, G.wall || 2.4), depth = Math.max(15, G.depth || 30), backT = 2;
       const inner = L.offset(-wall, 'Round');
       let tray = L.subtract(inner).extrude(depth);
+      if (pegs.length) tray = tray.add(MF.union(pegs.map(p => MF.cylinder(pegH + 0.01, pegR, pegR, 24).translate([p[0], p[1], depth - 0.01]))));
       if (G.back !== 'open') {
         let back = L.extrude(backT);
         const hr = Math.max(3, (G.holeD || 10) / 2), ib = bnd(inner);

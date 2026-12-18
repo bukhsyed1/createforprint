@@ -623,7 +623,7 @@ export function itemPanels(ui) {
         slider('Boldness', 'birth.nameBold', 0, 2, 0.1, 'mm'), slider('Outline', 'birth.outlineW', 1.5, 8, 0.25, 'mm'),
         slider('Move sideways', 'birth.nameX', -80, 80, 1, 'mm', { hint: 'A short name next to the animal reads better a little to one side.' }), slider('Move up or down', 'birth.nameY', -40, 80, 1, 'mm')),
       sec('Animal', cards('birth.animal', Object.fromEntries(Object.entries(ANIMALS).map(([k, a]) => [k, a.label])), id => emojiIcon({ teddy: '🧸', bunny: '🐰', elephant: '🐘', lamb: '🐑', fox: '🦊', none: '∅' }[id])),
-        B.animal !== 'none' ? [slider('Size', 'birth.animalSize', 0.5, 1.6, 0.05, '×'), slider('Move sideways', 'birth.animalX', -80, 80, 1, 'mm'), slider('Move up or down', 'birth.animalY', -40, 120, 1, 'mm')] : null),
+        B.animal !== 'none' ? [hint('It finds a spot by itself: in the notch of an M or W, the hole of an O, the corner of an L. Move it from there if you like.'), slider('Size', 'birth.animalSize', 0.5, 1.6, 0.05, '×'), slider('Move sideways', 'birth.animalX', -80, 80, 1, 'mm'), slider('Move up or down', 'birth.animalY', -40, 120, 1, 'mm')] : null),
       sec('Date of birth', slider('Day', 'birth.day', 1, 31, 1, ''), row('Month', selectBox('birth.month', Object.fromEntries(MONTHS.map((m, i) => [i + 1, m])), { onSet: v => set('birth.month', +v) })),
         slider('Year', 'birth.year', 2000, 2040, 1, '')),
       sec('Time of birth', slider('Hour', 'birth.hour', 0, 23, 1, '', { hint: 'In 24-hour time: 13 is 1 pm. The clock hands follow.' }), slider('Minute', 'birth.minute', 0, 59, 1, ''),
@@ -639,7 +639,8 @@ export function itemPanels(ui) {
     const B = S().birth;
     return [...head('Letter & layout', 'The big letter, and where the cards go on it.'),
       sec('Letter', row('Letter', selectBox('birth.letter', LETTERS)), row('Font', fontButton('birth.font', 'M', 'birth.letter')),
-        slider('Height', 'birth.height', 120, 400, 1, 'mm'), slider('Width', 'birth.stretch', 0.7, 1.8, 0.05, '×', { hint: 'Narrow letters such as I or J need more width to hold the cards.' }),
+        slider('Height', 'birth.height', 120, 400, 1, 'mm'), slider('Width', 'birth.stretch', 0.7, 1.8, 0.05, '×'),
+        toggle('Widen narrow letters', 'birth.autoWide', { hint: 'I, J and other narrow letters get wide enough to hold the cards.' }),
         slider('Boldness', 'birth.letterBold', 0, 0.15, 0.005, '', { hint: 'Bolder strokes leave more room for the cards.' }),
         slider('Corner rounding', 'birth.corner', 0, 15, 0.5, 'mm'), slider('Rim', 'birth.rim', 3, 20, 0.5, 'mm', { hint: 'The plain edge round the coloured field.' })),
       sec('Cards', slider('Card size', 'birth.cardSize', 0.5, 1.4, 0.05, '×', { hint: 'Each card shrinks a little by itself if it does not fit.' }),

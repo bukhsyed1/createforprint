@@ -102,7 +102,7 @@ export function defaultItems() {
       colors: ['#f7efe8', '#ee8fa6', '#d9486c', '#8e1f3f', '#c9a227', '#f2c230', '#4fa3e0'], printMode: 'noams',
     },
     birth: {
-      letter: 'M', font: 'titan-one', height: 220, letterBold: 0.04, stretch: 1, corner: 4, rim: 9,
+      letter: 'M', font: 'fredoka-700', height: 220, letterBold: 0.06, stretch: 1, autoWide: true, corner: 4, rim: 9,
       name: 'Mila', nameFont: 'pacifico', nameScale: 1, nameBold: 0.6, nameSpacing: 0, nameX: 0, nameY: 0, outlineW: 3.5,
       animal: 'teddy', animalSize: 1, animalX: 0, animalY: 0,
       day: 17, month: 11, year: 2026, hour: 11, minute: 41, timeFmt: '12', timeText: 'auto',
@@ -265,7 +265,7 @@ export const ITEM_TEMPLATES = [
   T('number', 'Shop sign', '🏪', 'Your logo or name over the opening hours.', { names: 'Corner Bakery', line2: 'Open 7am – 4pm', font: 'lobster', font2: 'fredoka-700', textH: 20, line2Ratio: 0.38, shape: 'square', corner: 10, border: 4, edgeW: 1.4, mount: 'keyhole', thick: 6, color: '#ffffff', textColor: '#c0392b', edge: 'line' }),
   T('number', 'Cut-out number', '🔢', 'Just the digits, cut out round their outline, with screw ears.', { names: '9', line2: '', shape: 'cutout', textH: 120, font: 'anton', border: 4, edge: 'none', color: '#2f3640', textColor: '' }),
   T('birth', 'Teddy birth sign', '🧸', 'A big M with a teddy, the name across the bottom, and cards for the date, time, length and weight.', {}),
-  T('birth', 'Bunny birth sign', '🐰', 'A rounded letter with a bunny, in soft pink and grey.', { letter: 'A', name: 'Ava', animal: 'bunny', font: 'fredoka-700', letterBold: 0.07, colors: ['#fbf3f1', '#f4c9cf', '#b9b2b7', '#5b4a55'] }),
+  T('birth', 'Bunny birth sign', '🐰', 'A rounded letter with a bunny, in soft pink and grey.', { letter: 'A', name: 'Ava', animal: 'bunny', colors: ['#fbf3f1', '#f4c9cf', '#b9b2b7', '#5b4a55'] }),
   T('birth', 'Elephant birth sign', '🐘', 'A letter in sage and grey with a little elephant.', { letter: 'L', name: 'Leo', animal: 'elephant', colors: ['#f4f1ea', '#c9d6c0', '#9aa3ab', '#38423d'], stretch: 1.25 }),
   T('birth', 'Birth night light', '🌙', 'The letter as a night light: a thin face that glows, on a hollow tray for LED lights.', { style: 'light', letter: 'N', name: 'Noah', animal: 'lamb', colors: ['#fbf7ee', '#d9c4a5', '#d0c2ae', '#4a3a2c'] }),
   T('layered', 'My wife, forever', '💍', 'Script words in a lace-edged oval, with cut-lace flowers and butterflies and little hearts in four layers.', {}),
