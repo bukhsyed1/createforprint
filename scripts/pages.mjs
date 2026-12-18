@@ -41,9 +41,9 @@ for (const [id, p] of Object.entries(PAGES)) {
 const { PRODUCTS } = await import('../src/items.js');
 // the products in three headed groups, so the list reads in sets instead of one long grid
 const GROUPS = [
-  ['Signs and lights', ['sign', 'layered', 'birth', 'number', 'lamp']],
-  ['For the home and desk', ['organizer', 'shelf', 'pot', 'rain', 'bookend']],
-  ['Small gifts and tags', ['keychain', 'magnet', 'pettag', 'plant', 'gift', 'party']],
+  ['Signs and lights', ['sign', 'layered', 'birth', 'number', 'lamp', 'secret', 'projector']],
+  ['For the home and desk', ['organizer', 'shelf', 'pot', 'rain', 'sprinkler', 'bookend']],
+  ['Small gifts and tags', ['keepsake', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'party']],
 ];
 const grouped = new Set(GROUPS.flatMap(g => g[1]));
 const rest = Object.keys(PAGES).filter(id => !grouped.has(id));

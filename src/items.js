@@ -1,9 +1,9 @@
 // The personalised products besides the sign and the lamp. Each keeps its own design in state[id],
 // so switching between products never loses a design. Pure data: used by the app and the worker.
 
-export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'number', 'layered', 'party', 'birth', 'rain'];
+export const ITEM_IDS = ['organizer', 'shelf', 'pot', 'bookend', 'keychain', 'magnet', 'pettag', 'plant', 'gift', 'number', 'layered', 'party', 'birth', 'rain', 'keepsake', 'secret', 'projector', 'sprinkler'];
 // flat plaques built by one builder: they share every design, shape, edge, colour and print option
-export const PLAQUES = ['magnet', 'pettag', 'plant', 'gift', 'number'];
+export const PLAQUES = ['magnet', 'pettag', 'plant', 'gift', 'number', 'keepsake'];
 export const isItem = p => ITEM_IDS.includes(p);
 
 // Every product the app makes, in the order the product picker shows them.
@@ -23,13 +23,17 @@ export const PRODUCTS = {
   layered:   { label: 'Layered plaque', short: 'Layered', emo: '🧁', desc: 'Your words in a heart, circle or arch, built up in stacked colour layers with little motifs, like a papercut shadow box.' },
   number:    { label: 'House & shop numbers', short: 'Number', emo: '🏠', desc: 'A house number or shop sign with a street or business name, with screw holes, keyhole slots or a yard stake.' },
   birth:     { label: 'Birth sign', short: 'Birth sign', emo: '🧸', desc: 'A big first letter with the baby\'s name, a little animal, and the date, time, length and weight of the birth.' },
+  keepsake:  { label: 'Keepsake capsule', short: 'Keepsake', emo: '💎', desc: 'A keychain or pendant that seals something real inside: the printer pauses, you drop in a coin, a tooth or a pressed flower, and it prints the lid over it.' },
+  secret:    { label: 'Secret message lamp', short: 'Secret lamp', emo: '🤫', desc: 'A plain white panel by day. Switch the light on and your message glows through it.' },
+  projector: { label: 'Ceiling name projector', short: 'Projector', emo: '📽️', desc: 'Stand it over a phone torch in a dark room and a name appears on the ceiling.' },
+  sprinkler: { label: 'Bottle watering cap', short: 'Watering cap', emo: '🚿', desc: 'A cap for an ordinary drinks bottle that sprinkles water through a rose of tiny holes: a heart, a letter or rain.' },
   party:     { label: 'Cake topper & party set', short: 'Party', emo: '🎂', desc: 'A cake topper, place cards and table numbers in one matching style, for birthdays and weddings.' },
 };
 
 // a short file name for the current item: "organizer_Karsyn"
 export function itemTitle(st) {
   const o = st[st.product] || {};
-  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : st.product === 'birth' ? o.name : st.product === 'magnet' || st.product === 'layered' ? o.line1 : PLAQUES.includes(st.product) ? (o.names || '').split('\n')[0] : o.text;
+  const words = st.product === 'bookend' ? `${o.left}_${o.right}` : st.product === 'keychain' ? (o.names || '').split(/[\n,]+/)[0] : st.product === 'party' ? o.topMain : st.product === 'birth' ? o.name : st.product === 'secret' || st.product === 'projector' ? o.line1 : st.product === 'sprinkler' ? o.holes : st.product === 'magnet' || st.product === 'layered' ? o.line1 : PLAQUES.includes(st.product) ? (o.names || '').split('\n')[0] : o.text;
   return (st.product + '_' + (words || '').trim()).replace(/\W+/g, '_').replace(/_+$/, '');
 }
 
@@ -45,6 +49,7 @@ const plaque = patch => ({
   mount: 'none', holeAt: 'top', holeD: 4.5, holeRim: 2.4, holeIn: false, stakeL: 80, stakeW: 8, stakes: 0, screwD: 4, headD: 8, shankD: 4,
   magnet: 'inside', magD: 10, magT: 2, magN: 0, seal: 2, tol: 0.15,
   back: '', backH: 4, backFont: 'fredoka-700', backDepth: 0.6,
+  braille: false, brailleText: '', brailleCaps: false,
   logo: null, logoW: 30, logoOpt: { threshold: 0.5, invert: false, detail: 0.6 }, pocket: 1.2, pocketTol: 0.1,
   color: '#ffffff', textColor: '', iconColor: '', edgeColor: '', printMode: 'noams',
   ...patch,
@@ -127,6 +132,21 @@ export function defaultItems() {
       colors: ['#c6dff3', '#f7c6d3', '#8db8e0', '#4a6a96'], cardColor: '#fdf7f9',
       printMode: 'fit', pocket: 1.2, pocketTol: 0.1,
     },
+    keepsake: plaque({ names: 'Mila', line2: '2026', font: 'pacifico', font2: 'fredoka-700', textH: 8, line2Ratio: 0.55, shape: 'circle', border: 3, edge: 'line', edgeW: 1, thick: 4.4, raise: 0.8, mount: 'hole', holeAt: 'top', holeD: 4.5,
+      treasure: 'us1c', tD: 20, tT: 2, tW: 30, tH: 20, tTol: 0.3, floorL: 3, roof: 1.2, window: true, lip: 2, color: '#f6efe6', textColor: '#c98b6b', printMode: 'noams' }),
+    secret: {
+      shape: 'rect', w: 160, h: 110, corner: 12, border: 8, depth: 40, wall: 2.4, faceT: 2.4, show: 0.6,
+      line1: 'Sweet dreams', line2: 'love you to the moon', font: 'pacifico', font2: 'fredoka-700', textH: 18, line2Ratio: 0.42, spacing: 0, bold: 0.3, icon: 'moon', iconSize: 1, textY: 0,
+      back: 'cable', holeD: 8, puckD: 70, color: '#ffffff', trayColor: '#c6dff3', printMode: 'fit',
+    },
+    projector: {
+      line1: 'Ava', line2: '', font: 'titan-one', font2: 'fredoka-700', line2Ratio: 0.45, spacing: 0.5, bold: 0, icon: 'none', iconSize: 1, textScale: 1,
+      dia: 70, height: 80, wall: 2, topT: 1.6, stars: 8, side: 14, sideSize: 5, seed: 1, color: '#2f3640', printMode: 'fit',
+    },
+    sprinkler: {
+      rose: 46, faceT: 1.6, skirt: 11.5, capWall: 2, clr: 0.35, grip: true,
+      holes: 'heart', holeD: 1.2, holeN: 40, seed: 1, letter: 'A', color: '#4fa3e0', printMode: 'fit',
+    },
     party: {
       topper: true, topSmall: 'Happy Birthday', topMain: 'Emma', topW: 150, prongs: 2, prongLen: 60,
       cards: false, names: 'Olivia\nNoah\nAva\nLiam', cardH: 12,
@@ -152,6 +172,10 @@ export const ITEM_SIZE = {
   layered:   { label: 'Height of the first line', dim: null, range: [10, 80], keys: [['textH', 10, 80], ['decoSize', 5, 50], ['room', 4, 60]] },
   number:    { label: 'Height of the numbers', dim: null, range: [20, 200], keys: [['textH', 20, 200]] },
   rain:      { label: 'Height of the pot', dim: null, range: [40, 250], keys: [['height', 40, 250], ['dia', 40, 220], ['textH', 5, 120], ['cloudW', 80, 300], ['cloudGap', 20, 200], ['corner', 2, 80]] },
+  keepsake:  { label: 'Height of a capital letter', dim: null, range: [4, 30], keys: [['textH', 4, 30]] },
+  secret:    { label: 'Width of the lamp', dim: null, range: [60, 300], keys: [['w', 60, 300], ['h', 50, 300], ['textH', 4, 80]] },
+  projector: { label: 'Width of the projector', dim: null, range: [40, 120], keys: [['dia', 40, 120]] },
+  sprinkler: { label: 'Width of the rose', dim: null, range: [32, 90], keys: [['rose', 32, 90]] },
   birth:     { label: 'Height of the letter', dim: null, range: [120, 400], keys: [['height', 120, 400]] },
   party:     { label: 'Width of the cake topper', dim: null, range: [60, 260], keys: [['topW', 60, 260], ['cardH', 6, 30], ['tableH', 20, 120]] },
 };
@@ -295,6 +319,20 @@ export const ITEM_TEMPLATES = [
   T('birth', 'Bunny birth sign', '🐰', 'A rounded letter with a bunny, in soft pink and grey.', { letter: 'A', name: 'Ava', animal: 'bunny', colors: ['#fbf3f1', '#f4c9cf', '#b9b2b7', '#5b4a55'], cardColor: '' }),
   T('birth', 'Elephant birth sign', '🐘', 'A letter in sage and grey with a little elephant.', { letter: 'L', name: 'Leo', animal: 'elephant', colors: ['#f4f1ea', '#c9d6c0', '#9aa3ab', '#38423d'], stretch: 1.25, cardColor: '' }),
   T('birth', 'Birth night light', '🌙', 'The letter as a night light: a thin face that glows, on a hollow tray for LED lights.', { style: 'light', letter: 'N', name: 'Noah', animal: 'lamb', colors: ['#fbf7ee', '#d9c4a5', '#d0c2ae', '#4a3a2c'], cardColor: '' }),
+  T('keepsake', 'Birth-year coin keychain', '🪙', 'A round keychain with a penny from the year the baby was born sealed inside, and a window on the back to see it.', {}),
+  T('keepsake', 'Baby tooth pendant', '🦷', 'A heart pendant with a little pocket for the first tooth.', { names: 'Leo', line2: 'first tooth', shape: 'heart', treasure: 'tooth', window: false, color: '#ffffff', textColor: '#6fa8dc', font: 'fredoka-700', textH: 7 }),
+  T('keepsake', 'Pressed flower tag', '🌸', 'A rounded tag that seals a pressed flower or a lock of hair, with a window on the back.', { names: 'Grandma', line2: 'always with us', shape: 'square', corner: 6, treasure: 'rect', tW: 30, tH: 22, tT: 1, window: true, lip: 2.5, font: 'great-vibes', textH: 10, color: '#e8e1f0', textColor: '#7a5c99' }),
+  T('keepsake', 'Pet memory tag', '🐾', 'A bone tag that holds a little fur, with the pet\'s name on the front.', { names: 'Biscuit', line2: '', shape: 'bone', treasure: 'rect', tW: 28, tH: 12, tT: 1.2, window: false, holeAt: 'left', font: 'titan-one', textH: 8, color: '#8a5a3c', textColor: '#f5f0e6' }),
+  T('secret', 'Goodnight lamp', '🌙', 'A white panel that shows Sweet dreams and a moon only when the light is on.', {}),
+  T('secret', 'Anniversary heart', '💗', 'A heart lamp with a line only the two of you know.', { shape: 'heart', w: 170, h: 150, line1: 'Still you', line2: 'since 2014', icon: 'none', font: 'great-vibes', textH: 24, trayColor: '#e8505b', back: 'puck' }),
+  T('secret', 'Cloud night light', '☁️', 'A cloud that lights up with a child\'s name and stars.', { shape: 'cloud', w: 180, h: 110, line1: 'Mila', line2: '', icon: 'star', font: 'fredoka-700', textH: 26, trayColor: '#f7c6d3' }),
+  T('projector', 'Name on the ceiling', '📽️', 'A name and a sky of stars on the ceiling, from a phone torch.', {}),
+  T('projector', 'Moon and name', '🌙', 'A moon over the name, and diamonds of light round the walls.', { line1: 'Leo', icon: 'moon', stars: 4, side: 20, color: '#1f4e79' }),
+  T('projector', 'Wedding monogram', '💍', 'Two initials and a heart, thrown on the ceiling at the first dance.', { line1: 'S & J', font: 'playfair-display-700', icon: 'heart', stars: 0, side: 0, dia: 80, color: '#f5f0e6' }),
+  T('sprinkler', 'Heart rain cap', '💗', 'Waters the plants in a heart of drops.', {}),
+  T('sprinkler', 'Initial watering cap', '🅰️', 'The drops fall in the shape of a letter.', { holes: 'letter', letter: 'M', holeD: 1.1, color: '#7ec850' }),
+  T('sprinkler', 'Gentle seedling rose', '🌱', 'A wide rose with many fine holes, gentle enough for seedlings.', { rose: 60, holes: 'scatter', holeD: 0.9, holeN: 90, color: '#f2c230' }),
+  T('number', 'Braille door sign', '⠿', 'A room name with braille under it, for an office, a classroom or a grandparent\'s door.', { names: 'Toilets', line2: '', font: 'fredoka-700', textH: 22, shape: 'square', corner: 4, border: 8, mount: 'screws', braille: true, color: '#2f3640', textColor: '#ffffff' }),
   T('layered', 'My wife, forever', '💍', 'Script words in a lace-edged oval, with cut-lace flowers and butterflies and little hearts in four layers.', {}),
   T('layered', 'Best Dad circle', '🏅', 'Bold words in a circle with stars and trophies.', { tuck: false, line1: 'DAD', line2: 'the best', line2At: 'above', line2Shift: 0, font: 'bowlby-one', font2: 'pacifico', textH: 30, line2Ratio: 0.45, bold: 0, shape: 'circle', decos: [{ type: 'star', layers: 1, size: 0.9 }, { type: 'trophy', layers: 2, size: 1 }, { type: 'sparkle', layers: 3, size: 0.6 }], count: 18, colors: ['#f5f0e6', '#4fa3e0', '#2f3640', '#f2c230', '#e8505b'] }),
   T('layered', 'Happy birthday circle', '🎈', 'A name in a circle with balloons, stars and gifts.', { tuck: false, line1: 'Emma', line2: 'Happy Birthday', line2At: 'above', line2Shift: 0, font: 'titan-one', font2: 'pacifico', textH: 28, line2Ratio: 0.4, bold: 0, shape: 'circle', decos: [{ type: 'balloon', layers: 1, size: 1.1 }, { type: 'star', layers: 2, size: 0.7 }, { type: 'gift', layers: 3, size: 0.9 }], count: 18, colors: ['#ffffff', '#f2c230', '#4fa3e0', '#e8505b', '#9b6dd6'] }),

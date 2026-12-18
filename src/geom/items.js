@@ -5,6 +5,7 @@ import { warnFix } from './build.js';
 import { MOTIFS, makeMotif, motifAt } from './motifs.js';
 import { LACE, makeLace } from './lace.js';
 import { createBirth } from './birth.js';
+import { createExtras } from './extras.js';
 
 
 // column-major 4×4 rotations (exact for multiples of 90°)
@@ -25,7 +26,7 @@ const ALONG_X = [0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1];
 // Bookend face: (u, v, w) -> (x = -w, y = -u, z = v), so it reads correctly from the left end of the row.
 const SIDE = [0, -1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0, 1];
 
-const PLAQUES = ['magnet', 'pettag', 'plant', 'gift', 'number'];
+const PLAQUES = ['magnet', 'pettag', 'plant', 'gift', 'number', 'keepsake'];
 export function createItemBuilder(M, textCS) {
   const { CrossSection: CS, Manifold: MF } = M;
   const EMPTY = () => new CS([]);
@@ -1080,7 +1081,39 @@ export function createItemBuilder(M, textCS) {
   // Fridge magnets, pet tags, plant labels, gift tags and house or shop numbers share one builder: a flat
   // plaque with raised text, a monogram, an icon or a logo, and a way to hang or fix it (a magnet, a ring
   // hole, a stake, screw holes or keyhole slots). The new products take a list of names, one plaque each.
-  const PLAQUE_WORD = { magnet: 'Magnet', pettag: 'Pet tag', plant: 'Plant label', gift: 'Gift tag', number: 'Number plaque' };
+  const PLAQUE_WORD = { magnet: 'Magnet', pettag: 'Pet tag', plant: 'Plant label', gift: 'Gift tag', number: 'Number plaque', keepsake: 'Keepsake' };
+  // Braille (uncontracted): dots 1-2-3 down the left of a cell, 4-5-6 down the right
+  const BRAILLE = { a: [1], b: [1, 2], c: [1, 4], d: [1, 4, 5], e: [1, 5], f: [1, 2, 4], g: [1, 2, 4, 5], h: [1, 2, 5], i: [2, 4], j: [2, 4, 5], k: [1, 3], l: [1, 2, 3], m: [1, 3, 4], n: [1, 3, 4, 5], o: [1, 3, 5], p: [1, 2, 3, 4], q: [1, 2, 3, 4, 5], r: [1, 2, 3, 5], s: [2, 3, 4], t: [2, 3, 4, 5], u: [1, 3, 6], v: [1, 2, 3, 6], w: [2, 4, 5, 6], x: [1, 3, 4, 6], y: [1, 3, 4, 5, 6], z: [1, 3, 5, 6], '.': [2, 5, 6], ',': [2], '-': [3, 6], "'": [3], '!': [2, 3, 5], '?': [2, 3, 6], ':': [2, 5], ';': [2, 3], '/': [3, 4], '&': [1, 2, 3, 4, 6] };
+  const DIGIT = '1234567890';
+  // dot centres (mm) of a line of braille, top-left cell at (0, 0); standard sign spacing
+  function brailleDots(str, caps) {
+    const cells = []; let num = false;
+    for (const ch of String(str || '')) {
+      if (ch === ' ' || ch === '\n') { cells.push([]); num = false; continue; }
+      const di = DIGIT.indexOf(ch);
+      if (di >= 0) { if (!num) cells.push([3, 4, 5, 6]); num = true; cells.push(BRAILLE['abcdefghij'[di]]); continue; }
+      const lo = ch.toLowerCase();
+      if (!BRAILLE[lo]) continue;
+      if (num && 'abcdefghij'.includes(lo)) cells.push([5, 6]); // letter sign: this is a letter, not a digit
+      num = false;
+      if (caps && ch !== lo) cells.push([6]);
+      cells.push(BRAILLE[lo]);
+    }
+    const dots = [];
+    cells.forEach((c, i) => { for (const d of c) dots.push([i * 6.2 + (d > 3 ? 2.5 : 0), -((d - 1) % 3) * 2.5]); });
+    return { dots, w: cells.length ? (cells.length - 1) * 6.2 + 2.5 : 0 };
+  }
+  // the keepsake's pocket, round coins first; the size is the object's, the pocket a little bigger
+  const COINS = { us1c: [19.05, 1.52], us5c: [21.21, 1.95], us10c: [17.91, 1.35], us25c: [24.26, 1.75], us50c: [30.61, 2.15], uk1p: [20.3, 1.65], uk2p: [25.9, 2.03], gbp1: [23.43, 2.8], eu1c: [16.25, 1.67], eu1: [23.25, 2.33], eu2: [25.75, 2.2], tooth: [10, 6] };
+  function keepPocket(G) {
+    const tol = Math.max(0.1, G.tTol ?? 0.3), k = G.treasure || 'us1c';
+    let cs, t;
+    if (COINS[k]) { cs = CS.circle(COINS[k][0] / 2 + tol, 96); t = COINS[k][1]; }
+    else if (k === 'rect') { cs = roundRect(Math.max(4, G.tW || 30) + 2 * tol, Math.max(4, G.tH || 20) + 2 * tol, 1.5); t = G.tT || 1.5; }
+    else if (k === 'heart') { let h = motifCS('heart'); const hb = bnd(h); h = h.translate([-hb.cx, -hb.cy]).scale(Math.max(6, G.tW || 26) / hb.w); cs = h.offset(tol, 'Round'); t = G.tT || 1.5; }
+    else { cs = CS.circle(Math.max(3, G.tD || 20) / 2 + tol, 96); t = G.tT || 2; }
+    return { cs, t: Math.max(0.4, t) };
+  }
   const closing = (cs, r) => cs.offset(r, 'Round').offset(-r, 'Round');
   const bnd = cs => { const b = cs.bounds(); return { ...b, w: b.max[0] - b.min[0], h: b.max[1] - b.min[1], cx: (b.min[0] + b.max[0]) / 2, cy: (b.min[1] + b.max[1]) / 2 }; };
   // ---------------------------------------------------------------- rain cloud planter
@@ -1109,7 +1142,7 @@ export function createItemBuilder(M, textCS) {
     let c = CS.union([base, ...S.lobes.map(([x, y, r]) => CS.circle(r, 96).translate([x, y])), ...extra]).intersect(CS.square([2, 2]).translate([-1, 0]));
     const b = bnd(c); return c.translate([-b.cx, 0]).scale(w / b.w);
   }
-  function rainHoles(kind, area, d, n, seed, letter) {
+  function rainHoles(kind, area, d, n, seed, letter, pitch) {
     const b = bnd(area), dot = CS.circle(d / 2, 16), out = [];
     if (isEmpty(area)) return EMPTY();
     if (kind === 'grid' || kind === 'ring') {
@@ -1122,7 +1155,7 @@ export function createItemBuilder(M, textCS) {
       let sh = kind === 'heart' ? CS.union(makeMotif(CS, 'heart').map(l => l.cs)) : txtCap('fredoka-700', (letter || 'A').slice(0, 1).toUpperCase(), 10);
       if (isEmpty(sh)) sh = CS.circle(5, 32);
       const sb = bnd(sh), k = Math.min(b.w, b.h) * 0.8 / Math.max(sb.w, sb.h); sh = sh.translate([-sb.cx, -sb.cy]).scale(k).translate([b.cx, b.cy]);
-      const step = Math.max(d * 2.6, 4.5);
+      const step = pitch || Math.max(d * 2.6, 4.5);
       for (let y = b.min[1]; y < b.max[1]; y += step) for (let x = b.min[0]; x < b.max[0]; x += step) if (!isEmpty(sh.offset(-d * 0.3).intersect(CS.circle(0.2, 6).translate([x, y])))) out.push([x, y]);
     } else { // scattered like rain: random, kept apart
       let sd = ((seed | 0) * 7919 + 13) % 2147483647 || 1; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
@@ -1403,6 +1436,7 @@ export function createItemBuilder(M, textCS) {
         const pc = { id: P + n, label: name, parts: mv(d.parts), R: I4, explode: [0, 0, 0] };
         if (d.layers) pc.layers = d.layers;
         if (d.magnetZ) pc.magnetZ = d.magnetZ;
+        if (d.pauseNote) pc.pauseNote = d.pauseNote;
         pc.magnets = d.magnets;
         pieces.push(pc);
         d.keys.forEach((k, j) => pieces.push({ id: `${P}${n}-key${j}`, label: `${name} ${k.label}`, parts: mv([{ label: k.label.replace(/ \(.*/, ''), color: k.color, solid: k.solid }]), R: I4, explode: [0, 0, 10], glued: true, pressIn: k.pressIn }));
@@ -1476,18 +1510,31 @@ export function createItemBuilder(M, textCS) {
     }
     [text, icon] = centre(text, icon);
     let top = CS.union([text, icon].filter(c => !isEmpty(c)));
+    // a line of braille under the design, at the standard size, the same words as the sign unless typed
+    let dots = [];
+    if (G.braille && P !== 'magnet') {
+      const br = brailleDots(String(G.brailleText || '').trim() || [G.line1, G.line2].filter(Boolean).join(' '), G.brailleCaps);
+      if (br.dots.length) {
+        const tb = isEmpty(top) ? { min: [0, 0], max: [0, 0], cx: 0 } : bnd(top);
+        dots = br.dots.map(([x, y]) => [x - br.w / 2 + tb.cx, y + tb.min[1] - 9]);
+        top = top.add(CS.union(dots.map(p => CS.circle(0.8, 16).translate(p))));
+      }
+    }
     if (G.kind === 'logo' && !logoCS(G.logo)) warnFix(W, 'Upload your logo on the Design tab (PNG, JPG or SVG).', null);
     if (isEmpty(top)) { warnFix(W, P === 'magnet' ? 'Type a name or pick an icon.' : 'Type a name or a number.', null); return null; }
-    { const b = bnd(top); top = top.translate([-b.cx, -b.cy]); text = isEmpty(text) ? text : text.translate([-b.cx, -b.cy]); icon = isEmpty(icon) ? icon : icon.translate([-b.cx, -b.cy]); }
+    { const b = bnd(top); top = top.translate([-b.cx, -b.cy]); text = isEmpty(text) ? text : text.translate([-b.cx, -b.cy]); icon = isEmpty(icon) ? icon : icon.translate([-b.cx, -b.cy]); dots = dots.map(p => [p[0] - b.cx, p[1] - b.cy]); }
+    const keep = P === 'keepsake' ? keepPocket(G) : null, keepNeed = keep ? keep.cs.offset(2.4, 'Round') : null;
     const tb0 = bnd(top), bd = G.border, edgeRoom = G.edge === 'none' ? 0 : G.edge === 'line' ? G.edgeW + 1.2 : G.edgeW * 2.4 + 2;
     const pad = bd + edgeRoom;
     // screw holes sit either side of the design, so the shape grows sideways to hold them
     const sr = (G.screwD || 4) / 2 + 0.2, sx = mount === 'screws' ? tb0.w / 2 + sr + Math.max(3, bd) : 0;
     const tb = mount === 'screws' ? { ...tb0, w: tb0.w + 4 * sr + 2 * Math.max(3, bd) } : tb0;
     const shapeOf = mount === 'screws' ? CS.union([top, CS.circle(sr + 1, 32).translate([-sx, 0]), CS.circle(sr + 1, 32).translate([sx, 0])]) : top;
-    let base = outlineAround(G, tb, pad, shapeOf, H);
+    const kb = keepNeed ? bnd(keepNeed) : null;
+    let base = outlineAround(G, kb ? { ...tb, w: Math.max(tb.w, kb.w - 2 * pad + 2), h: Math.max(tb.h, kb.h - 2 * pad + 2) } : tb, pad, shapeOf, H);
+    if (keepNeed && G.shape === 'cutout') base = fillHoles(closing(base.add(keepNeed), 3));
     if (G.shape !== 'cutout') { // a curved or pointed shape can still cut a corner of the design: grow it until everything clears the edge line
-      const need = top.offset(edgeRoom + 0.8, 'Round');
+      const need = keepNeed ? top.offset(edgeRoom + 0.8, 'Round').add(keepNeed) : top.offset(edgeRoom + 0.8, 'Round');
       const bh = bnd(base).h, dys = G.shape === 'heart' ? [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, 6, 7, 8, 9, 10, 11, 12].map(k => k * 0.025 * bh) : [0]; // a heart can also sit higher, so the design clears its notch
       for (let i = 0; i < 40; i++) {
         const b1 = i ? base.scale(1.03 ** i) : base, dy = dys.find(d => need.subtract(b1.translate([0, d])).area() <= 0.05);
@@ -1584,9 +1631,16 @@ export function createItemBuilder(M, textCS) {
     let need = (magMode === 'tape' || !spots.length ? 0.8 : z0 + cavH + 0.8) + (dp > 0.2 ? dp : 0);
     if (keyAt.length) need = Math.max(need, kA + kB + 1.2 + (dp > 0.2 ? dp : 0));
     if (mount === 'screws') need = Math.max(need, sr * 1.2 + 1.6);
+    const kz0 = keep ? Math.max(2, G.floorL | 0 || 3) * lh : 0, kcav = keep ? onLayer(keep.t + 0.2) : 0;
+    if (keep) need = Math.max(need, kz0 + kcav + Math.max(0.8, onLayer(G.roof || 1.2)) + (dp > 0.2 ? dp : 0));
     const thick = Math.max(thick0, onLayer(need));
     let body = base.subtract(holes2D).extrude(thick);
     if (spots.length) body = body.subtract(MF.union(spots.map(p => MF.cylinder(cavH + (magMode === 'inside' ? 0 : 0.01), mr, mr, 48).translate([p[0], p[1], z0 - (magMode === 'inside' ? 0 : 0.01)]))));
+    if (keep) { // the keepsake's pocket: the printer pauses before the layer that closes it
+      body = body.subtract(keep.cs.extrude(kcav).translate([0, 0, kz0]));
+      if (G.window) { const win = keep.cs.offset(-Math.max(1.2, G.lip || 2), 'Round'); if (!isEmpty(win)) body = body.subtract(win.extrude(kz0 + 0.02).translate([0, 0, -0.01])); }
+    }
+    if (dots.length) body = body.add(MF.union(dots.map(p => MF.sphere(0.75, 20).scale([1, 1, 0.9]).translate([p[0], p[1], thick]))));
     if (screwAt.length) { // countersunk from the front: it widens upwards, so it prints without supports
       const cs = Math.min(sr * 1.1, thick - 1);
       body = body.subtract(MF.union(screwAt.map(p => MF.cylinder(cs + 0.02, sr, sr * 2.1, 40).translate([p[0], p[1], thick - cs]))));
@@ -1631,6 +1685,7 @@ export function createItemBuilder(M, textCS) {
       out.layers = bands.filter((b, j) => !j || b.color !== bands[j - 1].color);
     }
     if (magMode === 'inside' && spots.length) out.magnetZ = +(z0 + cavH).toFixed(3);
+    if (keep) { out.magnetZ = +(kz0 + kcav).toFixed(3); out.magnets = 1; out.pauseNote = 'Put your keepsake in'; }
     const fb = bnd(base);
     out.b = fb; out.w = fb.w; out.h = fb.h;
     return out;
@@ -1816,7 +1871,7 @@ export function createItemBuilder(M, textCS) {
   }
 
   // ---------------------------------------------------------------- build + lay out on plates
-  let birthB = null;
+  let birthB = null, extrasB = null;
   function build(st) {
     const t0 = performance.now();
     const W = [], product = st.product, it = st[product];
@@ -1829,6 +1884,7 @@ export function createItemBuilder(M, textCS) {
     else if (product === 'party') pieces = party(it, W);
     else if (PLAQUES.includes(product)) pieces = plaque(it, W, product);
     else if (product === 'layered') pieces = layered(it, W);
+    else if (product === 'secret' || product === 'projector' || product === 'sprinkler') pieces = (extrasB ||= createExtras({ CS, MF, txt, txtCap, roundRect, fillHoles, onLayer, I4, EMPTY, isEmpty, bnd, motifCS, cloudShape, rainHoles }))[product](it, W);
     else if (product === 'birth') pieces = (birthB ||= createBirth({ CS, MF, txt, txtCap, roundRect, fillHoles, colourParts, onLayer, I4, EMPTY, isEmpty, bnd, spotsIn })).birth(it, W, st);
     else pieces = keychain(it, W);
     pieces = pieces.filter(p => p.parts.length);
@@ -1902,9 +1958,9 @@ export function createItemBuilder(M, textCS) {
       const print = mul(T, x.R);
       if (pc.parts.length > 1 && !pc.layers) ams = Math.max(ams, pc.parts.length);
       if (pc.layers) result.pauses[x.plate] = pc.layers; // pieces on one plate share their layer colours
-      if (pc.magnetZ) (result.magnetPauses ||= {})[x.plate] = { z: pc.magnetZ, color: (pc.layers ? pc.layers[0].color : pc.parts[0].color).toLowerCase(), n: pc.magnets };
+      if (pc.magnetZ) (result.magnetPauses ||= {})[x.plate] = { z: pc.magnetZ, color: (pc.layers ? pc.layers[0].color : pc.parts[0].color).toLowerCase(), n: pc.magnets, note: pc.pauseNote || '' };
       result.pieces.push({
-        id: pc.id, label: pc.label, asm: { lamp: pc.explode }, splitDir: null, plate: x.plate, print, rot: 0, settings: pc.settings || null, layers: pc.layers || null, glued: !!pc.glued, magnets: pc.magnets || 0,
+        id: pc.id, label: pc.label, asm: { lamp: pc.explode }, splitDir: null, plate: x.plate, print, rot: 0, settings: pc.settings || null, layers: pc.layers || null, glued: !!pc.glued, magnets: pc.magnets || 0, noMark: !!pc.noMark,
         parts: pc.parts.map((p, k) => {
           const mesh = p.solid.getMesh(), np = mesh.numProp;
           let pos = mesh.vertProperties;

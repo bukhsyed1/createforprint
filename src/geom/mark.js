@@ -63,6 +63,7 @@ export function applyMark(M, textCS, result, { text, id }) {
   const wall = !result.lamp && result.view !== 'front';
   let marked = 0;
   for (const pc of result.pieces) {
+    if (pc.noMark) continue; // a piece whose every side shows, or lets light through (a lamp's face)
     const P = pc.print || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     const flipped = P[10] < 0;
     const solids = [];

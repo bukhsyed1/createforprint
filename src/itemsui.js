@@ -24,13 +24,17 @@ const TABS = {
   number:    [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['g_mount', '🔩', 'Mounting'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
   keychain:  [['k_names', '✍️', 'Names'], ['k_style', '🔑', 'Style'], ['k_colors', '🎨', 'Colours & decor'], ['printer', '🖨️', 'Printer']],
   birth:     [['bs_baby', '🧸', 'Baby'], ['bs_letter', '🔤', 'Letter & layout'], ['bs_colors', '🎨', 'Colours & style'], ['printer', '🖨️', 'Printer']],
+  keepsake:  [['g_design', '✍️', 'Design'], ['g_shape', '🔷', 'Shape & edge'], ['ks_pocket', '💎', 'Keepsake'], ['g_mount', '🪝', 'Ring hole'], ['g_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
+  secret:    [['sl_words', '✍️', 'Message'], ['sl_shape', '🔷', 'Shape & light'], ['sl_colors', '🎨', 'Colours'], ['printer', '🖨️', 'Printer']],
+  projector: [['pj_name', '✍️', 'Name'], ['pj_shape', '📽️', 'Projector'], ['pj_colors', '🎨', 'Colour'], ['printer', '🖨️', 'Printer']],
+  sprinkler: [['sp_cap', '🚿', 'Cap'], ['sp_holes', '💧', 'Holes'], ['sp_colors', '🎨', 'Colour'], ['printer', '🖨️', 'Printer']],
   party:     [['e_topper', '🎂', 'Cake topper'], ['e_cards', '🪑', 'Cards & tables'], ['e_style', '🎨', 'Style & colours'], ['printer', '🖨️', 'Printer']],
 };
 export const itemTabs = product => TABS[product];
 
 // lace first, then the one-colour decorations: each prints as one piece in one colour
 const DECOS = [...Object.keys(LACE), ...Object.keys(MOTIFS).filter(k => oneColor(k) && !LACE[k])];
-const PLAQUE_WORDS = { magnet: 'magnet', pettag: 'tag', plant: 'label', gift: 'tag', number: 'plaque' };
+const PLAQUE_WORDS = { magnet: 'magnet', pettag: 'tag', plant: 'label', gift: 'tag', number: 'plaque', keepsake: 'keepsake' };
 
 export function itemPanels(ui) {
   const { h, sec, hint, row, slider, toggle, segmented, selectBox, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg, set } = ui;
@@ -53,6 +57,9 @@ export function itemPanels(ui) {
       fit: 'The letter prints on its own. The cards, the clock, the name and the animal print flat as their own pieces, then press into pockets in the letter. Each piece changes colour by height: the printer pauses for a spool swap, or the AMS changes it.',
       noams: 'The whole sign prints in one go with one spool. Each colour is its own band of layers: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. About five swaps.',
       ams: 'The whole sign prints in one go and the AMS changes the colours by itself.' }),
+    secret: () => ({ fit: 'The face and the tray each print on their own plate, in their own colour.', noams: 'The face and the tray each print on their own plate, in their own colour.' }),
+    projector: () => ({ fit: 'One piece in one colour.', noams: 'One piece in one colour.' }),
+    sprinkler: () => ({ fit: 'One piece in one colour.', noams: 'One piece in one colour.' }),
     keychain: () => ({ noams: 'Each colour is its own layer, so every keychain prints in one go with one spool: the Bambu Studio file pauses the printer where the next colour starts, you swap the spool and press Resume. A decoration takes the name\'s colour.', ams: 'The AMS changes colours by itself, and a decoration can have its own colour.' }),
   };
   // the same choice as the name sign's "How it prints"; keychains and pots change colour by layer instead of pieces
@@ -526,7 +533,7 @@ export function itemPanels(ui) {
     const p = S().product, WORD = PLAQUE_WORDS[p];
     const G = S()[p];
     return [
-      ...head('Design', p === 'magnet' ? 'A name, a monogram or an icon with words. Everything is raised on the front.' : p === 'number' ? 'A number or a name, with an optional line under it: a street, opening hours or a phone number.' : 'A name, a monogram, an icon or your logo, raised on the front. Type a list to make a whole set.'),
+      ...head('Design', p === 'keepsake' ? 'A name and a date on the lid. The thing you seal inside goes in the Keepsake tab.' : p === 'magnet' ? 'A name, a monogram or an icon with words. Everything is raised on the front.' : p === 'number' ? 'A number or a name, with an optional line under it: a street, opening hours or a phone number.' : 'A name, a monogram, an icon or your logo, raised on the front. Type a list to make a whole set.'),
       howItPrints(p),
       sec('What it shows', cards(`${p}.kind`, { text: 'Name or text', monogram: 'Monogram', icon: 'Icon + text', logo: 'Your logo' }, id => emojiIcon({ text: '✍️', monogram: '🔠', icon: '⭐', logo: '🖼️' }[id])),
         p !== 'magnet' ? [row(p === 'number' ? 'Numbers or names' : 'Names', textArea(`${p}.names`, 4)),
@@ -546,6 +553,9 @@ export function itemPanels(ui) {
       ...lineSizes(p, 6, 60, 2, 'Off by default. Thin script fonts at small sizes print better a little bolder.'),
       p !== 'magnet' ? sec('On the back', textArea(`${p}.back`, 2), hint(p === 'pettag' ? 'Your phone number, an address or "If found, please call": cut into the back, up to 3 lines. It reads the right way round when the tag is turned over.' : 'Optional words cut into the back, up to 3 lines: a date, a message or your shop name.'),
         G.back ? [row('Font', fontButton(`${p}.backFont`, 'Aa', `${p}.back`)), slider('Letter height', `${p}.backH`, 2.5, 12, 0.5, 'mm'), slider('Depth', `${p}.backDepth`, 0.4, 1.2, 0.2, 'mm')] : null) : null,
+      p === 'number' ? sec('Braille', toggle('Add a line of braille', `${p}.braille`, { hint: 'Raised dots under the words at the standard sign size, so the sign can be read by touch.' }),
+        G.braille ? [row('Braille says', textInput(`${p}.brailleText`, { max: 40, placeholder: 'The same as the sign' })), toggle('Mark capital letters', `${p}.brailleCaps`),
+          hint('Letter-by-letter braille (Grade 1). Public signs in the US and UK usually use contracted braille (Grade 2): for those, type the contracted text here or check it with a braille reader. Print the dots with thin layers (0.12 mm) so they come out round.')] : null) : null,
       sec('Copies', slider(p === 'magnet' ? 'How many' : 'Copies of each', `${p}.copies`, 1, 30, 1, '', { hint: 'Copies share plates, as many as fit.' })),
     ];
   };
@@ -591,10 +601,10 @@ export function itemPanels(ui) {
   };
   P.g_mount = () => {
     const p = S().product, G = S()[p], W = PLAQUE_WORDS[p], m = G.mount;
-    const opts = { hole: 'Ring hole', stake: 'Stake', screws: 'Screw holes', keyhole: 'Keyhole slots', magnet: 'Magnet', none: 'Nothing (glue or tape)' };
+    const opts = p === 'keepsake' ? { hole: 'Ring hole', none: 'No hole' } : { hole: 'Ring hole', stake: 'Stake', screws: 'Screw holes', keyhole: 'Keyhole slots', magnet: 'Magnet', none: 'Nothing (glue or tape)' };
     const res = ui.result(), nm = res?.pieces?.[0]?.magnets ?? 0;
     return [
-      ...head({ pettag: 'Ring hole', plant: 'Stake', gift: 'Ribbon hole', number: 'Mounting' }[p], `How the ${W} hangs, stands or fixes in place.`),
+      ...head({ pettag: 'Ring hole', plant: 'Stake', gift: 'Ribbon hole', number: 'Mounting', keepsake: 'Ring hole' }[p], `How the ${W} hangs, stands or fixes in place.`),
       sec('How it hangs', cards(`${p}.mount`, opts, id => emojiIcon({ hole: '🪝', stake: '🌱', screws: '🔩', keyhole: '🔑', magnet: '🧲', none: '∅' }[id])),
         hint({ hole: 'A hole for a split ring, S-hook, ribbon or string.', stake: 'A pointed stake under it, to push into soil, a pot or a lawn.', screws: 'Two countersunk holes either side of the design: the screw heads sit flush with the front.', keyhole: 'Slots in the back that hang on screw heads, so nothing shows on the front.', magnet: 'Disc magnets hidden inside or in a pocket on the back.', none: 'A flat back for glue, double-sided tape or a frame.' }[m])),
       m === 'hole' ? sec('Ring hole', segmented(`${p}.holeAt`, { top: 'Top', left: 'Left', right: 'Right' }),
@@ -615,7 +625,7 @@ export function itemPanels(ui) {
     const p = S().product, WORD = PLAQUE_WORDS[p];
     const G = S()[p], ams = amsOn(p) || G.printMode === 'fit';
     return [...head('Colours', `The ${PLAQUE_WORDS[p]} in one colour, the raised design in another.`),
-      sec('Colours', row(p === 'magnet' ? 'Magnet' : p === 'number' ? 'Plaque' : p === 'plant' ? 'Label' : 'Tag', colorPicker(`${p}.color`)), row('Text', colorPicker(`${p}.textColor`, { allowNone: true, noneLabel: 'Same' })),
+      sec('Colours', row(p === 'magnet' ? 'Magnet' : p === 'number' ? 'Plaque' : p === 'plant' ? 'Label' : p === 'keepsake' ? 'Keepsake' : 'Tag', colorPicker(`${p}.color`)), row('Text', colorPicker(`${p}.textColor`, { allowNone: true, noneLabel: 'Same' })),
         ams && G.kind !== 'text' ? row(G.kind === 'monogram' ? 'Big letter' : G.kind === 'logo' ? 'Logo' : 'Icon', colorPicker(`${p}.iconColor`, { allowNone: true, noneLabel: 'Same' })) : null,
         ams && G.edge !== 'none' ? row('Edge', colorPicker(`${p}.edgeColor`, { allowNone: true, noneLabel: 'Same' })) : null,
         hint(G.printMode === 'fit' ? `Each colour that differs from the ${PLAQUE_WORDS[p]} prints as its own piece and presses into a pocket.` : ams ? AMS_HINT : 'Swapping by layer, the raised design is one colour: the edge and icon take the text\'s colour.')),
@@ -746,6 +756,100 @@ export function itemPanels(ui) {
     ];
   };
 
+  // ---------------- keepsake capsule
+  const KEEPS = { us1c: 'US penny', us5c: 'US nickel', us10c: 'US dime', us25c: 'US quarter', us50c: 'US half dollar', uk1p: 'UK 1p', uk2p: 'UK 2p', gbp1: 'UK £1', eu1c: '1 euro cent', eu1: '1 euro', eu2: '2 euros', tooth: 'Baby tooth', round: 'Round, my size', rect: 'Flat rectangle', heart: 'Heart' };
+  P.ks_pocket = () => {
+    const G = S().keepsake, k = G.treasure, coin = !['round', 'rect', 'heart', 'tooth'].includes(k);
+    return [...head('Keepsake', 'The pocket inside. The printer stops just before the layer that closes it: put your keepsake in and press Resume.'),
+      sec('What goes inside', cards('keepsake.treasure', KEEPS, id => emojiIcon(id === 'tooth' ? '🦷' : id === 'rect' ? '⬜' : id === 'heart' ? '💗' : id === 'round' ? '⚪' : '🪙'), 'four'),
+        coin ? hint('The pocket is cut for that coin, 0.3 mm wider all round. Old and worn coins vary: measure yours if it looks thick.') : null,
+        k === 'round' ? [slider('Width', 'keepsake.tD', 4, 60, 0.5, 'mm'), slider('Thickness', 'keepsake.tT', 0.4, 8, 0.1, 'mm')] : null,
+        k === 'rect' || k === 'heart' ? [slider('Width', 'keepsake.tW', 6, 80, 0.5, 'mm'), k === 'rect' ? slider('Height', 'keepsake.tH', 6, 80, 0.5, 'mm') : null, slider('Thickness', 'keepsake.tT', 0.4, 8, 0.1, 'mm', { hint: 'A pressed flower or a lock of hair: about 1 mm.' })] : null,
+        k === 'tooth' ? hint('A pocket 10 mm wide and 6 mm deep. Wrap the tooth in a scrap of tissue so it does not rattle.') : null,
+        slider('Room round it', 'keepsake.tTol', 0.1, 1, 0.05, 'mm')),
+      sec('Window', toggle('Window on the back', 'keepsake.window', { hint: 'A hole in the bottom layers, smaller than the keepsake, so you can see it from the back. The edge holds it in.' }),
+        G.window ? slider('Edge round the window', 'keepsake.lip', 1.2, 5, 0.1, 'mm') : null),
+      sec('Layers', slider('Layers under it', 'keepsake.floorL', 2, 8, 1, ''), slider('Lid over it', 'keepsake.roof', 0.8, 3, 0.2, 'mm', { hint: 'The first lid layer bridges over the keepsake. 1.2 mm or more keeps the name on top crisp.' })),
+    ];
+  };
+
+  // ---------------- secret message lamp
+  P.sl_words = () => {
+    const L = S().secret;
+    return [...head('Message', 'Cut into the back of a thin face. In daylight the front looks plain; with the light on, the words glow through.'),
+      sec('Words', row('First line', textInput('secret.line1', { max: 30 })), row('Second line', textInput('secret.line2', { max: 40, placeholder: 'Optional' })),
+        row('Font', fontButton('secret.font', 'Aa', 'secret.line1')), L.line2 ? row('Second line font', fontButton('secret.font2', 'Aa', 'secret.line2')) : null,
+        slider('Letter height', 'secret.textH', 6, 60, 0.5, 'mm'), L.line2 ? slider('Second line size', 'secret.line2Ratio', 0.25, 1, 0.01, '×') : null,
+        slider('Boldness', 'secret.bold', 0, 2, 0.1, 'mm', { hint: 'Bolder strokes let more light through.' }), slider('Up or down', 'secret.textY', -40, 40, 1, 'mm')),
+      sec('Icon above the words', cards('secret.icon', { none: 'None', moon: 'Moon', star: 'Star', heart: 'Heart', cloud: 'Cloud', sun: 'Sun', flower: 'Flower', paw: 'Paw' }, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
+        L.icon !== 'none' ? slider('Icon size', 'secret.iconSize', 0.4, 2.5, 0.05, '×') : null),
+      sec('How hidden', slider('Face thickness', 'secret.faceT', 1.6, 4, 0.2, 'mm'), slider('Left over the words', 'secret.show', 0.4, 1.2, 0.2, 'mm', { hint: 'Thinner shows the words brighter at night, but a little more by day. 0.6 mm (3 layers) in white PLA is nearly invisible in daylight.' })),
+    ];
+  };
+  P.sl_shape = () => {
+    const L = S().secret;
+    return [...head('Shape & light', 'The face and the tray behind it, and what lights it.'),
+      sec('Shape', cards('secret.shape', { rect: 'Rounded rectangle', arch: 'Arch', cloud: 'Cloud', circle: 'Circle', heart: 'Heart' }, id => emojiIcon({ rect: '⬜', arch: '⛪', cloud: '☁️', circle: '⚪', heart: '💗' }[id])),
+        slider('Width', 'secret.w', 60, 300, 1, 'mm'), slider('Height', 'secret.h', 50, 300, 1, 'mm'),
+        L.shape === 'rect' || L.shape === 'arch' ? slider('Corner rounding', 'secret.corner', 0, 40, 0.5, 'mm') : null,
+        slider('Border', 'secret.border', 2, 30, 0.5, 'mm', { hint: 'Plain space round the message.' }), hint('Round shapes are cut flat at the bottom so the lamp stands up.')),
+      sec('Tray', slider('Depth', 'secret.depth', 20, 100, 1, 'mm', { hint: 'Deeper spreads the light more evenly.' }), slider('Wall', 'secret.wall', 1.6, 4, 0.2, 'mm'),
+        cards('secret.back', { cable: 'Cable hole', puck: 'Puck light', open: 'Open back' }, id => emojiIcon({ cable: '🔌', puck: '🔆', open: '🪟' }[id])),
+        hint({ cable: 'A hole low in the back for a USB LED strip or battery fairy lights inside.', puck: 'A round hole in the back: a battery puck light pushes in from behind and shines inside. A remote-control puck is easiest to switch.', open: 'No back: stand it in front of a light, or hang it over one.' }[L.back]),
+        L.back === 'cable' ? slider('Hole size', 'secret.holeD', 4, 16, 0.5, 'mm') : null,
+        L.back === 'puck' ? slider('Puck light width', 'secret.puckD', 40, 120, 0.5, 'mm', { hint: 'Measure across your light; the hole is 0.6 mm wider.' }) : null),
+    ];
+  };
+  P.sl_colors = () => [...head('Colours', 'The face should be white or natural, so the light shows through. The tray can be any colour.'),
+    sec('Colours', row('Face', colorPicker('secret.color')), row('Tray', colorPicker('secret.trayColor', { allowNone: true, noneLabel: 'Same' })),
+      hint('Coloured or dark filament stops the light. White PLA works best for the face.'))];
+
+  // ---------------- ceiling name projector
+  P.pj_name = () => {
+    const J = S().projector;
+    return [...head('Name', 'Cut through the top of the tube, back to front, so its shadow reads the right way round on the ceiling.'),
+      sec('Words', row('Name', textInput('projector.line1', { max: 16 })), row('Second line', textInput('projector.line2', { max: 24, placeholder: 'Optional' })),
+        row('Font', fontButton('projector.font', 'Aa', 'projector.line1')), slider('Letter spacing', 'projector.spacing', -1, 4, 0.1, ''), slider('Size', 'projector.textScale', 0.5, 1.2, 0.01, '×'),
+        hint('Thick, rounded fonts work best. Letters with holes (A, O, B) keep their middles on thin bridges, like a stencil.')),
+      sec('Icon', cards('projector.icon', { none: 'None', moon: 'Moon', star: 'Star', heart: 'Heart', cloud: 'Cloud', paw: 'Paw', crown: 'Crown' }, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
+        J.icon !== 'none' ? slider('Icon size', 'projector.iconSize', 0.4, 2, 0.05, '×') : null),
+      sec('Stars', slider('Stars round the name', 'projector.stars', 0, 20, 1, ''), slider('Lights round the walls', 'projector.side', 0, 40, 1, '', { hint: 'Diamond holes in the side throw small lights round the room.' }),
+        J.side > 0 ? slider('Their size', 'projector.sideSize', 3, 10, 0.5, 'mm') : null,
+        h('div', { class: 'btnrow' }, btn('Shuffle', () => set('projector.seed', (J.seed | 0) + 1)))),
+    ];
+  };
+  P.pj_shape = () => {
+    const J = S().projector, big = Math.round((2000 + J.height) / J.height * 10) / 10;
+    return [...head('Projector', 'A tube that stands over your phone\'s torch, open at the bottom.'),
+      sec('Size', slider('Width', 'projector.dia', 40, 120, 1, 'mm'), slider('Height', 'projector.height', 30, 200, 1, 'mm', { hint: `A taller tube makes a smaller, sharper image. On a ceiling 2 m up, the name is about ${big} times its size on the disc.` }),
+        slider('Wall', 'projector.wall', 1.2, 4, 0.2, 'mm'), slider('Top thickness', 'projector.topT', 0.8, 3, 0.2, 'mm')),
+      sec('How to use it', hint('Switch off the room light, put your phone on its back with the torch on, and stand the tube over the torch. The torch is a small, bright point, so the letters come out sharp. A wide light such as a lamp or puck light blurs them.')),
+    ];
+  };
+  P.pj_colors = () => [...head('Colour', 'Dark filament blocks the light best; light colours glow a little.'), sec('Colour', row('Projector', colorPicker('projector.color')))];
+
+  // ---------------- bottle watering cap
+  P.sp_cap = () => {
+    const C = S().sprinkler;
+    return [...head('Cap', 'Screws onto an ordinary drinks bottle with the short modern neck (PCO 1881): most soda and water bottles. Turn the bottle over and it sprinkles.'),
+      sec('Rose', slider('Width of the rose', 'sprinkler.rose', 32, 90, 1, 'mm', { hint: '32 mm is a flat cap. Wider spreads the water further; the rose narrows to the cap at 45°, so it prints without supports.' }),
+        slider('Rose thickness', 'sprinkler.faceT', 1.2, 3, 0.2, 'mm')),
+      sec('Fit', slider('Thread clearance', 'sprinkler.clr', 0.1, 0.7, 0.05, 'mm', { hint: 'Too tight? Raise it. Too loose or leaking? Lower it. 0.35 mm suits most PLA and PETG prints.' }),
+        slider('Cap height', 'sprinkler.skirt', 8, 16, 0.5, 'mm'), toggle('Grip ribs', 'sprinkler.grip')),
+    ];
+  };
+  P.sp_holes = () => {
+    const C = S().sprinkler;
+    return [...head('Holes', 'How the water comes out.'),
+      sec('Pattern', cards('sprinkler.holes', { scatter: 'Rain', grid: 'Even', ring: 'Ring', heart: 'Heart', letter: 'Letter' }, id => emojiIcon({ scatter: '🌧️', grid: '⠿', ring: '◌', heart: '💗', letter: '🅰️' }[id])),
+        C.holes === 'letter' ? row('Letter', textInput('sprinkler.letter', { max: 1 })) : null,
+        slider('Hole size', 'sprinkler.holeD', 0.6, 3, 0.05, 'mm', { hint: 'About 1 mm gives a gentle shower. Clear a blocked hole with a needle.' }),
+        C.holes !== 'heart' && C.holes !== 'letter' ? slider('How many', 'sprinkler.holeN', 4, 150, 1, '') : null,
+        C.holes === 'scatter' ? h('div', { class: 'btnrow' }, btn('Shuffle', () => set('sprinkler.seed', (C.seed | 0) + 1))) : null),
+    ];
+  };
+  P.sp_colors = () => [...head('Colour', 'One piece in one colour.'), sec('Colour', row('Cap', colorPicker('sprinkler.color')))];
+
   // ---------------- printer & export (all items)
   const TIPS = {
     organizer: ['The box needs no supports. Letters that stand up (with an AMS, or one colour) get a few small snap-off supports where they overhang, such as the top of an S; glue-on letters print flat and need none.',
@@ -762,6 +866,10 @@ export function itemPanels(ui) {
     number: ['Prints face up with no supports; the screw holes are countersunk from the front and keyhole slots are cut into the back.', 'For outdoors use PETG or ASA: PLA fades and softens in direct sun. 4 walls and 25% infill make it stiff.', 'Use stainless steel screws so they do not rust onto the plaque.'],
     layered: ['Prints flat with no supports: every layer stands on the one below.', 'Thin script strokes print better a little bolder: try Boldness 0.3–0.6 mm.', 'Hang it on the keyhole slots or a ribbon, stand it in its stand, or lean it on a plate stand.'],
     birth: ['Prints flat with no supports. Fine writing on the cards comes out crisper with thin layers (0.12–0.16 mm) for the pieces.', 'With fit-together pieces, press the cards in first and the name and animal last; a drop of super glue makes them permanent.', 'A big solid letter takes a lot of filament: 2–3 walls and 10–15% infill are plenty.'],
+    keepsake: ['Prints face up with no supports. The first lid layer bridges over the keepsake, so keep it flat in the pocket.', 'When the printer pauses, put the keepsake in, check nothing sticks up, and press Resume. Do not move the plate.', 'A coin heats up under the nozzle: that is fine for PLA. Paper, hair and flowers should lie flat and dry.'],
+    secret: ['The face prints front-down on the bed, which gives the smoothest front. Use white PLA, and a smooth (not textured) plate for a plain front.', 'The tray prints back-down with no supports. Glue the face onto the tray; the small pegs line it up.', 'Use cool LEDs only: an LED strip, battery fairy lights or a puck light, never a bulb.'],
+    projector: ['Prints top-down, so the cut-out name lies on the bed: no supports, and the edges come out clean.', 'Dark, matte filament blocks stray light best.', 'Works best in a dark room, with the torch right under the middle of the tube.'],
+    sprinkler: ['Prints rose-down with no supports. The thread is cut for the short PCO 1881 neck found on most soda and water bottles; older bottles with a taller neck may not fit.', 'PETG suits a cap that stays wet. Use 3 or more walls so it does not leak through the sides.', 'Print one first to check the fit, then change the thread clearance if needed.'],
     party: ['Everything prints flat with no supports. Thin layers (0.12–0.16 mm) make script letters crisp.', 'PLA is not food-safe: wrap the prongs in a little cling film, or slide them into drinking straws, before they go into the cake.', 'Glitter or silk filament makes a topper look shop-bought.'],
   };
   // where the printer pauses for a filament swap (colours that change by height, without an AMS)
@@ -773,7 +881,7 @@ export function itemPanels(ui) {
       : `This design has ${over[0].colors.length} colours and the ${changerName(S().fit)} holds ${n}. When you export, you choose where the printer pauses so you can swap a spool.`)] : [];
     if (!list.length) return many;
     const bambu = isBambu(S().fit.printer);
-    return [...many, h('div', { class: 'hint' }, h('b', {}, list.some(p => p.magnet) ? 'Pauses' : 'Filament swaps'), h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, ...list.map(p => p.magnet ? h('li', {}, `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, drop a magnet into each hole (all facing the same way)`) : h('li', {},
+    return [...many, h('div', { class: 'hint' }, h('b', {}, list.some(p => p.magnet) ? 'Pauses' : 'Filament swaps'), h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, ...list.map(p => p.magnet ? h('li', {}, p.note ? `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, put your keepsake into the pocket and press Resume` : `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, drop a magnet into each hole (all facing the same way)`) : h('li', {},
       `Plate ${p.plate + 1}: at ${p.z.toFixed(2)} mm, load `, h('span', { class: 'dot', style: { background: p.color, display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', verticalAlign: 'middle', border: '1px solid #0004' } }), ` ${p.color}`))),
       bambu ? 'The Bambu Studio file already has these pauses. When the printer stops, unload the filament, load the next colour and press Resume.'
         : 'In your slicer, add a pause (or "colour change") at these heights in the layer preview, assuming 0.2 mm layers.')];

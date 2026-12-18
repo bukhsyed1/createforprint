@@ -93,6 +93,30 @@ export const PAGES = {
     description: 'Design a 3D-printable birth sign: a big first letter with the baby\'s name, a teddy or other animal, and the date, time, length and weight of the birth. Also as a night light. Free, no account. Download print-ready 3MF files.',
     blurb: 'A big first letter with the name, a teddy, and the date, time, length and weight of the birth.',
   },
+  keepsake: {
+    slug: 'keepsake-capsule', label: 'Keepsake capsule',
+    title: 'Free 3D printable keepsake capsule maker: seal a coin, tooth or flower inside — CreateForPrint',
+    description: 'Design a 3D-printable keychain, pendant or tag that seals something real inside. The print pauses so you can drop in a birth-year coin, a baby tooth or a pressed flower, then prints the lid over it. Free, no account. Download print-ready 3MF files.',
+    blurb: 'A keychain or pendant that seals a coin, a tooth or a pressed flower inside while it prints.',
+  },
+  secret: {
+    slug: 'secret-message-lamp', label: 'Secret message lamp',
+    title: 'Free 3D printable secret message lamp designer — CreateForPrint',
+    description: 'Design a 3D-printable lamp whose face looks plain by day. Turn the light on and your words glow through. For LED strips, fairy lights or a puck light. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'A plain white panel by day. Switch the light on and the message glows through it.',
+  },
+  projector: {
+    slug: 'ceiling-name-projector', label: 'Ceiling name projector',
+    title: 'Free 3D printable name projector for a phone torch — CreateForPrint',
+    description: 'Design a 3D-printable tube that stands over a phone torch and throws a name, a moon or stars onto the ceiling. No electronics. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'Stand it over a phone torch in a dark room and a name appears on the ceiling.',
+  },
+  sprinkler: {
+    slug: 'bottle-watering-cap', label: 'Bottle watering cap',
+    title: 'Free 3D printable bottle watering cap with a custom hole pattern — CreateForPrint',
+    description: 'Design a 3D-printable watering cap that screws onto an ordinary drinks bottle (PCO 1881 neck) and sprinkles through holes laid out as a heart, a letter or rain. Free, no account. Download print-ready 3MF and STL files.',
+    blurb: 'A cap for a drinks bottle that sprinkles in a heart, a letter or rain.',
+  },
   party: {
     slug: 'cake-topper', label: 'Cake topper & party set',
     title: 'Free 3D printable cake topper, place card and table number maker — CreateForPrint',

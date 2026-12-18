@@ -93,11 +93,17 @@ const P = {
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z',
   trayPillars: 'M3 17h18v4H3z M7 17V4 M17 17V4',
   potPillars: 'M8 11h8l-1 10H9Z M5 21V4 M19 21V4 M5 14h3 M16 14h3',
+  secretLamp: 'M4 3h16v13H4z M8 8h8 M9 11h6 M9 16v5 M15 16v5 M7 21h10',
+  projector: 'M8 13h8v8H8z M7 10h10v3H7z M12 2v5 M5.5 3.5 8.5 8 M18.5 3.5 15.5 8',
+  wateringCan: 'M4 11h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M14 13l5-4 M18 6l3 3-2 1.5-2.5-2.5z M6 11V9a3 3 0 0 1 6 0v2',
+  coin: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z',
+  tooth: 'M7 3c-2.5 0-4 2-4 5 0 4 2 6 3 9 .6 2 1 4 2.5 4s1.5-4 3.5-4 2 4 3.5 4 1.9-2 2.5-4c1-3 3-5 3-9 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3Z',
+  plug: 'M9 2v5 M15 2v5 M7 7h10v4a5 5 0 0 1-10 0z M12 16v6',
   bee: 'M12 20a4 5 0 1 0 0-10 4 5 0 0 0 0 10Z M8.3 13h7.4 M8.3 16h7.4 M10 10.5C8 6.5 4 6.5 4 9s4 3 6 1.5 M14 10.5c2-4 6-4 6-1.5s-4 3-6 1.5',
 };
 
 // emoji the option cards used, mapped to an icon (anything else falls back to a plain circle)
-export const ICON_FOR = {
+export const ICON_FOR = { '🤫': 'secretLamp', '📽️': 'projector', '🚿': 'wateringCan', '🪙': 'coin', '🔌': 'plug', '💧': 'rain', '🦷': 'tooth', '🪟': 'frame', '🔆': 'disc',
   '🧩': 'puzzle', '🌈': 'layers', '🔁': 'repeat', '🅰️': 'type', '🔠': 'letters', '🔤': 'type', '🚗': 'car', '🦸': 'user', '💎': 'gem',
   '📕': 'book', '⚪': 'circle', '🟰': 'stripes', '🏁': 'grid', '✏️': 'pencil', '🪴': 'sprout', '🙂': 'smile', '😊': 'laugh', '😴': 'sleepy',
   '😉': 'wink', '🐱': 'cat', '〰️': 'wave', '🫧': 'disc', '☁️': 'cloud', '🎨': 'palette', '🏷️': 'tag', '🖼️': 'frame', '🔘': 'dot',
@@ -109,7 +115,7 @@ export const ICON_FOR = {
   '⠿': 'dotGrid', '◌': 'ringDots', '⚡': 'bolt', '▮': 'post', '✍️': 'pencil', '⭐': 'star', '🎞️': 'film', '🌱': 'sprout', '🔩': 'screw',
   '🧸': 'teddy', '🐰': 'bunny', '🐘': 'elephant', '🐑': 'lamb', '🦊': 'fox', '🐬': 'dolphin', '⚓': 'anchor', '🌙': 'moon', '🐝': 'bee',
 };
-export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain', magnet: 'magnet', pettag: 'paw', plant: 'sprout', gift: 'gift', number: 'house', layered: 'layers', party: 'cake' };
+export const PRODUCT_ICON = { sign: 'sign', lamp: 'lamp', organizer: 'box', shelf: 'shelf', pot: 'pot', bookend: 'bookend', keychain: 'keychain', magnet: 'magnet', pettag: 'paw', plant: 'sprout', gift: 'gift', number: 'house', layered: 'layers', party: 'cake', birth: 'teddy', rain: 'rain', keepsake: 'gem', secret: 'secretLamp', projector: 'projector', sprinkler: 'wateringCan' };
 
 const NS = 'http://www.w3.org/2000/svg';
 export function icon(name, size = 18, cls = 'ico') {

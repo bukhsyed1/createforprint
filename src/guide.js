@@ -51,6 +51,7 @@ export function licenceInfo(state) {
 }
 
 const PRODUCT = {
+  keepsake: 'Keepsake capsule', secret: 'Secret message lamp', projector: 'Ceiling name projector', sprinkler: 'Bottle watering cap',
   sign: 'Name sign', lamp: 'LED table lamp', organizer: 'Desk organizer', magnet: 'Fridge magnet', pettag: 'Pet tag', plant: 'Plant label', gift: 'Gift tag', number: 'House number plaque', layered: 'Layered plaque', birth: 'Birth sign', rain: 'Rain cloud planter', shelf: 'Letter shelf', pot: 'Plant pot', bookend: 'Bookends', keychain: 'Keychain', party: 'Cake topper & party set',
 };
 
@@ -119,6 +120,18 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
     const B = state.birth || {};
     if (B.style === 'light') extras.push(`LED lights for inside the tray: a USB LED strip or fairy lights${B.back === 'open' ? '' : ` (the cable goes through the ${B.holeD || 10} mm hole in the back)`}, or a battery puck light`);
     else if (B.mount === 'keyhole') extras.push(`Screws with a head about ${B.headD || 8} mm across, and wall plugs`);
+  } else if (product === 'keepsake') {
+    const K = state.keepsake || {};
+    extras.push('The keepsake to seal inside: ' + ({ us1c: 'a US penny', us5c: 'a US nickel', us10c: 'a US dime', us25c: 'a US quarter', us50c: 'a US half dollar', uk1p: 'a UK 1p', uk2p: 'a UK 2p', gbp1: 'a UK £1 coin', eu1c: 'a 1 euro cent coin', eu1: 'a 1 euro coin', eu2: 'a 2 euro coin', tooth: 'a baby tooth' }[K.treasure] || `something up to ${K.treasure === 'round' ? `${K.tD} mm across` : `${K.tW} mm wide`} and ${K.tT} mm thick`));
+    if (K.mount === 'hole') extras.push('A split ring, ball chain or cord');
+  } else if (product === 'secret') {
+    const L = state.secret || {};
+    extras.push(L.back === 'puck' ? `A battery puck light about ${L.puckD} mm across (one with a remote is easiest)` : L.back === 'cable' ? `A USB LED strip or battery fairy lights (the cable goes through the ${L.holeD} mm hole)` : 'A light to stand it in front of: an LED strip or puck light');
+    extras.push('A little super glue for the face');
+  } else if (product === 'projector') {
+    extras.push('A phone with a torch, or one small bright LED');
+  } else if (product === 'sprinkler') {
+    extras.push('A drinks bottle with the short modern neck (PCO 1881): most soda and water bottles');
   } else if (product === 'party' && state.party?.topper) {
     extras.push('Cling film or drinking straws for the cake topper prongs (PLA is not food-safe)');
   }
@@ -177,16 +190,20 @@ export function projectGuide(state, result, { title, overall, flat = false }) {
       number: [state.number?.mount === 'screws' ? 'Hold it level on the wall, mark through the holes, drill and plug, then screw it on with flat-head screws.' : state.number?.mount === 'keyhole' ? 'Mark the slot centres on the wall, put in two screws leaving about 4 mm sticking out, and hang it on them; slide it down to lock.' : state.number?.mount === 'stake' ? 'Push the stakes into the lawn or bed; water hard soil first.' : 'Fix it with outdoor double-sided tape or glue.'],
       layered: [state.layered?.mount === 'stand' ? 'Slide the flat bottom edge of the plaque into the slot of the stand; it leans back a little.' : state.layered?.mount === 'keyhole' ? 'Put two screws in the wall at the slots\' spacing, leaving about 4 mm sticking out, and hang it on them.' : state.layered?.mount === 'magnet' ? 'Glue a magnet into each pocket on the back, all facing the same way.' : state.layered?.mount === 'hole' ? 'Thread a ribbon through the hole, or hang it on a nail.' : 'Nothing to put together: lean it on a plate stand or stick it up with tape.'],
       birth: [state.birth?.style === 'light' ? 'Press each piece into its pocket on the face, then put the lights in the tray and glue the face onto the tray\'s rim.' : 'Press each piece into its pocket (pieces marked "press in"), the cards first and the name and animal last.', state.birth?.style === 'light' ? 'Use warm white LEDs: the face glows and the pieces show as shapes in front of it.' : 'It stands on its flat bottom on a shelf or dresser.'],
+      keepsake: ['Nothing to put together: the keepsake is sealed inside while it prints.', state.keepsake?.mount === 'hole' ? 'Thread a split ring, ball chain or cord through the hole.' : 'Stand it on a shelf or set it in a frame.'],
+      secret: ['Put the lights in the tray' + (state.secret?.back === 'cable' ? ' and run the cable out through the hole.' : state.secret?.back === 'puck' ? ': push the puck light into the hole in the back.' : '.'), 'Set the face on the tray so the pegs go into the holes in its back, then glue it on round the rim.', 'Switch the light on in a dark room to see the message.'],
+      projector: ['Turn the room light off and put your phone on its back with the torch on.', 'Stand the projector over the torch, with the torch near the middle. The name appears on the ceiling.'],
+      sprinkler: ['Fill the bottle, screw the cap on, and turn the bottle over to water.', 'If it is tight or leaks, print it again with a different thread clearance.'],
       party: ['Press each text piece into the pocket in its backing (pieces marked "press in"); a small drop of super glue makes it permanent.', 'Slide the tongue under each place card and table number into the slot of its stand.', 'Wrap the cake topper prongs in cling film or slide them into straws, then push the topper into the cake.'],
     };
     if (product !== 'party' && pieces.some(p => p.glued)) build.push('Press or glue the separate pieces onto the front. A small drop of super glue makes them permanent.');
     build.push(...(ITEM_STEPS[product] || []).filter(s => pieces.some(p => p.glued) || !/glue on|press in/.test(s)));
   }
 
-  const set = ['keychain', 'party', 'magnet', 'pettag', 'plant', 'gift', 'number'].includes(product) && pieces.length > 1; // a set of separate keychains has no single finished size
+  const set = ['keychain', 'party', 'magnet', 'pettag', 'plant', 'gift', 'number', 'keepsake'].includes(product) && pieces.length > 1; // a set of separate keychains has no single finished size
   if (set) overall = null;
   const [W, D, H] = overall || [0, 0, 0];
-  const summary = `${set ? (product === 'party' ? `Party set of ${pieces.length} pieces` : product === 'magnet' ? `${pieces.length} fridge magnets` : ['pettag', 'plant', 'gift', 'number'].includes(product) ? `${pieces.filter(p => !p.glued).length} ${PRODUCT[product].toLowerCase()}s` : `${pieces.length} keychains`) : PRODUCT[product] || 'Design'} made with CreateForPrint. ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
+  const summary = `${set ? (product === 'party' ? `Party set of ${pieces.length} pieces` : product === 'magnet' ? `${pieces.length} fridge magnets` : ['pettag', 'plant', 'gift', 'number', 'keepsake'].includes(product) ? `${pieces.filter(p => !p.glued).length} ${PRODUCT[product].toLowerCase()}s` : `${pieces.length} keychains`) : PRODUCT[product] || 'Design'} made with CreateForPrint. ${pieces.length} printed piece${pieces.length > 1 ? 's' : ''} on ${plates.length} plate${plates.length > 1 ? 's' : ''}, ${slots.length} filament colour${slots.length > 1 ? 's' : ''}.` +
     (W ? ` Finished size about ${mm(W)} × ${mm(D)} × ${mm(H)} mm (${inch(W)} × ${inch(D)} × ${inch(H)} in, ${dims}).` : '');
   const plateList = plates.map(n => ({
     plate: n,
