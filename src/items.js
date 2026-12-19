@@ -96,6 +96,7 @@ export function defaultItems() {
     keychain: {
       names: 'Emma\nLiam\nNoah', font: 'lobster', textH: 11, spacing: 0, bold: 0, style: 'outline',
       border: 2.6, thick: 2.4, raise: 1.4, ring: 'left', ringD: 4.5, copies: 1,
+      charm: 'none', charmSize: 20, charmHole: 2.6, charmColor: '',
       color: '#ffffff', textColor: '', midColor: '', deco: deco(), printMode: 'noams',
     },
     magnet: {
@@ -212,6 +213,7 @@ export const ITEM_TEMPLATES = [
   T('magnet', 'Christmas magnet set', '🎄', 'A tree over the year, a set of six for gifts.', { kind: 'icon', icon: 'tree', line1: 'Merry Christmas', line2: '2026', font: 'great-vibes', font2: 'anton', textH: 9, shape: 'oval', edge: 'dots', copies: 6, color: '#2e7d4f', textColor: '#ffffff' }),
   T('magnet', 'Tape-back magnet', '🎞️', 'A flat back for magnet tape: thinner and quicker, no pause.', { magnet: 'tape', thick: 2.4, shape: 'square', edge: 'line', line1: 'Home', font: 'titan-one', color: '#f2c230', textColor: '#2f3640' }),
   T('keychain', 'Party favour set', '🎉', 'A list of names, each on its own keychain.', {}),
+  T('keychain', 'Names with charms', '🌸', 'Script names with a ring at one end and a little open charm hanging from the other: star, flower, butterfly, cat, heart, moon and cloud.', { names: 'Sofia\nMateo\nLucia\nNina\nElena', font: 'pacifico', textH: 12, bold: 0.3, style: 'outline', border: 1.6, thick: 3, raise: 1, color: '#b9a3e3', textColor: '', charm: 'mix', charmSize: 20, charmColor: '#f6c453' }),
   T('keychain', 'Heart tag', '💖', 'A rounded tag with a name and a heart.', { names: 'Sophia', style: 'tag', font: 'fredoka-700', color: '#f49ac1', deco: { type: 'heart', size: 1, color: '', where: 'end' } }),
   T('party', 'Birthday cake topper', '🎂', 'A script name under "Happy Birthday", on two prongs.', {}),
   T('party', 'Wedding cake topper', '💍', '"Mr & Mrs" over the couple\'s name, with a heart.', { topSmall: 'Mr & Mrs', topMain: 'Parker', topW: 160, color: '#f5f0e6', deco: { type: 'heart', size: 0.8, color: '', where: 'end' } }),

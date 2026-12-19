@@ -4,6 +4,7 @@
 import { warnFix } from './build.js';
 import { MOTIFS, makeMotif, motifAt } from './motifs.js';
 import { LACE, makeLace } from './lace.js';
+import { CHARMS } from './lace2.js';
 import { createBirth } from './birth.js';
 import { createExtras } from './extras.js';
 
@@ -876,7 +877,24 @@ export function createItemBuilder(M, textCS) {
         cx = b.min[0] - rt + 3; cy = (b.min[1] + b.max[1]) / 2;
         tab = CS.hull([CS.circle(rt, 40).translate([cx, cy]), CS.circle(rt, 40).translate([cx + rt + 5, cy])]);
       }
-      const plate = base.add(tab).subtract(CS.circle(K.ringD / 2, 32).translate([cx, cy]));
+      let plate = base.add(tab).subtract(CS.circle(K.ringD / 2, 32).translate([cx, cy]));
+      // a charm: a small hole at the far end, and the charm itself (an open frame with its own little hole) to hang there on a jump ring
+      const charmT = !K.charm || K.charm === 'none' ? null : K.charm === 'mix' ? CHARMS[i % CHARMS.length] : MOTIFS[K.charm] ? K.charm : null;
+      let charmPc = null;
+      if (charmT) {
+        const hd = Math.max(1.8, K.charmHole || 2.6), r2 = hd / 2 + 1.8, b0 = plate.bounds();
+        const ex = b0.max[0] + r2 - 2.5, ey = (b.min[1] + b.max[1]) / 2;
+        plate = plate.add(CS.hull([CS.circle(r2, 32).translate([ex, ey]), CS.circle(r2, 32).translate([ex - r2 - 3, ey])])).subtract(CS.circle(hd / 2, 24).translate([ex, ey]));
+        const cs = Math.max(10, K.charmSize || 20);
+        let ch = motifMm(charmT, cs, 1.6); const cb = ch.bounds();
+        ch = ch.translate([-(cb.min[0] + cb.max[0]) / 2, -(cb.min[1] + cb.max[1]) / 2]);
+        const top = ch.bounds().max[1];
+        const loop = CS.circle(r2, 32).translate([0, top + r2 - 1.6]);
+        ch = ch.add(CS.hull([loop, CS.circle(r2 * 0.9, 32).translate([0, top - 1])])).subtract(CS.circle(hd / 2, 24).translate([0, top + r2 - 1.6]));
+        const lb = ch.bounds(), chx = ex + r2 + 4 + (lb.max[0] - lb.min[0]) / 2, chy = ey - (lb.max[1] - lb.min[1]) * 0.15;
+        const ccol = K.charmColor || textCol;
+        charmPc = { id: 'charm' + i, label: `${MOTIFS[charmT].label} for ${n}`, parts: [{ label: 'Charm', color: ccol, solid: ch.translate([chx, chy]).extrude(Math.max(2, Math.min(thick + 0.8, 4))) }], R: I4, explode: [6, 0, 0] };
+      }
       const midH = mid ? (noAMS(K) ? onLayer(Math.max(0.8, K.raise * 0.8)) : Math.max(0.8, K.raise * 0.8)) : 0;
       const tz = textOnly ? 0 : thick + midH;
       let body = plate.extrude(textOnly ? thick + K.raise : thick);
@@ -888,13 +906,17 @@ export function createItemBuilder(M, textCS) {
         { label: 'Name', color: textCol, solid: raise(t) },
         { label: 'Decoration', color: decoCol, solid: raise(d) },
       ]).map(p => ({ ...p, solid: p.solid.translate([0, y - b.max[1], 0]) }));
-      y -= b.max[1] - b.min[1] + 8;
+      const dy = y - b.max[1];
+      if (charmPc) charmPc.parts = charmPc.parts.map(p => ({ ...p, solid: p.solid.translate([0, dy, 0]) }));
+      const cbn = charmPc ? charmPc.parts[0].solid.boundingBox() : null;
+      y = Math.min(y - (b.max[1] - b.min[1]) - 8, cbn ? cbn.min[1] - 6 : Infinity);
       const pc = { id: 'key' + i, label: `Keychain ${n}`, parts, R: I4, explode: [0, 0, 0] };
       if (noAMS(K) && parts.length > 1) { // the printer pauses where each new colour starts
         const bands = [{ z: 0, color: K.color }, mid ? { z: thick, color: midCol } : null, { z: thick + midH, color: textCol }].filter(Boolean).map(b => ({ ...b, color: b.color.toLowerCase() }));
         pc.layers = bands.filter((b, j) => !j || b.color !== bands[j - 1].color);
       }
       pieces.push(pc);
+      if (charmPc) pieces.push(charmPc);
     });
     if (broken) warnFix(W, 'Some letters do not touch each other, so they would fall apart without a backing.', { label: 'Add an outline', set: { 'keychain.style': 'outline' } });
     return pieces;

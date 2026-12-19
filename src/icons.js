@@ -110,7 +110,7 @@ const P = {
 };
 
 // emoji the option cards used, mapped to an icon (anything else falls back to a plain circle)
-export const ICON_FOR = { '🤫': 'secretLamp', '📽️': 'projector', '🚿': 'wateringCan', '🪙': 'coin', '🔌': 'plug', '💧': 'rain', '🦷': 'tooth', '🪟': 'frame', '🔆': 'disc',
+export const ICON_FOR = { '🔀': 'dice', '🤫': 'secretLamp', '📽️': 'projector', '🚿': 'wateringCan', '🪙': 'coin', '🔌': 'plug', '💧': 'rain', '🦷': 'tooth', '🪟': 'frame', '🔆': 'disc',
   '🧩': 'puzzle', '🌈': 'layers', '🔁': 'repeat', '🅰️': 'type', '🔠': 'letters', '🔤': 'type', '🚗': 'car', '🦸': 'user', '💎': 'gem',
   '📕': 'book', '⚪': 'circle', '🟰': 'stripes', '🏁': 'grid', '✏️': 'pencil', '🪴': 'sprout', '🙂': 'smile', '😊': 'laugh', '😴': 'sleepy',
   '😉': 'wink', '🐱': 'cat', '〰️': 'wave', '🫧': 'disc', '☁️': 'cloud', '🎨': 'palette', '🏷️': 'tag', '🖼️': 'frame', '🔘': 'dot',

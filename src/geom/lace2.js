@@ -20,7 +20,16 @@ export const MORE_LACE = {
   lcrown: { label: 'Lace crown', roles: ['main'], colors: { main: '#c9a227' }, rib: 0.034, lamp: 70 },
   lballoon: { label: 'Lace air balloon', roles: ['main', 'accent'], colors: { main: '#e8743b', accent: '#7a4a21' }, rib: 0.034, lamp: 64 },
   ltree: { label: 'Lace tree', roles: ['main', 'accent'], colors: { main: '#2e7d46', accent: '#e0a010' }, rib: 0.034, lamp: 66 },
+  // charms: a chunky open frame of a simple shape, like a little pendant
+  cstar: { label: 'Star charm', roles: ['main'], colors: { main: '#f2c230' }, rib: 0.12, lamp: 40, charm: true },
+  cheart: { label: 'Heart charm', roles: ['main'], colors: { main: '#b5546a' }, rib: 0.12, lamp: 40, charm: true },
+  ccloud: { label: 'Cloud charm', roles: ['main'], colors: { main: '#5fb8c4' }, rib: 0.11, lamp: 44, charm: true },
+  cmoon: { label: 'Moon charm', roles: ['main'], colors: { main: '#7cb7e0' }, rib: 0.1, lamp: 44, charm: true },
+  cflower: { label: 'Flower charm', roles: ['main'], colors: { main: '#f4a7b9' }, rib: 0.11, lamp: 42, charm: true },
+  cbutterfly: { label: 'Butterfly charm', roles: ['main'], colors: { main: '#7fae5a' }, rib: 0.11, lamp: 46, charm: true },
+  ccat: { label: 'Cat charm', roles: ['main'], colors: { main: '#a58fd6' }, rib: 0.11, lamp: 44, charm: true },
 };
+export const CHARMS = Object.keys(MORE_LACE).filter(k => MORE_LACE[k].charm);
 
 export function drawMore(CS, type) {
   const TAU = Math.PI * 2, U = a => CS.union(a), R = Math.PI / 180;
@@ -177,6 +186,20 @@ export function drawMore(CS, type) {
       const band = U([line([[-0.4, 0.23], [0.4, 0.23]], 0.034), line([[-0.4, 0.08], [0.4, 0.08]], 0.034)]);
       const bask = soft(poly([[-0.085, -0.37], [0.085, -0.37], [0.068, -0.49], [-0.068, -0.49]]), 0.01);
       L = MA(U([lace(env, 0.042, U([seam(0.36), seam(-0.36), band])), both(line([[0.06, -0.26], [0.06, -0.39]], 0.042)), line([[-0.06, -0.375], [0.06, -0.375]], 0.03)]), bask.subtract(line([[-0.022, -0.43], [0.022, -0.43]], 0.042))); break;
+    }
+    // ---- charms: the outline of a soft, rounded shape, its middle open
+    case 'cstar': case 'cheart': case 'ccloud': case 'cmoon': case 'cflower': case 'cbutterfly': case 'ccat': {
+      const round = (c, r) => soft(c.offset(-r, 'Round').offset(r, 'Round'), r * 0.6); // rounds the points and the dips
+      let o, w = 0.11;
+      if (type === 'cstar') { o = round(poly(Array.from({ length: 10 }, (_, i) => { const a = (90 + i * 36) * R, k = i % 2 ? 0.26 : 0.52; return [k * Math.cos(a), k * Math.sin(a)]; })), 0.07); w = 0.12; }
+      else if (type === 'cheart') { o = round(heart(1), 0.05); w = 0.12; }
+      else if (type === 'ccloud') o = round(U([circle(-0.27, -0.06, 0.2), circle(-0.04, 0.07, 0.27), circle(0.25, -0.02, 0.22), poly([[-0.4, -0.26], [0.4, -0.26], [0.4, -0.06], [-0.4, -0.06]])]), 0.08);
+      else if (type === 'cmoon') { o = round(circle(0, 0, 0.5).subtract(circle(0.24, 0.1, 0.4)), 0.05); w = 0.1; }
+      else if (type === 'cflower') o = round(U([ring(5, () => circle(0, 0.27, 0.21)), circle(0, 0, 0.26)]), 0.05);
+      else if (type === 'cbutterfly') o = round(both(U([ellipse(0.24, 0.13, 0.26, 0.2, 25), ellipse(0.2, -0.15, 0.19, 0.16, -30), ellipse(0.04, 0, 0.12, 0.2)])), 0.05);
+      else o = round(U([ellipse(0, -0.04, 0.48, 0.34), both(poly([[0.06, 0.2], [0.45, 0.02], [0.4, 0.52]]))]), 0.06); // cat: a round face, two pointed ears
+      const hole = o.offset(-w, 'Round'), sm = type === 'cbutterfly' || type === 'ccat' ? 0.05 : 0.012, open = hole.offset(-sm, 'Round').offset(sm, 'Round'); // the opening, smoothed
+      L = M(U(o.subtract(open).decompose().filter(c => c.area() > 0.02))); break;
     }
     case 'ltree': {
       const tier = (y, w, h) => poly([[-w, y], [w, y], [0, y + h]]);

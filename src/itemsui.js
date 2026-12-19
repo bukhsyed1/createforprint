@@ -2,6 +2,7 @@
 // The app passes in its small UI kit (sliders, colour pickers…) so these look and behave like the rest.
 import { MOTIFS, oneColor } from './geom/motifs.js';
 import { LACE } from './geom/lace.js';
+import { CHARMS } from './geom/lace2.js';
 import { SHELF_USES, PLAQUES } from './items.js';
 import { pauseHeights } from './export.js';
 import { isBambu, multiColour, colourNote, coloursLoaded, changerName } from './printers.js';
@@ -425,6 +426,13 @@ export function itemPanels(ui) {
         K.style !== 'text' ? slider('Border', 'keychain.border', 1, 6, 0.1) : hint('Only for script names whose letters touch each other.'),
         slider('Backing thickness', 'keychain.thick', 1.6, 5, 0.1), K.style !== 'text' ? slider('Raised name', 'keychain.raise', 0.6, 3, 0.1) : null),
       sec('Ring hole', segmented('keychain.ring', { left: 'On the left', top: 'On top' }), slider('Hole size', 'keychain.ringD', 3, 8, 0.1)),
+      sec('Charm', cards('keychain.charm', { none: 'None', mix: 'A different one each', ...Object.fromEntries(CHARMS.map(k => [k, MOTIFS[k].label.replace(' charm', '')])) }, id => (id === 'none' ? emojiIcon('∅') : id === 'mix' ? emojiIcon('🔀') : motifIcon(id)), 'four'),
+        K.charm && K.charm !== 'none' ? [
+          slider('Charm size', 'keychain.charmSize', 12, 35, 0.5, 'mm'),
+          slider('Charm hole', 'keychain.charmHole', 1.8, 4, 0.1, 'mm', { hint: 'A small hole at the end of the name and one on the charm. Join them with a 6–8 mm jump ring.' }),
+          row('Charm colour', colorPicker('keychain.charmColor', { allowNone: true, noneLabel: 'Same as the name' })),
+          hint('The charm prints flat next to its keychain as its own piece, so it can be any colour without an AMS: print it in a second go, or with the AMS.'),
+        ] : hint('A little open charm hangs from the other end of each name.')),
     ];
   };
 
@@ -708,7 +716,7 @@ export function itemPanels(ui) {
       : { date: 'Calendar', time: 'Clock', len: 'Ruler', wt: 'Footprints', head: 'Measuring tape' };
     if (B.feature && B.feature !== 'none') names.feature = 'Big motif';
     const which = names[B.moveWhich] ? B.moveWhich : 'date';
-    const SPR = { '': 'Theme default', bubble: 'Bubble', ...Object.fromEntries(Object.keys(MOTIFS).filter(k => oneColor(k) && !LACE[k]).map(k => [k, MOTIFS[k].label])) };
+    const SPR = { '': 'Theme default', bubble: 'Bubble', ...Object.fromEntries(Object.keys(MOTIFS).filter(k => oneColor(k) && (!LACE[k] || LACE[k].charm)).map(k => [k, MOTIFS[k].label])) };
     return [...head('Letter & layout', 'The big letter, and where the cards go on it.'),
       sec('Theme', cards('birth.theme', { nursery: 'Nursery', sea: 'Sea' }, id => emojiIcon(id === 'sea' ? '⚓' : '🧸')),
         hint(sea ? 'A flag for the date, a lifebuoy clock, a ruler, an anchor with the weight, a measuring tape for the head, and a lighthouse. Try the dolphin.' : 'A calendar, an alarm clock, a ruler and a footprint card.')),
@@ -729,7 +737,7 @@ export function itemPanels(ui) {
       sec('Decorations', row('First motif', selectBox('birth.sprinkleA', SPR)), row('Second motif', selectBox('birth.sprinkleB', SPR)),
         slider('How many', 'birth.sprinkles', 0, 30, 1, ''), slider('Size', 'birth.sprinkleSize', 0.5, 2, 0.05, '×'),
         h('div', { class: 'btnrow' }, btn('Shuffle', () => set('birth.seed', (B.seed | 0) + 1))),
-        row('Big motif', selectBox('birth.feature', { none: 'None', ...Object.fromEntries(Object.keys(MOTIFS).filter(k => oneColor(k) && !LACE[k]).map(k => [k, MOTIFS[k].label])) })),
+        row('Big motif', selectBox('birth.feature', { none: 'None', ...Object.fromEntries(Object.keys(MOTIFS).filter(k => oneColor(k) && (!LACE[k] || LACE[k].charm)).map(k => [k, MOTIFS[k].label])) })),
         B.feature && B.feature !== 'none' ? slider('Big motif size', 'birth.featureSize', 0.5, 2, 0.05, '×', { hint: 'In the animal colour, near the top. Move it with "Move a piece".' }) : null,
         sea ? toggle('Lighthouse', 'birth.lighthouse') : null),
     ];
@@ -823,7 +831,7 @@ export function itemPanels(ui) {
   };
   P.sl_deco = () => {
     const L = S().secret;
-    const MOT = { none: 'None', star: 'Star', sparkle: 'Sparkle', heart: 'Heart', moon: 'Moon', cloud: 'Cloud', sun: 'Sun', flower: 'Flower', tulip: 'Tulip', leaf: 'Leaf', butterfly: 'Butterfly', snowflake: 'Snowflake', note: 'Music note', paw: 'Paw', fish: 'Fish', dot: 'Dot' };
+    const MOT = { none: 'None', star: 'Star', sparkle: 'Sparkle', heart: 'Heart', moon: 'Moon', cloud: 'Cloud', sun: 'Sun', flower: 'Flower', tulip: 'Tulip', leaf: 'Leaf', butterfly: 'Butterfly', snowflake: 'Snowflake', note: 'Music note', paw: 'Paw', fish: 'Fish', dot: 'Dot', ...Object.fromEntries(CHARMS.map(k => [k, MOTIFS[k].label])) };
     const pickM = key => cards(key, MOT, id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four');
     return [...head('Decorations', 'Little motifs in the free space round the message. Some show by day; others are hidden and only come out with the light on.'),
       sec('By day', pickM('secret.dayDeco'), L.dayDeco !== 'none' ? [slider('How many', 'secret.dayN', 1, 30, 1, ''), slider('Size', 'secret.daySize', 3, 30, 0.5, 'mm'),
