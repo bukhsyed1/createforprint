@@ -1025,7 +1025,7 @@ P.printer = () => {
 
 // ------------------------------------------------------------------ organizer, shelf, pot, bookend and keychain panels
 Object.assign(P, itemPanels({
-  h, sec, hint, row, slider, toggle, segmented, selectBox, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg,
+  h, sec, hint, row, slider, toggle, segmented, selectBox, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg, patternIcon,
   set, update, get, state: () => state, result: () => (resultMatches() ? result : null), overallSize, plateSummary, doExport, filamentSlots, exportSec,
 }));
 

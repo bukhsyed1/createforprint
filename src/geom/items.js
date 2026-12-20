@@ -5,6 +5,7 @@ import { warnFix } from './build.js';
 import { MOTIFS, makeMotif, motifAt } from './motifs.js';
 import { LACE, makeLace } from './lace.js';
 import { CHARMS } from './lace2.js';
+import { patternCells } from './patterns.js';
 import { createBirth } from './birth.js';
 import { createExtras } from './extras.js';
 
@@ -1474,8 +1475,46 @@ export function createItemBuilder(M, textCS) {
     return pieces;
   }
   // the outline round a design: a shape sized to the design's bounds tb, with pad all round
+  // More outline shapes, each drawn about 1 unit wide; outlineAround scales it round the design and
+  // the fit loop in plaqueOne grows (and nudges) it until the design clears the edge.
+  const unitCache = new Map();
+  const polyCS = pts => { const c = CS.nonZero([pts]); return c.area() > 0 ? c : CS.nonZero([[...pts].reverse()]); };
+  const ring = (n, r, f) => Array.from({ length: n }, (_, i) => f(i * 2 * Math.PI / n, r));
+  const silhouette = t => { const m = motifCS(t); const b = bnd(m); return fillHoles(m.offset(b.w * 0.03, 'Round').offset(-b.w * 0.015, 'Round')); };
+  const UNIT_SHAPES = {
+    star: () => rounded(polyCS(Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.26 : 0.52; return [r * Math.cos(a), r * Math.sin(a)]; })), 0.04),
+    burst: () => polyCS(Array.from({ length: 32 }, (_, i) => { const a = i * Math.PI / 16, r = i % 2 ? 0.44 : 0.5; return [r * Math.cos(a), r * Math.sin(a)]; })),
+    rosette: () => CS.union([CS.circle(0.44, 96), ...ring(22, 0.44, a => CS.circle(0.065, 24).translate([0.44 * Math.cos(a), 0.44 * Math.sin(a)]))]),
+    octagon: () => rounded(CS.circle(0.5, 8).rotate(22.5), 0.02),
+    pentagon: () => rounded(CS.circle(0.5, 5).rotate(90), 0.03),
+    diamond: () => rounded(polyCS([[0, 0.4], [0.55, 0], [0, -0.4], [-0.55, 0]]), 0.03),
+    triangle: () => rounded(polyCS([[0, 0.48], [0.55, -0.42], [-0.55, -0.42]]), 0.06),
+    shield: () => { const side = Array.from({ length: 16 }, (_, i) => { const t = i / 15; return [0.45 * (1 - t * t), 0.05 - 0.55 * t]; }); return rounded(polyCS([[-0.45, 0.42], [0.45, 0.42], ...side, ...side.slice(0, -1).reverse().map(([x, y]) => [-x, y])]), 0.03); },
+    ticket: () => roundRect(1, 0.55, 0.05).subtract(CS.union([CS.circle(0.08, 32).translate([-0.5, 0]), CS.circle(0.08, 32).translate([0.5, 0])])),
+    stamp: () => { const w = 1, h = 0.75, n = 14, m = Math.round(n * h / w), r = w / n * 0.32; return roundRect(w, h, 0.005).subtract(CS.union([...Array.from({ length: n + 1 }, (_, i) => [-w / 2 + i * w / n]).flatMap(([x]) => [CS.circle(r, 16).translate([x, h / 2]), CS.circle(r, 16).translate([x, -h / 2])]), ...Array.from({ length: m + 1 }, (_, i) => -h / 2 + i * h / m).flatMap(y => [CS.circle(r, 16).translate([w / 2, y]), CS.circle(r, 16).translate([-w / 2, y])])])); },
+    banner: () => CS.union([roundRect(0.8, 0.32, 0.03), polyCS([[-0.36, 0.08], [-0.5, 0.08], [-0.42, -0.06], [-0.5, -0.2], [-0.3, -0.2]]), polyCS([[0.36, 0.08], [0.3, -0.2], [0.5, -0.2], [0.42, -0.06], [0.5, 0.08]])]),
+    plaque: () => roundRect(1, 0.66, 0.02).subtract(CS.union([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => CS.circle(0.1, 32).translate([x * 0.5, y * 0.33])))),
+    speech: () => CS.union([roundRect(1, 0.62, 0.16), polyCS([[-0.3, -0.2], [-0.08, -0.2], [-0.36, -0.46]])]),
+    cloud: () => fillHoles(CS.union([CS.circle(0.2, 48).translate([-0.28, -0.04]), CS.circle(0.27, 48).translate([-0.04, 0.08]), CS.circle(0.22, 48).translate([0.26, 0]), roundRect(0.86, 0.3, 0.12).translate([0, -0.12])])),
+    flower: () => CS.union([...ring(6, 0.3, a => CS.circle(0.2, 48).translate([0.3 * Math.cos(a + Math.PI / 2), 0.3 * Math.sin(a + Math.PI / 2)])), CS.circle(0.33, 64)]),
+    sun: () => CS.union([CS.circle(0.34, 64), ...ring(12, 0.5, a => polyCS([[0.3 * Math.cos(a - 0.16), 0.3 * Math.sin(a - 0.16)], [0.5 * Math.cos(a), 0.5 * Math.sin(a)], [0.3 * Math.cos(a + 0.16), 0.3 * Math.sin(a + 0.16)]]))]),
+    drop: () => polyCS(Array.from({ length: 64 }, (_, i) => { const t = i / 64 * 2 * Math.PI; return [0.36 * Math.sin(t) * (1 - Math.cos(t)) / 1.3, 0.5 * Math.cos(t)]; })),
+    egg: () => polyCS(Array.from({ length: 64 }, (_, i) => { const t = i / 64 * 2 * Math.PI, y = Math.sin(t); return [0.37 * Math.cos(t) * (1 - 0.13 * y), 0.5 * y]; })),
+    leaf: () => polyCS(Array.from({ length: 64 }, (_, i) => { const t = i / 64 * 2 * Math.PI; return [0.5 * Math.cos(t), 0.3 * Math.sin(t) * Math.abs(Math.sin(t)) ** 0.2 * (1 - 0.15 * Math.cos(t))]; })).rotate(20),
+    apple: () => CS.union([CS.circle(0.27, 48).translate([-0.15, -0.05]), CS.circle(0.27, 48).translate([0.15, -0.05]), CS.circle(0.25, 48).translate([0, -0.2]), polyCS([[0.02, 0.18], [0.05, 0.18], [0.07, 0.36], [0.03, 0.36]]), CS.circle(1, 32).scale([0.11, 0.05]).rotate(30).translate([0.16, 0.32])]),
+    house: () => CS.union([roundRect(0.76, 0.5, 0.03).translate([0, -0.2]), rounded(polyCS([[-0.5, 0.02], [0, 0.42], [0.5, 0.02]]), 0.02), polyCS([[0.2, 0.15], [0.32, 0.15], [0.32, 0.38], [0.2, 0.38]])]),
+    pill: () => roundRect(1, 0.46, 0.23),
+    ornament: () => silhouette('ornament'), tree: () => silhouette('tree'), butterfly: () => silhouette('butterfly'), cat: () => silhouette('cat'),
+    bear: () => silhouette('bear'), fish: () => silhouette('fish'), paw: () => silhouette('paw'), car: () => silhouette('car'), crown: () => silhouette('crown'),
+    gift: () => silhouette('gift'), balloon: () => silhouette('balloon'), rocket: () => silhouette('rocket'), trophy: () => silhouette('trophy'), moon: () => silhouette('moon'),
+  };
+  const unitShape = id => {
+    if (!unitCache.has(id)) { let u = UNIT_SHAPES[id](); const b = bnd(u); u = u.translate([-b.cx, -b.cy]).scale(1 / b.w); unitCache.set(id, M.keep ? M.keep(u) : u); }
+    return unitCache.get(id);
+  };
   function outlineAround(G, tb, pad, shapeOf, H) {
     let base;
+    if (UNIT_SHAPES[G.shape]) return unitShape(G.shape).scale(Math.max(tb.w, tb.h) + 2 * pad);
     if (G.shape === 'circle') base = CS.circle(Math.hypot(tb.w, tb.h) / 2 + pad * 0.6 + 1, 128);
     else if (G.shape === 'scallop') { // a lace-edged oval, like a doily or a locket: round bumps all the way round
       const rx = tb.w / 2 * 1.2 + pad, ry = Math.max(tb.h / 2 * 1.9, rx * 0.62) + pad; // hugs the words, never flatter than about 5:3
@@ -1508,8 +1547,10 @@ export function createItemBuilder(M, textCS) {
   function plaqueOne(G, W, P) {
     const word = PLAQUE_WORD[P];
     const thick0 = onLayer(G.thick), raise = Math.max(0.6, G.raise), lh = LAYER;
-    const fitMode = G.printMode === 'fit', own = !noAMS(G) || fitMode; // separate pieces can each have their own colour
-    const tcol = G.textColor || G.color, icol = (own && G.iconColor) || tcol, ecol = (own && G.edgeColor) || tcol;
+    const fitMode = G.printMode === 'fit';
+    // every part of the design can have its own colour: as its own piece, on the AMS, or with one spool as a step in height
+    const tcol = G.textColor || G.color, icol = G.iconColor || tcol, ecol = G.edgeColor || tcol, xcol = G.texColor || ecol;
+    const pstyle = G.style || 'flat', scol = G.styleColor || '#ffffff';
     const mount = P === 'magnet' ? 'magnet' : G.mount || 'none';
     const magMode = P === 'magnet' ? G.magnet : mount === 'magnet' ? (G.magnet === 'tape' ? 'tape' : G.magnet || 'inside') : 'tape';
     // the second line sits under the first
@@ -1553,7 +1594,9 @@ export function createItemBuilder(M, textCS) {
     if (isEmpty(top)) { warnFix(W, P === 'magnet' ? 'Type a name or pick an icon.' : 'Type a name or a number.', null); return null; }
     { const b = bnd(top); top = top.translate([-b.cx, -b.cy]); text = isEmpty(text) ? text : text.translate([-b.cx, -b.cy]); icon = isEmpty(icon) ? icon : icon.translate([-b.cx, -b.cy]); dots = dots.map(p => [p[0] - b.cx, p[1] - b.cy]); }
     const keep = P === 'keepsake' ? keepPocket(G) : null, keepNeed = keep ? keep.cs.offset(2.4, 'Round') : null;
-    const tb0 = bnd(top), bd = G.border, edgeRoom = G.edge === 'none' ? 0 : G.edge === 'line' ? G.edgeW + 1.2 : G.edgeW * 2.4 + 2;
+    // a sticker's border and a puffy rounded rim are lower than the face: the edge and the design stay in from them
+    const faceIn = pstyle === 'sticker' ? Math.max(1.2, G.styleW || 3) : 0, rimIn = pstyle === 'puffy' ? Math.min(onLayer(G.thick) * 0.5, 2.2) : faceIn;
+    const tb0 = bnd(top), bd = G.border + rimIn, edgeRoom = G.edge === 'none' ? 0 : G.edge === 'line' ? G.edgeW + 1.2 : G.edgeW * 2.4 + 2;
     const pad = bd + edgeRoom;
     // screw holes sit either side of the design, so the shape grows sideways to hold them
     const sr = (G.screwD || 4) / 2 + 0.2, sx = mount === 'screws' ? tb0.w / 2 + sr + Math.max(3, bd) : 0;
@@ -1563,12 +1606,19 @@ export function createItemBuilder(M, textCS) {
     let base = outlineAround(G, kb ? { ...tb, w: Math.max(tb.w, kb.w - 2 * pad + 2), h: Math.max(tb.h, kb.h - 2 * pad + 2) } : tb, pad, shapeOf, H);
     if (keepNeed && G.shape === 'cutout') base = fillHoles(closing(base.add(keepNeed), 3));
     if (G.shape !== 'cutout') { // a curved or pointed shape can still cut a corner of the design: grow it until everything clears the edge line
-      const need = keepNeed ? top.offset(edgeRoom + 0.8, 'Round').add(keepNeed) : top.offset(edgeRoom + 0.8, 'Round');
-      const bh = bnd(base).h, dys = G.shape === 'heart' ? [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, 6, 7, 8, 9, 10, 11, 12].map(k => k * 0.025 * bh) : [0]; // a heart can also sit higher, so the design clears its notch
-      for (let i = 0; i < 40; i++) {
-        const b1 = i ? base.scale(1.03 ** i) : base, dy = dys.find(d => need.subtract(b1.translate([0, d])).area() <= 0.05);
-        if (dy === undefined && i < 39) continue;
-        base = b1.translate([0, dy || 0]); break;
+      const need = keepNeed ? top.offset(edgeRoom + rimIn + 0.8, 'Round').add(keepNeed) : top.offset(edgeRoom + rimIn + 0.8, 'Round');
+      const bb0 = bnd(base), nb = bnd(need), free = !!UNIT_SHAPES[G.shape];
+      // a heart (or a free-form shape) can also sit higher or lower, or a little sideways, so the design clears its notches and points
+      const dys = G.shape === 'heart' || free ? [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8, 9, 10, 11, 12].map(k => k * 0.025) : [0];
+      const dxs = free ? [0, 0.04, -0.04, 0.08, -0.08, 0.13, -0.13] : [0];
+      const steps = free ? 70 : 40;
+      for (let i = 0; i < steps; i++) {
+        const k = 1.03 ** i, b1 = i ? base.scale(k) : base, bw = bb0.w * k, bh = bb0.h * k;
+        if (nb.w > bw || nb.h > bh) { if (i < steps - 1) continue; }
+        let hit = null;
+        for (const dx of dxs) { for (const dy of dys) { const off = [dx * bw, dy * bh]; if (need.subtract(b1.translate(off)).area() <= 0.05) { hit = off; break; } } if (hit) break; }
+        if (!hit && i < steps - 1) continue;
+        base = b1.translate(hit || [0, 0]); break;
       }
     }
     const shapeBase = base; // the face, before rings, stakes and ears are added
@@ -1576,11 +1626,11 @@ export function createItemBuilder(M, textCS) {
     let edge = EMPTY();
     if (G.edge !== 'none') {
       const ew = G.edgeW, in1 = 1.2;
-      const ring = (o, w) => base.offset(-o, 'Round').subtract(base.offset(-o - w, 'Round'));
+      const ring = (o, w) => base.offset(-o - rimIn, 'Round').subtract(base.offset(-o - rimIn - w, 'Round'));
       if (G.edge === 'line') edge = ring(in1, ew);
       else if (G.edge === 'double') edge = ring(in1, ew).add(ring(in1 + ew * 2.2, ew * 0.6));
       else if (G.edge === 'dots') {
-        const path = base.offset(-(in1 + ew * 1.1), 'Round'), dots = [], step = ew * 3.2;
+        const path = base.offset(-(in1 + rimIn + ew * 1.1), 'Round'), dots = [], step = ew * 3.2;
         for (const poly of path.toPolygons()) {
           let acc = 0;
           for (let i = 0; i < poly.length; i++) {
@@ -1592,6 +1642,12 @@ export function createItemBuilder(M, textCS) {
         edge = dots.length ? CS.union(dots) : EMPTY();
       }
       edge = edge.subtract(top.offset(0.8, 'Round'));
+    }
+    // a raised background pattern on the face, kept clear of the design and the edge
+    let tex = EMPTY();
+    if (G.texture && G.texture !== 'none') {
+      const room = base.offset(-(rimIn + (G.edge === 'none' ? 1.6 : edgeRoom + 1.2)), 'Round').subtract(top.offset(1.4, 'Round'));
+      if (!isEmpty(room)) { const cell = Math.max(3, G.texCell || 7); tex = patternCells(CS, G.texture, room.bounds(), cell, cell * 0.3, G.texAngle || 0).intersect(room); }
     }
     // ---- mounting
     const sb = bnd(shapeBase);
@@ -1653,7 +1709,7 @@ export function createItemBuilder(M, textCS) {
     const z0 = magMode === 'inside' ? Math.max(1, G.seal | 0) * lh : 0;
     const cavH = onLayer(G.magT + 0.2);
     // fit-together: the raised design in other colours prints as its own pieces that press into pockets
-    const front = [{ label: 'Edge', color: ecol, cs: edge }, { label: G.kind === 'monogram' ? 'Letter' : G.kind === 'logo' ? 'Logo' : 'Icon', color: icol, cs: icon }, { label: 'Text', color: tcol, cs: text }].filter(f => !isEmpty(f.cs));
+    const front = [{ id: 'tex', label: 'Pattern', color: xcol, cs: tex }, { id: 'edge', label: 'Edge', color: ecol, cs: edge }, { id: 'icon', label: G.kind === 'monogram' ? 'Letter' : G.kind === 'logo' ? 'Logo' : 'Icon', color: icol, cs: icon }, { id: 'text', label: 'Text', color: tcol, cs: text }].filter(f => !isEmpty(f.cs));
     const loose = fitMode ? front.filter(f => f.color.toLowerCase() !== G.color.toLowerCase()) : [];
     const dp = loose.length ? Math.max(0, G.pocket) : 0, ptol = Math.max(0.05, G.pocketTol);
     const kA = onLayer(1.6), kB = onLayer(3.4); // keyhole: narrow slot at the wall, room for the screw head above
@@ -1663,7 +1719,20 @@ export function createItemBuilder(M, textCS) {
     const kz0 = keep ? Math.max(2, G.floorL | 0 || 3) * lh : 0, kcav = keep ? onLayer(keep.t + 0.2) : 0;
     if (keep) need = Math.max(need, kz0 + kcav + Math.max(0.8, onLayer(G.roof || 1.2)) + (dp > 0.2 ? dp : 0));
     const thick = Math.max(thick0, onLayer(need));
-    let body = base.subtract(holes2D).extrude(thick);
+    const faceT = pstyle === 'sticker' ? onLayer(0.6) : 0; // the sticker's face stands above its border
+    let body;
+    if (pstyle === 'puffy') { // a soft rounded top edge, in steps that print without supports
+      const r = Math.min(rimIn, thick * 0.5), n = 5, sl = [base.extrude(thick - r)];
+      for (let i = 1; i <= n; i++) { const th = i / n * Math.PI / 2, c = base.offset(-r * (1 - Math.cos(th)), 'Round'); if (!isEmpty(c)) sl.push(c.extrude(thick - r + r * Math.sin(th))); }
+      body = MF.union(sl).subtract(holes2D.extrude(thick + 2).translate([0, 0, -1]));
+    } else body = base.subtract(holes2D).extrude(thick);
+    let backPart = null, facePart = null;
+    if (pstyle === 'sticker') { const fc = base.offset(-faceIn, 'Round').subtract(holes2D); if (!isEmpty(fc)) facePart = { label: 'Face', color: G.color, solid: fc.extrude(faceT + 0.2).translate([0, 0, thick - 0.2]) }; }
+    if (pstyle === 'layered') { // a bigger backing layer under the shape, in its own colour
+      const bt = Math.max(onLayer(1.2), Math.min(thick - onLayer(1), onLayer(thick * 0.45)));
+      const back = closing(base.offset(Math.max(1, G.styleW || 3), 'Round'), 2).subtract(base).subtract(holes2D);
+      if (!isEmpty(back)) backPart = { label: 'Backing', color: scol, solid: back.extrude(bt), z: bt };
+    }
     if (spots.length) body = body.subtract(MF.union(spots.map(p => MF.cylinder(cavH + (magMode === 'inside' ? 0 : 0.01), mr, mr, 48).translate([p[0], p[1], z0 - (magMode === 'inside' ? 0 : 0.01)]))));
     if (keep) { // the keepsake's pocket: the printer pauses before the layer that closes it
       body = body.subtract(keep.cs.extrude(kcav).translate([0, 0, kz0]));
@@ -1698,7 +1767,18 @@ export function createItemBuilder(M, textCS) {
         body = body.subtract(bt.extrude(depth + 0.01).translate([0, 0, -0.01]));
       }
     }
-    const up = cs => (isEmpty(cs) ? null : cs.extrude(raise + 0.2).translate([0, 0, thick - 0.2]));
+    const top0 = thick + faceT; // where the raised design starts
+    // heights: the pattern is low, then edge, icon and text. With one spool, each new colour is a step of its own
+    const feats = [['tex', xcol, tex], ['edge', ecol, edge], ['icon', icol, icon], ['text', tcol, text]].filter(f => !isEmpty(f[2]));
+    const tops = {}, bandsUp = [];
+    if (noAMS(G) && !fitMode) {
+      const groups2 = []; for (const f of feats) { const g = groups2[groups2.length - 1]; if (g && g.color.toLowerCase() === f[1].toLowerCase()) g.ids.push(f[0]); else groups2.push({ color: f[1], ids: [f[0]] }); }
+      const total = Math.max(raise, groups2.length * onLayer(0.4)), step = total / Math.max(1, groups2.length);
+      groups2.forEach((g, k) => { const z = onLayer(step * k); bandsUp.push({ z: top0 + z, color: g.color.toLowerCase() }); for (const id of g.ids) tops[id] = onLayer(step * (k + 1)); });
+      if (groups2.length === 1 && tops.tex) tops.tex = Math.min(tops.tex, onLayer(0.4));
+    } else { for (const f of feats) tops[f[0]] = f[0] === 'tex' ? onLayer(Math.min(0.4, raise)) : raise; }
+    const upTo = (cs, id) => (isEmpty(cs) ? null : cs.extrude((tops[id] ?? raise) + 0.2).translate([0, 0, top0 - 0.2]));
+    const up = cs => upTo(cs, 'text');
     const groups = new Map(); // loose parts, one piece per colour
     for (const f of loose) { const k = f.color.toLowerCase(); if (!groups.has(k)) groups.set(k, { color: k, labels: [], cs: [] }); const g = groups.get(k); g.labels.push(f.label); g.cs.push(f.cs); }
     const keys = [];
@@ -1707,15 +1787,22 @@ export function createItemBuilder(M, textCS) {
       if (dp > 0.2) body = body.subtract(cs.offset(ptol, 'Round').extrude(dp + 0.2).translate([0, 0, thick - dp]));
       keys.push({ label: `${g.labels.join(' + ')} (${dp > 0.2 ? 'press in' : 'glue on'})`, color: g.color, solid: dp > 0.2 ? cs.extrude(dp + raise).translate([0, 0, thick - dp]) : cs.extrude(raise).translate([0, 0, thick]), pressIn: dp > 0.2 });
     }
-    const parts = colourParts([{ label: word, color: G.color, solid: body }, ...front.filter(f => !loose.includes(f)).map(f => ({ label: f.label, color: f.color, solid: up(f.cs) }))]);
+    const bodyCol = pstyle === 'sticker' ? scol : G.color;
+    const parts = colourParts([{ label: pstyle === 'sticker' ? 'Border' : word, color: bodyCol, solid: body }, backPart, facePart, ...front.filter(f => !loose.includes(f)).map(f => ({ label: f.label, color: f.color, solid: upTo(f.cs, f.id) }))].filter(Boolean));
     const out = { parts, keys, magnets: magMode === 'tape' ? 0 : spots.length };
-    if (noAMS(G) && parts.length > 1) {
+    if (noAMS(G) && !fitMode && parts.length > 1) {
+      const bands = [{ z: 0, color: (backPart ? scol : bodyCol).toLowerCase() }];
+      if (backPart) bands.push({ z: backPart.z, color: G.color.toLowerCase() });
+      if (facePart) bands.push({ z: thick, color: G.color.toLowerCase() });
+      bands.push(...bandsUp);
+      out.layers = bands.filter((b, j) => !j || b.color !== bands[j - 1].color);
+    } else if (noAMS(G) && parts.length > 1) {
       const bands = [{ z: 0, color: G.color.toLowerCase() }, { z: thick, color: tcol.toLowerCase() }];
       out.layers = bands.filter((b, j) => !j || b.color !== bands[j - 1].color);
     }
     if (magMode === 'inside' && spots.length) out.magnetZ = +(z0 + cavH).toFixed(3);
     if (keep) { out.magnetZ = +(kz0 + kcav).toFixed(3); out.magnets = 1; out.pauseNote = 'Put your keepsake in'; }
-    const fb = bnd(base);
+    const fb = backPart ? bnd(closing(base.offset(Math.max(1, G.styleW || 3), 'Round'), 2)) : bnd(base);
     out.b = fb; out.w = fb.w; out.h = fb.h;
     return out;
   }
@@ -1987,7 +2074,7 @@ export function createItemBuilder(M, textCS) {
       const print = mul(T, x.R);
       if (pc.parts.length > 1 && !pc.layers) ams = Math.max(ams, pc.parts.length);
       if (pc.layers) result.pauses[x.plate] = pc.layers; // pieces on one plate share their layer colours
-      if (pc.magnetZ) (result.magnetPauses ||= {})[x.plate] = { z: pc.magnetZ, color: (pc.layers ? pc.layers[0].color : pc.parts[0].color).toLowerCase(), n: pc.magnets, note: pc.pauseNote || '' };
+      if (pc.magnetZ) (result.magnetPauses ||= {})[x.plate] = { z: pc.magnetZ, color: (pc.layers ? pc.layers.filter(l => l.z < pc.magnetZ).pop().color : pc.parts[0].color).toLowerCase(), n: pc.magnets, note: pc.pauseNote || '' };
       result.pieces.push({
         id: pc.id, label: pc.label, asm: { lamp: pc.explode }, splitDir: null, plate: x.plate, print, rot: 0, settings: pc.settings || null, layers: pc.layers || null, glued: !!pc.glued, magnets: pc.magnets || 0, noMark: !!pc.noMark,
         parts: pc.parts.map((p, k) => {

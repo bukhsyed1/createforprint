@@ -3,6 +3,7 @@
 import { MOTIFS, oneColor } from './geom/motifs.js';
 import { LACE } from './geom/lace.js';
 import { CHARMS } from './geom/lace2.js';
+import { PATTERNS } from './geom/patterns.js';
 import { SHELF_USES, PLAQUES } from './items.js';
 import { pauseHeights } from './export.js';
 import { isBambu, multiColour, colourNote, coloursLoaded, changerName } from './printers.js';
@@ -35,10 +36,40 @@ export const itemTabs = product => TABS[product];
 
 // lace first, then the one-colour decorations: each prints as one piece in one colour
 const DECOS = [...Object.keys(LACE), ...Object.keys(MOTIFS).filter(k => oneColor(k) && !LACE[k])];
+// every outline shape a plaque (magnet, tag, label, plaque) can take; the drawn ones have their own icon
+const PLAQUE_SHAPES = [['cutout', 'Cut-out'], ['circle', 'Circle'], ['square', 'Rounded square'], ['oval', 'Oval'], ['pill', 'Pill'], ['hexagon', 'Hexagon'], ['octagon', 'Octagon'], ['pentagon', 'Pentagon'],
+  ['diamond', 'Diamond'], ['triangle', 'Triangle'], ['heart', 'Heart'], ['star', 'Star'], ['burst', 'Starburst'], ['rosette', 'Rosette'], ['scallop', 'Scalloped oval'], ['flower', 'Flower'],
+  ['cloud', 'Cloud'], ['sun', 'Sun'], ['drop', 'Drop'], ['egg', 'Egg'], ['leaf', 'Leaf'], ['apple', 'Apple'], ['house', 'House'], ['shield', 'Shield'], ['tag', 'Luggage tag'],
+  ['ticket', 'Ticket'], ['stamp', 'Postage stamp'], ['banner', 'Banner'], ['plaque', 'Ornate plaque'], ['speech', 'Speech bubble'], ['arch', 'Arch'], ['bone', 'Bone'],
+  ['cat', 'Cat'], ['bear', 'Bear'], ['paw', 'Paw'], ['fish', 'Fish'], ['butterfly', 'Butterfly'], ['tree', 'Tree'], ['ornament', 'Bauble'], ['gift', 'Gift'], ['balloon', 'Balloon'],
+  ['crown', 'Crown'], ['trophy', 'Trophy'], ['car', 'Car'], ['rocket', 'Rocket'], ['moon', 'Moon']];
+const star = (n, r1, r2, cx = 24, cy = 24, rot = -90) => 'M' + Array.from({ length: n * 2 }, (_, i) => { const a = (rot + i * 180 / n) * Math.PI / 180, r = i % 2 ? r2 : r1; return `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' L') + 'Z';
+const PLAQUE_ICONS = {
+  cutout: '<path d="M8 30 Q12 14 20 22 T32 18 T42 28 Q36 36 24 32 T8 30Z" fill="FILL"/>', circle: '<circle cx="24" cy="24" r="17" fill="FILL"/>',
+  square: '<rect x="8" y="10" width="32" height="28" rx="6" fill="FILL"/>', oval: '<ellipse cx="24" cy="24" rx="19" ry="13" fill="FILL"/>', pill: '<rect x="5" y="15" width="38" height="18" rx="9" fill="FILL"/>',
+  hexagon: '<path d="M24 6 L40 15 V33 L24 42 L8 33 V15Z" fill="FILL"/>', octagon: '<path d="M17 7 H31 L41 17 V31 L31 41 H17 L7 31 V17Z" fill="FILL"/>', pentagon: '<path d="M24 6 L41 19 L34 40 H14 L7 19Z" fill="FILL"/>',
+  diamond: '<path d="M24 9 L44 24 L24 39 L4 24Z" fill="FILL"/>', triangle: '<path d="M24 7 L43 40 H5Z" fill="FILL" stroke="FILL" stroke-width="3" stroke-linejoin="round"/>',
+  heart: '<path d="M24 40 C8 28 6 18 14 12 C19 9 23 12 24 15 C25 12 29 9 34 12 C42 18 40 28 24 40Z" fill="FILL"/>',
+  star: `<path d="${star(5, 19, 9)}" fill="FILL" stroke="FILL" stroke-width="2" stroke-linejoin="round"/>`, burst: `<path d="${star(16, 19, 16)}" fill="FILL"/>`,
+  rosette: '<circle cx="24" cy="24" r="15" fill="FILL"/>' + Array.from({ length: 16 }, (_, i) => `<circle cx="${(24 + 15 * Math.cos(i * Math.PI / 8)).toFixed(1)}" cy="${(24 + 15 * Math.sin(i * Math.PI / 8)).toFixed(1)}" r="3" fill="FILL"/>`).join(''),
+  scallop: '<ellipse cx="24" cy="24" rx="16" ry="11" fill="FILL"/>' + Array.from({ length: 14 }, (_, i) => `<circle cx="${(24 + 16 * Math.cos(i * Math.PI / 7)).toFixed(1)}" cy="${(24 + 11 * Math.sin(i * Math.PI / 7)).toFixed(1)}" r="3.4" fill="FILL"/>`).join(''),
+  flower: '<circle cx="24" cy="24" r="10" fill="FILL"/>' + Array.from({ length: 6 }, (_, i) => `<circle cx="${(24 + 10 * Math.cos(i * Math.PI / 3 - Math.PI / 2)).toFixed(1)}" cy="${(24 + 10 * Math.sin(i * Math.PI / 3 - Math.PI / 2)).toFixed(1)}" r="7" fill="FILL"/>`).join(''),
+  cloud: '<path d="M10 34 a7 7 0 0 1 2 -13 a10 10 0 0 1 19 -4 a8 8 0 0 1 8 17Z" fill="FILL"/>',
+  sun: `<circle cx="24" cy="24" r="11" fill="FILL"/><path d="${star(12, 19, 11)}" fill="FILL"/>`,
+  drop: '<path d="M24 6 C30 16 37 23 37 30 a13 13 0 0 1 -26 0 C11 23 18 16 24 6Z" fill="FILL"/>', egg: '<path d="M24 6 C33 6 38 22 38 29 a14 13 0 0 1 -28 0 C10 22 15 6 24 6Z" fill="FILL"/>',
+  leaf: '<path d="M8 38 C8 18 22 8 42 8 C42 28 30 40 8 38Z" fill="FILL"/>', apple: '<path d="M24 16 C18 11 8 13 9 25 C10 35 17 42 24 39 C31 42 38 35 39 25 C40 13 30 11 24 16Z M24 15 L26 6 L28 6 L26 15Z" fill="FILL"/>',
+  house: '<path d="M6 22 L24 7 L42 22 H37 V41 H11 V22Z" fill="FILL"/>', shield: '<path d="M8 8 H40 V22 C40 32 32 39 24 43 C16 39 8 32 8 22Z" fill="FILL"/>',
+  tag: '<path d="M6 24 L14 12 H42 V36 H14Z" fill="FILL"/>', ticket: '<path d="M5 13 H43 V20 a4 4 0 0 0 0 8 V35 H5 V28 a4 4 0 0 0 0 -8Z" fill="FILL"/>',
+  stamp: '<rect x="8" y="11" width="32" height="26" fill="FILL"/>' + [12, 18, 24, 30, 36].flatMap(x => [`<circle cx="${x}" cy="11" r="1.8" fill="#fff"/>`, `<circle cx="${x}" cy="37" r="1.8" fill="#fff"/>`]).join(''),
+  banner: '<path d="M10 16 H38 V30 H10Z M10 20 H3 L7 26 L3 32 H13Z M38 20 H45 L41 26 L45 32 H35Z" fill="FILL"/>', plaque: '<path d="M10 10 H38 a4 4 0 0 0 4 4 V34 a4 4 0 0 0 -4 4 H10 a4 4 0 0 0 -4 -4 V14 a4 4 0 0 0 4 -4Z" fill="FILL"/>',
+  speech: '<path d="M6 10 H42 a4 4 0 0 1 4 4 V30 a4 4 0 0 1 -4 4 H20 L10 42 L13 34 H6 a4 4 0 0 1 -4 -4 V14 a4 4 0 0 1 4 -4Z" fill="FILL"/>',
+  arch: '<path d="M10 40 V22 A14 14 0 0 1 38 22 V40Z" fill="FILL"/>',
+  bone: '<path d="M12 14 a5 5 0 1 1 3 7 H33 a5 5 0 1 1 3 -7 a5 5 0 1 1 0 20 a5 5 0 1 1 -3 -7 H15 a5 5 0 1 1 -3 7 a5 5 0 1 1 0 -20Z" fill="FILL"/>',
+};
 const PLAQUE_WORDS = { magnet: 'magnet', pettag: 'tag', plant: 'label', gift: 'tag', number: 'plaque', keepsake: 'keepsake' };
 
 export function itemPanels(ui) {
-  const { h, sec, hint, row, slider, toggle, segmented, selectBox, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg, set } = ui;
+  const { h, sec, hint, row, slider, toggle, segmented, selectBox, textInput, colorPicker, fontButton, cards, btn, emojiIcon, motifIcon, svg, set, patternIcon: patIcon } = ui;
   const S = () => ui.state();
   const P = {};
   const head = (title, sub) => [h('h2', {}, title), h('p', { class: 'sub' }, sub)];
@@ -572,14 +603,7 @@ export function itemPanels(ui) {
     const G = S()[p];
     return [
       ...head('Shape & edge', 'Cut out round the design, or on a shape.'),
-      sec('Shape', cards(`${p}.shape`, { cutout: 'Cut-out', circle: 'Circle', square: 'Rounded square', oval: 'Oval', hexagon: 'Hexagon', heart: 'Heart', tag: 'Luggage tag', bone: 'Bone', arch: 'Arch' }, id => shapeIcon({
-        cutout: '<path d="M8 30 Q12 14 20 22 T32 18 T42 28 Q36 36 24 32 T8 30Z" fill="FILL"/>', circle: '<circle cx="24" cy="24" r="17" fill="FILL"/>',
-        square: '<rect x="8" y="10" width="32" height="28" rx="6" fill="FILL"/>', oval: '<ellipse cx="24" cy="24" rx="19" ry="13" fill="FILL"/>',
-        hexagon: '<path d="M24 6 L40 15 V33 L24 42 L8 33 V15Z" fill="FILL"/>', heart: '<path d="M24 40 C8 28 6 18 14 12 C19 9 23 12 24 15 C25 12 29 9 34 12 C42 18 40 28 24 40Z" fill="FILL"/>',
-        tag: '<path d="M6 24 L14 12 H42 V36 H14Z" fill="FILL"/>',
-        bone: '<path d="M12 14 a5 5 0 1 1 3 7 H33 a5 5 0 1 1 3 -7 a5 5 0 1 1 0 20 a5 5 0 1 1 -3 -7 H15 a5 5 0 1 1 -3 7 a5 5 0 1 1 0 -20Z" fill="FILL"/>',
-        arch: '<path d="M10 40 V22 A14 14 0 0 1 38 22 V40Z" fill="FILL"/>',
-      }[id], 'currentColor')),
+      sec('Shape', cards(`${p}.shape`, Object.fromEntries(PLAQUE_SHAPES.map(([k, l]) => [k, l])), id => (PLAQUE_ICONS[id] ? shapeIcon(PLAQUE_ICONS[id], 'currentColor') : motifIcon(id)), 'four'),
         slider('Border round the design', `${p}.border`, 1, 12, 0.5), G.shape === 'square' || G.shape === 'arch' ? slider('Corner rounding', `${p}.corner`, 0, 20, 0.5) : null),
       sec('Edge', cards(`${p}.edge`, { none: 'None', line: 'Line', double: 'Double line', dots: 'Dots' }, id => shapeIcon({
         none: '<rect x="8" y="10" width="32" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".4"/>',
@@ -588,6 +612,17 @@ export function itemPanels(ui) {
         dots: '<g fill="currentColor">' + [[10, 12], [18, 12], [26, 12], [34, 12], [38, 20], [38, 28], [34, 36], [26, 36], [18, 36], [10, 36], [10, 28], [10, 20]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2"/>`).join('') + '</g>',
       }[id], '')),
         G.edge !== 'none' ? slider('Edge width', `${p}.edgeW`, 0.8, 3, 0.1) : null),
+      sec('Style', cards(`${p}.style`, { flat: 'Flat', puffy: 'Puffy edge', layered: 'Layered backing', sticker: 'Sticker border' }, id => shapeIcon({
+        flat: '<rect x="8" y="16" width="32" height="16" rx="3" fill="currentColor"/>',
+        puffy: '<rect x="8" y="16" width="32" height="16" rx="8" fill="currentColor"/>',
+        layered: '<rect x="5" y="13" width="38" height="22" rx="5" fill="currentColor" opacity=".35"/><rect x="10" y="17" width="28" height="14" rx="3" fill="currentColor"/>',
+        sticker: '<rect x="6" y="14" width="36" height="20" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><rect x="11" y="19" width="26" height="10" rx="2" fill="currentColor"/>',
+      }[id], '')),
+        hint({ flat: 'A flat slab.', puffy: 'The top edge is rounded off in small steps, soft like a cookie. It prints without supports.', layered: 'The shape sits on a bigger backing in a second colour, like a cut-paper layer.', sticker: 'A border in a second colour round a raised face, like a die-cut sticker.' }[G.style || 'flat']),
+        G.style === 'layered' || G.style === 'sticker' ? slider(G.style === 'layered' ? 'Backing border' : 'Border width', `${p}.styleW`, 1.2, 8, 0.2, 'mm') : null),
+      sec('Background pattern', cards(`${p}.texture`, { none: 'None', ...PATTERNS }, id => (id === 'none' ? emojiIcon('∅') : patIcon(id)), 'four'),
+        G.texture && G.texture !== 'none' ? [slider('Pattern size', `${p}.texCell`, 3, 16, 0.5, 'mm'), slider('Turn', `${p}.texAngle`, 0, 90, 5, '°')]
+          : hint('Low raised dots, hearts, stripes and more on the face, kept clear of the words.')),
       sec('Thickness', slider(p === 'magnet' ? 'Magnet thickness' : 'Thickness', `${p}.thick`, 1.6, 12, 0.2, 'mm', { hint: 'It grows by itself if a magnet, keyhole slot or pocket needs more room.' }), slider('Raised by', `${p}.raise`, 0.6, 3, 0.1)),
     ];
   };
@@ -634,9 +669,11 @@ export function itemPanels(ui) {
     const G = S()[p], ams = amsOn(p) || G.printMode === 'fit';
     return [...head('Colours', `The ${PLAQUE_WORDS[p]} in one colour, the raised design in another.`),
       sec('Colours', row(p === 'magnet' ? 'Magnet' : p === 'number' ? 'Plaque' : p === 'plant' ? 'Label' : p === 'keepsake' ? 'Keepsake' : 'Tag', colorPicker(`${p}.color`)), row('Text', colorPicker(`${p}.textColor`, { allowNone: true, noneLabel: 'Same' })),
-        ams && G.kind !== 'text' ? row(G.kind === 'monogram' ? 'Big letter' : G.kind === 'logo' ? 'Logo' : 'Icon', colorPicker(`${p}.iconColor`, { allowNone: true, noneLabel: 'Same' })) : null,
-        ams && G.edge !== 'none' ? row('Edge', colorPicker(`${p}.edgeColor`, { allowNone: true, noneLabel: 'Same' })) : null,
-        hint(G.printMode === 'fit' ? `Each colour that differs from the ${PLAQUE_WORDS[p]} prints as its own piece and presses into a pocket.` : ams ? AMS_HINT : 'Swapping by layer, the raised design is one colour: the edge and icon take the text\'s colour.')),
+        G.kind !== 'text' ? row(G.kind === 'monogram' ? 'Big letter' : G.kind === 'logo' ? 'Logo' : 'Icon', colorPicker(`${p}.iconColor`, { allowNone: true, noneLabel: 'Same as text' })) : null,
+        G.edge !== 'none' ? row('Edge', colorPicker(`${p}.edgeColor`, { allowNone: true, noneLabel: 'Same as text' })) : null,
+        G.texture && G.texture !== 'none' ? row('Pattern', colorPicker(`${p}.texColor`, { allowNone: true, noneLabel: 'Same as edge' })) : null,
+        G.style === 'layered' || G.style === 'sticker' ? row(G.style === 'layered' ? 'Backing' : 'Border', colorPicker(`${p}.styleColor`)) : null,
+        hint(G.printMode === 'fit' ? `Each colour that differs from the ${PLAQUE_WORDS[p]} prints as its own piece and presses into a pocket.` : ams ? AMS_HINT : 'With one spool, every colour is its own step in height: the pattern lowest, then the edge, the icon and the text on top. The printer pauses at each step for the next spool.')),
     ];
   };
 
