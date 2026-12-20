@@ -350,6 +350,7 @@ export function createBuilder(M, getFont) {
         const inner = L.offset(-so.rim, 'Round');
         addPart(sign, 'body', 'Rim', ext(L, D), L0.color, LAYER.body, 0);
         addPart(sign, 'face', 'Inner face', ext(inner, so.faceThick, D - so.faceThick), so.secondColor, LAYER.body, 1);
+        faceInset = so.rim; // decorations stay on the inner face, clear of the rim
         break;
       }
       case 'bubble': {
@@ -376,7 +377,7 @@ export function createBuilder(M, getFont) {
         const inner = L.offset(-so.wall, 'Round');
         addPart(sign, 'body', 'Walls', ext(L.subtract(inner), D), L0.color, LAYER.body, 0);
         if (so.floor > 0) addPart(sign, 'floor', 'Floor', ext(inner, so.floor), so.secondColor, LAYER.body, 1);
-        decoBottom = so.floor > 0 ? so.floor : 0;
+        decoBottom = so.floor > 0 ? so.floor : 0; faceInset = so.wall;
         break;
       }
       case 'shadowbox': {
@@ -447,7 +448,7 @@ export function createBuilder(M, getFont) {
     const baseMm = Math.max(6, L0.height * 0.075) * dc.size / 100;
     let decoRegion = faceShape.offset(-(1.2 + faceInset), 'Round').subtract(namesAll.offset(1.5, 'Round'));
     let placements = dc.manual ? dc.items.filter(it => MOTIFS[it.type]) : placeDeco(dc, decoRegion, baseMm, warnings);
-    const clipTo = dc.keepOnLetter ? faceShape.offset(-0.6).subtract(namesAll.offset(0.6)) : null;
+    const clipTo = dc.keepOnLetter ? faceShape.offset(-(0.6 + faceInset)).subtract(namesAll.offset(0.6)) : null;
     placements.forEach((it, idx) => {
       const c = dc.colors[it.type] || MOTIFS[it.type].colors;
       for (const l of motifLayers(it.type, it.size, it.rot, it.x, it.y)) {

@@ -35,6 +35,13 @@ export function createItemBuilder(M, textCS) {
   const vol = s => (s ? s.volume() : 0);
 
   // ---------- 2D helpers ----------
+  // Script fonts have hairlines thinner than a 0.4 mm nozzle, and the slicer drops them (a G with no
+  // top loop). Find the strokes narrower than w and fatten just those, so thick strokes keep their shape.
+  function minStroke(cs, w = 0.5) {
+    if (isEmpty(cs)) return cs;
+    const open = cs.offset(-w / 2, 'Round').offset(w / 2, 'Round'), thin = cs.subtract(open);
+    return thin.area() < 1e-3 ? cs : cs.add(thin.offset(w * 0.32, 'Round'));
+  }
   // text at a font size where a capital H is h tall, so every name in a set has the same letter size
   function txtCap(font, str, h, spacing = 0, bold = 0) {
     if (!str || !str.trim()) return EMPTY();
@@ -43,7 +50,7 @@ export function createItemBuilder(M, textCS) {
     if (isEmpty(cs)) return EMPTY();
     const H = textCS(f, 'H').bounds(), capH = (H.max[1] - H.min[1]) || 70;
     cs = cs.scale(h / capH);
-    if (bold) cs = cs.offset(bold, 'Round');
+    cs = bold ? cs.offset(bold, 'Round') : minStroke(cs);
     const c = cs.bounds();
     return cs.translate([-(c.min[0] + c.max[0]) / 2, 0]);
   }  // text whose outline is h tall, centred on x, sitting on y = 0
@@ -54,7 +61,7 @@ export function createItemBuilder(M, textCS) {
     if (isEmpty(cs)) return EMPTY();
     const b = cs.bounds(), hh = b.max[1] - b.min[1];
     cs = cs.scale(h / hh);
-    if (bold) cs = cs.offset(bold, 'Round');
+    cs = bold ? cs.offset(bold, 'Round') : minStroke(cs);
     const c = cs.bounds();
     return cs.translate([-(c.min[0] + c.max[0]) / 2, -c.min[1]]);
   }
@@ -68,7 +75,7 @@ export function createItemBuilder(M, textCS) {
     if (isEmpty(cs)) return EMPTY();
     const b0 = cs.bounds();
     cs = cs.scale(h / (b0.max[1] - b0.min[1]));
-    if (bold) cs = cs.offset(bold, 'Round');
+    cs = bold ? cs.offset(bold, 'Round') : minStroke(cs);
     const b = cs.bounds(), cx = (b.min[0] + b.max[0]) / 2;
     if (b.min[1] > -0.08 * h) cs = cs.intersect(CS.square([b.max[0] - b.min[0] + 20, b.max[1] + 10]).translate([b.min[0] - 10, 0]));
     else { cs = cs.translate([0, -b.min[1]]).add(CS.square([b.max[0] - b.min[0], Math.min(-b.min[1] + 0.8, h * 0.35)]).translate([b.min[0], 0])); }
