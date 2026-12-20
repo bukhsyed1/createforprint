@@ -42,9 +42,17 @@ const PLAQUE_SHAPES = [['cutout', 'Cut-out'], ['circle', 'Circle'], ['square', '
   ['cloud', 'Cloud'], ['sun', 'Sun'], ['drop', 'Drop'], ['egg', 'Egg'], ['leaf', 'Leaf'], ['apple', 'Apple'], ['house', 'House'], ['shield', 'Shield'], ['tag', 'Luggage tag'],
   ['ticket', 'Ticket'], ['stamp', 'Postage stamp'], ['banner', 'Banner'], ['plaque', 'Ornate plaque'], ['speech', 'Speech bubble'], ['arch', 'Arch'], ['bone', 'Bone'],
   ['cat', 'Cat'], ['bear', 'Bear'], ['paw', 'Paw'], ['fish', 'Fish'], ['butterfly', 'Butterfly'], ['tree', 'Tree'], ['ornament', 'Bauble'], ['gift', 'Gift'], ['balloon', 'Balloon'],
-  ['crown', 'Crown'], ['trophy', 'Trophy'], ['car', 'Car'], ['rocket', 'Rocket'], ['moon', 'Moon']];
+  ['crown', 'Crown'], ['trophy', 'Trophy'], ['car', 'Car'], ['rocket', 'Rocket'], ['moon', 'Moon'],
+  ['bulb', 'Fairy-light bulb'], ['baublebow', 'Bauble with bow'], ['gingerman', 'Gingerbread man'], ['stocking', 'Stocking'], ['sack', 'Gift sack'], ['pudding', 'Pudding'], ['mitten', 'Mitten']];
 const star = (n, r1, r2, cx = 24, cy = 24, rot = -90) => 'M' + Array.from({ length: n * 2 }, (_, i) => { const a = (rot + i * 180 / n) * Math.PI / 180, r = i % 2 ? r2 : r1; return `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' L') + 'Z';
 const PLAQUE_ICONS = {
+  bulb: '<path d="M24 14 C34 14 35 24 31 32 C29 37 27 41 24 41 C21 41 19 37 17 32 C13 24 14 14 24 14Z" fill="FILL"/><rect x="20" y="8" width="8" height="6" rx="1" fill="FILL"/><circle cx="24" cy="6" r="2.5" fill="none" stroke="FILL" stroke-width="1.5"/>',
+  baublebow: '<circle cx="24" cy="28" r="14" fill="FILL"/><rect x="21" y="11" width="6" height="4" fill="FILL"/><ellipse cx="19" cy="9" rx="4" ry="2.5" fill="FILL"/><ellipse cx="29" cy="9" rx="4" ry="2.5" fill="FILL"/>',
+  gingerman: '<circle cx="24" cy="10" r="5.5" fill="FILL"/><rect x="18" y="15" width="12" height="15" rx="5" fill="FILL"/><path d="M18 18 L9 22 M30 18 L39 22 M21 29 L18 41 M27 29 L30 41" stroke="FILL" stroke-width="5" stroke-linecap="round"/>',
+  stocking: '<path d="M19 8 H32 V28 C32 33 30 38 24 39 H14 C9 39 8 32 13 30 L19 27Z" fill="FILL"/><rect x="17" y="5" width="17" height="6" rx="2" fill="FILL"/>',
+  sack: '<path d="M12 40 C6 40 7 28 14 22 C17 19 20 18 21 17 H27 C28 18 31 19 34 22 C41 28 42 40 36 40Z" fill="FILL"/><path d="M21 15 L15 8 L23 12Z M27 15 L33 8 L25 12Z" fill="FILL"/>',
+  pudding: '<circle cx="24" cy="27" r="14" fill="FILL"/><circle cx="22" cy="10" r="2.5" fill="FILL"/><circle cx="26" cy="11" r="2.5" fill="FILL"/><ellipse cx="18" cy="11" rx="4" ry="2" fill="FILL"/>',
+  mitten: '<rect x="18" y="8" width="16" height="24" rx="8" fill="FILL"/><rect x="10" y="16" width="7" height="13" rx="3.5" transform="rotate(-35 13 22)" fill="FILL"/><rect x="16" y="32" width="20" height="7" rx="2" fill="FILL"/>',
   cutout: '<path d="M8 30 Q12 14 20 22 T32 18 T42 28 Q36 36 24 32 T8 30Z" fill="FILL"/>', circle: '<circle cx="24" cy="24" r="17" fill="FILL"/>',
   square: '<rect x="8" y="10" width="32" height="28" rx="6" fill="FILL"/>', oval: '<ellipse cx="24" cy="24" rx="19" ry="13" fill="FILL"/>', pill: '<rect x="5" y="15" width="38" height="18" rx="9" fill="FILL"/>',
   hexagon: '<path d="M24 6 L40 15 V33 L24 42 L8 33 V15Z" fill="FILL"/>', octagon: '<path d="M17 7 H31 L41 17 V31 L31 41 H17 L7 31 V17Z" fill="FILL"/>', pentagon: '<path d="M24 6 L41 19 L34 40 H14 L7 19Z" fill="FILL"/>',
@@ -147,7 +155,7 @@ export function itemPanels(ui) {
         cards(`${p}.deco.type`, { none: 'None', ...Object.fromEntries(DECOS.map(k => [k, MOTIFS[k].label.replace(' (1 color)', '')])) },
           id => (id === 'none' ? emojiIcon('∅') : motifIcon(id)), 'four'),
         o.deco.type !== 'none' ? [
-          segmented(`${p}.deco.where`, { end: 'After the name', start: 'Before', both: 'Both sides' }),
+          segmented(`${p}.deco.where`, p === 'keychain' ? { end: 'After the name', start: 'Before', both: 'Both sides', hat: 'On the first letter' } : { end: 'After the name', start: 'Before', both: 'Both sides' }),
           slider('Size', `${p}.deco.size`, 0.4, 1.8, 0.05, '×'),
           decoColour ? row('Colour', colorPicker(`${p}.deco.color`, { allowNone: true, noneLabel: 'Same' })) : null,
         ] : hint('Off by default. A decoration takes the name\'s colour unless you pick another.')),
@@ -444,7 +452,7 @@ export function itemPanels(ui) {
   P.k_names = () => [
     ...head('Keychains', 'Each name becomes its own keychain. A list of names makes a whole set, laid out on as few plates as possible.'),
     howItPrints('keychain'),
-    sec('Names', textArea('keychain.names'), hint('One name per line, or separate them with commas. Up to 40 names.'),
+    sec('Names', textArea('keychain.names'), hint('One name per line, or separate them with commas. Up to 40 names. Two names on one keychain: put a / between them, like Olivia / James.'),
       slider('Copies of each name', 'keychain.copies', 1, 10, 1, '')),
     sec('Font', row('Font', fontButton('keychain.font', 'Emma', null)), slider('Letter spacing', 'keychain.spacing', -2, 4, 0.1, ''), slider('Boldness', 'keychain.bold', 0, 2, 0.1, 'mm', { hint: 'Script fonts need a little boldness so the letters join.' })),
     ui.overallSize(),
@@ -453,10 +461,13 @@ export function itemPanels(ui) {
     const K = S().keychain;
     return [
       ...head('Style', 'The backing shape, thickness and the ring hole.'),
-      sec('Backing', cards('keychain.style', { outline: 'Follows the name', bubble: 'Bubble', cloud: 'Cloud', layered: 'Layered', initial: 'Big initial', tag: 'Rounded tag', frame: 'Framed tag', circle: 'Round badge', heart: 'Heart', text: 'Letters only' }, id => emojiIcon({ outline: '〰️', bubble: '🫧', cloud: '☁️', layered: '🎨', initial: '🅰️', tag: '🏷️', frame: '🖼️', circle: '🔘', heart: '💗', text: '🔤' }[id]), 'four'),
+      sec('Backing', cards('keychain.style', { outline: 'Follows the name', bubble: 'Bubble', cloud: 'Cloud', layered: 'Layered', initial: 'Big initial', tag: 'Rounded tag', frame: 'Framed tag', circle: 'Round badge', heart: 'Heart', text: 'Letters only', flexi: 'Bendy letters' }, id => emojiIcon({ outline: '〰️', bubble: '🫧', cloud: '☁️', layered: '🎨', initial: '🅰️', tag: '🏷️', frame: '🖼️', circle: '🔘', heart: '💗', text: '🔤', flexi: '🐛' }[id]), 'four'),
+        K.style === 'initial' ? slider('Size of the big letter', 'keychain.initScale', 2, 9, 0.1, '×') : null,
+        K.style === 'flexi' ? hint('Each letter is its own tile, joined to the next by a hinge that prints already assembled. The name bends from side to side like a toy snake. Spaces are left out.') : null,
         K.style !== 'text' ? slider('Border', 'keychain.border', 1, 6, 0.1) : hint('Only for script names whose letters touch each other.'),
-        slider('Backing thickness', 'keychain.thick', 1.6, 5, 0.1), K.style !== 'text' ? slider('Raised name', 'keychain.raise', 0.6, 3, 0.1) : null),
-      sec('Ring hole', segmented('keychain.ring', { left: 'On the left', top: 'On top' }), slider('Hole size', 'keychain.ringD', 3, 8, 0.1)),
+        slider('Backing thickness', 'keychain.thick', 1.6, 5, 0.1), K.style !== 'text' ? slider('Raised name', 'keychain.raise', 0.6, 3, 0.1) : null,
+        K.style !== 'text' && K.style !== 'flexi' ? toggle('Puffy letters', 'keychain.puffy', { hint: 'The raised name is rounded on top like a balloon.' }) : null),
+      sec('Ring hole', K.style === 'flexi' ? hint('On the first letter.') : segmented('keychain.ring', { left: 'On the left', top: 'Top left', topc: 'Top middle' }), slider('Hole size', 'keychain.ringD', 3, 8, 0.1)),
       sec('Charm', cards('keychain.charm', { none: 'None', mix: 'A different one each', ...Object.fromEntries(CHARMS.map(k => [k, MOTIFS[k].label.replace(' charm', '')])) }, id => (id === 'none' ? emojiIcon('∅') : id === 'mix' ? emojiIcon('🔀') : motifIcon(id)), 'four'),
         K.charm && K.charm !== 'none' ? [
           slider('Charm size', 'keychain.charmSize', 12, 35, 0.5, 'mm'),
@@ -612,14 +623,15 @@ export function itemPanels(ui) {
         dots: '<g fill="currentColor">' + [[10, 12], [18, 12], [26, 12], [34, 12], [38, 20], [38, 28], [34, 36], [26, 36], [18, 36], [10, 36], [10, 28], [10, 20]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2"/>`).join('') + '</g>',
       }[id], '')),
         G.edge !== 'none' ? slider('Edge width', `${p}.edgeW`, 0.8, 3, 0.1) : null),
-      sec('Style', cards(`${p}.style`, { flat: 'Flat', puffy: 'Puffy edge', layered: 'Layered backing', sticker: 'Sticker border' }, id => shapeIcon({
+      sec('Style', cards(`${p}.style`, { flat: 'Flat', puffy: 'Puffy edge', layered: 'Layered backing', sticker: 'Sticker border', open: 'Open ornament' }, id => shapeIcon({
+        open: '<circle cx="24" cy="24" r="16" fill="none" stroke="currentColor" stroke-width="3"/><path d="M10 24 H38" stroke="currentColor" stroke-width="4"/>',
         flat: '<rect x="8" y="16" width="32" height="16" rx="3" fill="currentColor"/>',
         puffy: '<rect x="8" y="16" width="32" height="16" rx="8" fill="currentColor"/>',
         layered: '<rect x="5" y="13" width="38" height="22" rx="5" fill="currentColor" opacity=".35"/><rect x="10" y="17" width="28" height="14" rx="3" fill="currentColor"/>',
         sticker: '<rect x="6" y="14" width="36" height="20" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><rect x="11" y="19" width="26" height="10" rx="2" fill="currentColor"/>',
       }[id], '')),
-        hint({ flat: 'A flat slab.', puffy: 'The top edge is rounded off in small steps, soft like a cookie. It prints without supports.', layered: 'The shape sits on a bigger backing in a second colour, like a cut-paper layer.', sticker: 'A border in a second colour round a raised face, like a die-cut sticker.' }[G.style || 'flat']),
-        G.style === 'layered' || G.style === 'sticker' ? slider(G.style === 'layered' ? 'Backing border' : 'Border width', `${p}.styleW`, 1.2, 8, 0.2, 'mm') : null),
+        hint({ flat: 'A flat slab.', puffy: 'The top edge is rounded off in small steps, soft like a cookie. It prints without supports.', layered: 'The shape sits on a bigger backing in a second colour, like a cut-paper layer.', sticker: 'A border in a second colour round a raised face, like a die-cut sticker.', open: 'Only the rim, the words and the icon are kept; everything else is cut away, like a cut-paper bauble. A bar holds each loose word to the rim.' }[G.style || 'flat']),
+        G.style === 'layered' || G.style === 'sticker' || G.style === 'open' ? slider(G.style === 'layered' ? 'Backing border' : G.style === 'open' ? 'Rim width' : 'Border width', `${p}.styleW`, 1.2, 8, 0.2, 'mm') : null),
       sec('Background pattern', cards(`${p}.texture`, { none: 'None', ...PATTERNS }, id => (id === 'none' ? emojiIcon('∅') : patIcon(id)), 'four'),
         G.texture && G.texture !== 'none' ? [slider('Pattern size', `${p}.texCell`, 3, 16, 0.5, 'mm'), slider('Turn', `${p}.texAngle`, 0, 90, 5, '°')]
           : hint('Low raised dots, hearts, stripes and more on the face, kept clear of the words.')),

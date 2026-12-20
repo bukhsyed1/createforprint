@@ -572,7 +572,11 @@ function patternIcon(id) {
     stars: '<path d="M5 1 L6 4 L9 4 L6.5 6 L7.5 9 L5 7 L2.5 9 L3.5 6 L1 4 L4 4Z" fill="#555"/>',
     hearts: '<path d="M5 8.5 C1 6 1 2.5 3 2 C4 1.8 4.8 2.5 5 3.3 C5.2 2.5 6 1.8 7 2 C9 2.5 9 6 5 8.5Z" fill="#555"/>',
     triangles: '<path d="M1 9 L5 1 L9 9Z" fill="#555"/>',
+    halftone: '<circle cx="2.5" cy="2.5" r="1" fill="#555"/><circle cx="7.5" cy="7.5" r="2.2" fill="#555"/>',
+    bolts: '<path d="M6 0.5 L2.5 5.5 H5 L4 9.5 L7.5 4.5 H5Z" fill="#555"/>', chevrons: '<path d="M0.5 7 L5 3 L9.5 7 L9.5 9 L5 5 L0.5 9Z" fill="#555"/>',
+    scales: '<path d="M0 10 A5 5 0 0 1 10 10 Z" fill="none" stroke="#555" stroke-width="1.2"/><path d="M-5 5 A5 5 0 0 1 5 5 M5 5 A5 5 0 0 1 15 5" fill="none" stroke="#555" stroke-width="1.2"/>',
   }[id] || '';
+  if (id === 'web') return svg('0 0 48 48', '<rect x="6" y="6" width="36" height="36" rx="6" fill="#e6e9ef"/><g stroke="#555" stroke-width="1.4" fill="none">' + Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<path d="M24 24 L${(24 + 19 * Math.cos(a)).toFixed(1)} ${(24 + 19 * Math.sin(a)).toFixed(1)}"/>`; }).join('') + [6, 11, 16].map(r => '<path d="' + Array.from({ length: 9 }, (_, i) => { const a = i * Math.PI / 4; return `${i ? 'Q' + (24 + r * 0.8 * Math.cos(a - Math.PI / 8)).toFixed(1) + ' ' + (24 + r * 0.8 * Math.sin(a - Math.PI / 8)).toFixed(1) + ' ' : 'M'}${(24 + r * Math.cos(a)).toFixed(1)} ${(24 + r * Math.sin(a)).toFixed(1)}`; }).join(' ') + '"/>').join('') + '</g>');
   return svg('0 0 48 48', `<defs><pattern id="p-${id}" width="10" height="10" patternUnits="userSpaceOnUse">${p}</pattern></defs><rect x="6" y="6" width="36" height="36" rx="6" fill="#e6e9ef"/><rect x="6" y="6" width="36" height="36" rx="6" fill="url(#p-${id})"/>`);
 }
 function emojiIcon(e) { // option-card icons: one line set, no emoji
@@ -827,6 +831,8 @@ P.decor = () => {
     slider('Motif size', 'deco.size', 30, 250, 1, '%'),
     slider('Stand out of the letter', 'deco.standOut', 0, 12, 0.2),
     slider('Pressed into the letter', 'deco.press', 0, 6, 0.2),
+    row('Look', segmented('deco.relief', { flat: 'Flat', puffy: 'Puffy 3D' })),
+    hint(state.deco.relief === 'puffy' ? 'Each motif is domed like a little sculpture, with soft rounded tops. The faceted star is always 3D.' : 'Flat motifs with straight sides. Try Puffy 3D for rounded, sculpted motifs.'),
     toggle('Keep motifs on the letter (trim edges)', 'deco.keepOnLetter')));
   // features
   out.push(sec(['Featured motifs', btn('＋ Add', () => update(s => { s.deco.features.push({ type: 'star', anchor: 'top', size: 1.5 }); s.deco.manual = false; }))],
@@ -868,6 +874,7 @@ P.texture = () => [
   state.texture.type !== 'none' ? sec('Settings',
     slider('Cell size', 'texture.cell', 2, 30, 0.5), slider('Gap', 'texture.gap', 0.4, 10, 0.2), slider('Raised height', 'texture.height', 0.2, 3, 0.1),
     slider('Border', 'texture.margin', 0, 20, 0.5), slider('Angle', 'texture.angle', -90, 90, 1, '°'),
+    toggle('Raise the lines between the shapes', 'texture.invert', { hint: 'For a web or a grid of lines: the strands stand up and the shapes between stay flat.' }),
     row('Color', colorPicker('texture.color', { allowNone: true, noneLabel: 'Same as letter' }))) : null,
 ];
 

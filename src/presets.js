@@ -25,6 +25,32 @@ export const TEMPLATES = [
     s.led.mode = 'wall'; s.led.standoff = 20; s.mount.type = 'keyhole'; s.mount.count = 2; s.mount.spacing = 80;
   }),
   T('👶', 'Nursery initial', 'Letter + script name, crown, teddy, stars and clouds', () => {}),
+  T('🎈', 'Nursery letter in 3D', 'A soft blue A with puffy clouds, a ribbed hot-air balloon, a faceted star and a teddy', s => {
+    s.letter.char = 'A'; s.letter.font = 'titan-one'; s.letter.color = '#8fbbe0';
+    Object.assign(s.names[0], { text: 'Oliver', font: 'great-vibes', color: '#ffffff' });
+    s.deco = themeDeco('nursery3d'); s.deco.relief = 'puffy'; s.deco.size = 150;
+    Object.assign(s.deco.colors, { hotair: { main: '#ffffff', accent: '#e6d3b3' }, star3d: { main: '#ffffff' }, puffcloud: { main: '#ffffff' }, star: { main: '#ffffff' }, moon: { main: '#ffffff' } });
+    s.texture.type = 'none';
+  }),
+  T('🌹', 'Roses and balloons letter', 'A white letter with pink roses, hot-air balloons and cloud clusters, all puffy 3D', s => {
+    s.letter.char = 'P'; s.letter.font = 'titan-one'; s.letter.color = '#f7f3ef';
+    Object.assign(s.names[0], { text: 'Sophia', font: 'great-vibes', color: '#e48aa6' });
+    s.deco = themeDeco('roses'); s.deco.relief = 'puffy'; s.deco.size = 160;
+    Object.assign(s.deco.colors, { hotair: { main: '#f4a7b9', accent: '#f4a7b9' }, rose: { main: '#f4a7b9', accent: '#f4a7b9' }, puffcloud: { main: '#f4a7b9' } });
+    s.texture.type = 'none';
+  }),
+  T('🕸️', 'Hero web letter', 'A dark framed letter with a red face crossed by a web, and a white script name', s => {
+    s.letter.char = 'A'; s.letter.font = 'anton'; s.letter.color = '#1d1d22'; s.style = 'framed';
+    Object.assign(s.styleOpts, { rim: 6, faceThick: 1.6, secondColor: '#d62828' });
+    Object.assign(s.names[0], { text: 'Arthur', font: 'pacifico', color: '#ffffff' });
+    s.deco = themeDeco('none'); Object.assign(s.texture, { type: 'web', cell: 18, gap: 1.6, height: 1, margin: 0, angle: 0, color: '#1d1d22', invert: true });
+  }),
+  T('⚡', 'Comic hero letter', 'A navy letter with yellow lightning bolts showing through, and a comic-dot name panel', s => {
+    s.letter.char = 'L'; s.letter.font = 'anton'; s.letter.color = '#1f3a6b'; s.style = 'framed';
+    Object.assign(s.styleOpts, { rim: 6, faceThick: 1.6, secondColor: '#2b5cad' });
+    Object.assign(s.names[0], { text: 'Leo', font: 'titan-one', color: '#e63946', outline: { on: true, width: 2.5, color: '#ffffff', raise: 2 } });
+    s.deco = themeDeco('none'); Object.assign(s.texture, { type: 'bolts', cell: 20, gap: 3, height: 1, margin: 2, angle: 0, color: '#f2c230' });
+  }),
   T('🎄', 'Christmas', 'Red letter, gold name, tree, gifts and snowflakes', s => {
     s.letter.color = '#c12e2e'; s.names[0].color = '#f2c230'; s.names[0].font = 'lobster'; s.deco = themeDeco('christmas');
     Object.assign(s.deco.colors, { gift1: { main: '#ffffff' }, ornament1: { main: '#2e8b57' }, tree1: { main: '#2e8b57' } });

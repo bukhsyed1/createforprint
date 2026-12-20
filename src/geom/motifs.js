@@ -23,6 +23,11 @@ export const MOTIFS = {
   paw:       { label: 'Paw',        roles: ['main'],                       colors: { main: '#333333' } },
   bone:      { label: 'Bone',       roles: ['main'],                       colors: { main: '#ffffff' } },
   balloon:   { label: 'Balloon',    roles: ['main'],                       colors: { main: '#e8505b' } },
+  santahat:  { label: 'Santa hat',  roles: ['main', 'accent'],             colors: { main: '#d62828', accent: '#ffffff' } },
+  hotair:    { label: 'Hot-air balloon', roles: ['main', 'accent'],        colors: { main: '#f4a7b9', accent: '#c9a27a' } },
+  rose:      { label: 'Rose',       roles: ['main', 'accent'],             colors: { main: '#f4a7b9', accent: '#7fae5a' } },
+  puffcloud: { label: 'Cloud cluster', roles: ['main'],                    colors: { main: '#ffffff' } },
+  star3d:    { label: 'Faceted star', roles: ['main'],                     colors: { main: '#ffffff' } },
   dot:       { label: 'Confetti',   roles: ['main'],                       colors: { main: '#f2c230' } },
   planet:    { label: 'Planet',     roles: ['main', 'accent'],             colors: { main: '#f28c38', accent: '#ffffff' } },
   rocket:    { label: 'Rocket',     roles: ['main', 'accent'],             colors: { main: '#ffffff', accent: '#e8505b' } },
@@ -66,6 +71,8 @@ export const THEMES = {
   sports:    { label: 'Sports',    counts: { star: 6 }, features: [{ type: 'ball1', anchor: 'bottom-right', size: 1.6 }, { type: 'ball1', anchor: 'top-left', size: 1.1 }] },
   music:     { label: 'Music',     counts: { note: 6, sparkle: 3 }, features: [] },
   lace:      { label: 'Lace garden', counts: { lflower: 4, lbutterfly: 2, heart: 4 }, features: [] },
+  nursery3d: { label: 'Nursery 3D', counts: { star: 8, puffcloud: 3 }, features: [{ type: 'hotair', anchor: 'top', size: 2 }, { type: 'star3d', anchor: 'top-right', size: 1.5 }, { type: 'bear1', anchor: 'bottom-right', size: 1.7 }, { type: 'moon', anchor: 'top-left', size: 1.1 }] },
+  roses:     { label: 'Roses & balloons', counts: { puffcloud: 3 }, features: [{ type: 'hotair', anchor: 'top-left', size: 1.9 }, { type: 'hotair', anchor: 'top-left', size: 1.6 }, { type: 'rose', anchor: 'bottom', size: 1.4 }, { type: 'rose', anchor: 'bottom', size: 1.2 }, { type: 'rose', anchor: 'bottom-left', size: 1.2 }] },
   nautical:  { label: 'Nautical',  counts: { star: 5 }, features: [{ type: 'anchor', anchor: 'bottom-right', size: 1.7 }] },
 };
 
@@ -186,6 +193,38 @@ export function makeMotif(CS, type) {
       layers = [{ role: 'main', cs: U([ellipse(0, 0.08, 0.3, 0.38), poly([[-0.06, -0.34], [0.06, -0.34], [0, -0.27]]).offset(0.02, 'Round'), rect(0.01, -0.42, 0.07, 0.16, 8)]) }];
       break;
     case 'dot': layers = [{ role: 'main', cs: circle(0, 0, 0.5) }]; break;
+    case 'santahat': { // a floppy hat: a cone flopping over to the right, a furry brim and a pompom
+      const cone = [[-0.42, -0.16], [0.42, -0.16], [0.4, 0.02], [0.44, 0.2], [0.5, 0.3], [0.4, 0.3], [0.2, 0.36], [0.0, 0.34], [-0.2, 0.24], [-0.34, 0.06]];
+      layers = [{ role: 'main', cs: poly(cone).offset(0.03, 'Round') }, { role: 'accent', cs: U([rect(0, -0.2, 0.96, 0.18).offset(0.05, 'Round'), circle(0.5, 0.26, 0.12)]) }];
+      break;
+    }
+    case 'hotair': { // a ribbed balloon envelope, ropes and a basket
+      const env = [], n = 40;
+      for (let i = 0; i < n; i++) { const t = i / n * 2 * Math.PI, y = Math.cos(t); env.push([0.3 * Math.sin(t) * (y < 0 ? 1 + y * 0.55 : 1), 0.16 + 0.32 * y]); }
+      let e = poly(env.reverse()); if (e.area() < 0) e = poly([...env].reverse());
+      const gore = k => { const pts = []; for (let i = 1; i <= 12; i++) { const t = i / 16 * Math.PI, y = Math.cos(t); pts.push([k * 0.3 * Math.sin(t) * (y < 0 ? 1 + y * 0.55 : 1), 0.16 + 0.32 * y]); } return pts; };
+      const line = (pts, w) => U(pts.slice(1).map((q, i) => CS.hull([circle(pts[i][0], pts[i][1], w / 2), circle(q[0], q[1], w / 2)])));
+      e = e.subtract(U([line(gore(0.38), 0.03), line(gore(-0.38), 0.03), line([[0, 0.44], [0, -0.04]], 0.03)]));
+      const ropes = U([line([[-0.1, -0.06], [-0.08, -0.34]], 0.05), line([[0.1, -0.06], [0.08, -0.34]], 0.05)]);
+      layers = [{ role: 'main', cs: U([e, ropes]) }, { role: 'accent', cs: rect(0, -0.4, 0.18, 0.14).offset(0.015, 'Round') }];
+      break;
+    }
+    case 'rose': { // a rolled rose seen from above: a spiral of petals, two leaves
+      const bloom = U([circle(0, 0.06, 0.34), ...[0, 72, 144, 216, 288].map(a => circle(0.27 * Math.cos(a * Math.PI / 180 + 0.3), 0.06 + 0.27 * Math.sin(a * Math.PI / 180 + 0.3), 0.16))]);
+      const sp = []; for (let i = 0; i <= 60; i++) { const t = i / 60 * 4.4 * Math.PI, r = 0.03 + 0.07 * t / Math.PI; sp.push([r * Math.cos(t), 0.06 + r * Math.sin(t)]); }
+      const groove = U(sp.slice(1).map((q, i) => CS.hull([circle(sp[i][0], sp[i][1], 0.017), circle(q[0], q[1], 0.017)])));
+      const leaf = (x, rot) => ellipse(0, 0, 0.18, 0.085).translate([0.15, 0]).rotate(rot).translate([x, -0.18]);
+      layers = [{ role: 'main', cs: bloom.subtract(groove) }, { role: 'accent', cs: U([leaf(0.05, -35), leaf(-0.05, 215)]).subtract(bloom.offset(0.01)) }];
+      break;
+    }
+    case 'puffcloud': { // three puffs, the seams between them left as grooves
+      const puffs = [circle(-0.26, -0.06, 0.2), circle(0.03, 0.06, 0.27), circle(0.29, -0.06, 0.19)];
+      const all = U([...puffs, rect(0.01, -0.17, 0.7, 0.16).offset(0.04, 'Round')]);
+      const seams = U([puffs[0].subtract(puffs[0].offset(-0.025)).intersect(puffs[1]), puffs[2].subtract(puffs[2].offset(-0.025)).intersect(puffs[1])]);
+      layers = [{ role: 'main', cs: all.subtract(seams) }];
+      break;
+    }
+    case 'star3d': layers = [{ role: 'main', cs: poly(starPts(5, 0.5, 0.24)) }]; break;
     case 'planet':
       layers = [
         { role: 'main', cs: circle(0, 0, 0.3) },

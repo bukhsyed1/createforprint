@@ -79,6 +79,8 @@ const P = {
   ringDots: 'M19.0 12.0h.01 M16.9 16.9h.01 M12.0 19.0h.01 M7.1 16.9h.01 M5.0 12.0h.01 M7.1 7.1h.01 M12.0 5.0h.01 M16.9 7.1h.01',
   bolt: 'M13 2 4 14h7l-1 8 9-12h-7Z',
   post: 'M10 3h4v18h-4z',
+  balloon: 'M12 3a6 7 0 0 1 6 7c0 4-3 7-6 7s-6-3-6-7a6 7 0 0 1 6-7Z M12 17l-1 2h2l-1-2 M12 19v2',
+  web: 'M12 2v20 M2 12h20 M5 5l14 14 M19 5L5 19 M12 6l4 2 2 4-2 4-4 2-4-2-2-4 2-4Z M12 9.5l1.8 .7.7 1.8-.7 1.8-1.8.7-1.8-.7-.7-1.8.7-1.8Z',
   star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z',
   film: 'M3 4h18v16H3z M7 4v16 M17 4v16 M3 8h4 M3 12h4 M3 16h4 M17 8h4 M17 12h4 M17 16h4',
   screw: 'M7 3h10l-1.5 4h-7Z M10 7v12l2 2 2-2V7 M10 10.5h4 M10 14h4 M10 17.5h4',
@@ -110,7 +112,7 @@ const P = {
 };
 
 // emoji the option cards used, mapped to an icon (anything else falls back to a plain circle)
-export const ICON_FOR = { '📮': 'mail', '🏅': 'star', '🔀': 'dice', '🤫': 'secretLamp', '📽️': 'projector', '🚿': 'wateringCan', '🪙': 'coin', '🔌': 'plug', '💧': 'rain', '🦷': 'tooth', '🪟': 'frame', '🔆': 'disc',
+export const ICON_FOR = { '🐛': 'puzzle', '🎅': 'gift', '🔡': 'letters', '🔠': 'letters', '🍬': 'balloon', '🎏': 'puzzle', '🍪': 'teddy', '🧦': 'gift', '🛍️': 'gift', '🍮': 'cake', '🧤': 'gift', '🎀': 'gift', '💡': 'bulb', '🎈': 'balloon', '🌹': 'flower', '🕸️': 'web', '📮': 'mail', '🏅': 'star', '🔀': 'dice', '🤫': 'secretLamp', '📽️': 'projector', '🚿': 'wateringCan', '🪙': 'coin', '🔌': 'plug', '💧': 'rain', '🦷': 'tooth', '🪟': 'frame', '🔆': 'disc',
   '🧩': 'puzzle', '🌈': 'layers', '🔁': 'repeat', '🅰️': 'type', '🔠': 'letters', '🔤': 'type', '🚗': 'car', '🦸': 'user', '💎': 'gem',
   '📕': 'book', '⚪': 'circle', '🟰': 'stripes', '🏁': 'grid', '✏️': 'pencil', '🪴': 'sprout', '🙂': 'smile', '😊': 'laugh', '😴': 'sleepy',
   '😉': 'wink', '🐱': 'cat', '〰️': 'wave', '🫧': 'disc', '☁️': 'cloud', '🎨': 'palette', '🏷️': 'tag', '🖼️': 'frame', '🔘': 'dot',

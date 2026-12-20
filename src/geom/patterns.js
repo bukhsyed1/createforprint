@@ -10,6 +10,11 @@ export const PATTERNS = {
   stars: 'Stars',
   hearts: 'Hearts',
   triangles: 'Triangles',
+  web: 'Hero web',
+  halftone: 'Comic dots',
+  bolts: 'Lightning',
+  chevrons: 'Chevrons',
+  scales: 'Armour scales',
 };
 
 // Returns a CrossSection of all "cells" of the pattern covering `bounds` (Rect {min,max}).
@@ -50,6 +55,50 @@ export function patternCells(CS, type, bounds, cell, gap, angle = 0) {
     return CS.union(items).rotate(angle).translate([cx, cy]);
   }
 
+  if (type === 'web') { // a spider's web from the middle: spokes and sagging rings; the cells are the gaps between the strands
+    const spokes = 16, rings = Math.ceil(R / cell) + 1, poly = (r0, r1, a0, a1) => {
+      const pts = [], m = 8, sag = (r, u) => r * (1 - 0.12 * Math.sin(Math.PI * u)); // each ring strand dips toward the middle
+      for (let k = 0; k <= m; k++) { const u = k / m, a = a0 + (a1 - a0) * u, r = sag(r1, u); pts.push([r * Math.cos(a), r * Math.sin(a)]); }
+      for (let k = m; k >= 0; k--) { const u = k / m, a = a0 + (a1 - a0) * u, r = sag(r0, u); pts.push([r * Math.cos(a), r * Math.sin(a)]); }
+      return pts;
+    };
+    for (let k = 0; k < rings; k++) for (let i = 0; i < spokes; i++) {
+      const a0 = i * 2 * Math.PI / spokes, a1 = (i + 1) * 2 * Math.PI / spokes, r0 = k ? k * cell * (1 + k * 0.08) : 0, r1 = (k + 1) * cell * (1 + (k + 1) * 0.08);
+      const c = CS.nonZero([poly(Math.max(0, r0), r1, a0, a1)]); const c2 = c.area() > 0 ? c : CS.nonZero([poly(Math.max(0, r0), r1, a0, a1).reverse()]);
+      const sh = c2.offset(-g / 2, 'Round'); if (sh.area() > 0.01) items.push(sh);
+    }
+    return CS.union(items).rotate(angle).translate([cx, cy]);
+  }
+  if (type === 'halftone') { // comic-book dots that grow from one corner to the other
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const x = i * cell + (j % 2 ? cell / 2 : 0), y = j * cell * 0.87, t = Math.min(1, Math.max(0, (x + y + R) / (2.2 * R)));
+      const r = (cell - g) / 2 * (0.25 + 0.75 * t); if (r > 0.3) items.push(CS.circle(r, 20).translate([x, y]));
+    }
+    return CS.union(items).rotate(angle).translate([cx, cy]);
+  }
+  if (type === 'chevrons') {
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const x = i * cell, y = j * cell * 0.8, w = (cell - g) * 0.32, h = cell * 0.35;
+      items.push(CS.nonZero([[[x - cell / 2 + g / 2, y - h], [x, y], [x + cell / 2 - g / 2, y - h], [x + cell / 2 - g / 2, y - h + w], [x, y + w], [x - cell / 2 + g / 2, y - h + w]]]));
+    }
+    return CS.union(items).rotate(angle).translate([cx, cy]);
+  }
+  if (type === 'scales') { // overlapping round scales, like armour: each one is tucked under the two in front of it
+    const r = cell / 2;
+    for (let j = -n * 2; j <= n * 2; j++) for (let i = -n; i <= n; i++) {
+      const x = i * cell + (j % 2 ? cell / 2 : 0), y = j * cell * 0.5;
+      const front = CS.union([CS.circle(r + g / 2, 32).translate([x - cell / 2, y - cell * 0.5]), CS.circle(r + g / 2, 32).translate([x + cell / 2, y - cell * 0.5])]);
+      const c = CS.circle(r, 32).translate([x, y]).subtract(front).offset(-g / 2, 'Round'); if (c.area() > 0.05) items.push(c);
+    }
+    return CS.union(items).rotate(angle).translate([cx, cy]);
+  }
+  if (type === 'bolts') {
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const x = i * cell + (j % 2 ? cell / 2 : 0), y = j * cell, s = (cell - g) / 2;
+      items.push(CS.nonZero([[[x + 0.15 * s, y + s], [x - 0.55 * s, y - 0.05 * s], [x - 0.05 * s, y - 0.05 * s], [x - 0.2 * s, y - s], [x + 0.55 * s, y + 0.15 * s], [x + 0.05 * s, y + 0.15 * s]]].map(p => p)).rotate(0));
+    }
+    return CS.union(items).rotate(angle).translate([cx, cy]);
+  }
   const hexH = cell * Math.sqrt(3) / 2;
   for (let j = -n * 2; j <= n * 2; j++) {
     const ni = type === 'triangles' ? 2 * n : n; // triangles step half a cell sideways

@@ -439,7 +439,8 @@ export function createBuilder(M, getFont) {
     const tx = st.texture;
     if (tx.type !== 'none') {
       let region = faceShape.offset(-(tx.margin + faceInset), 'Round').subtract(namesAll.offset(1));
-      const cells = patternCells(CS, tx.type, region.bounds(), tx.cell, tx.gap, tx.angle).intersect(region);
+      const all = patternCells(CS, tx.type, region.bounds(), tx.cell, tx.gap, tx.angle);
+      const cells = tx.invert ? region.subtract(all) : all.intersect(region); // invert: the lines between the shapes are raised (a web's strands)
       addPart(face, 'texture', 'Surface texture', ext(cells, tx.height + 0.3, faceTop - 0.3), tx.color || L0.color, LAYER.texture, 3);
     }
 
@@ -449,14 +450,46 @@ export function createBuilder(M, getFont) {
     let decoRegion = faceShape.offset(-(1.2 + faceInset), 'Round').subtract(namesAll.offset(1.5, 'Round'));
     let placements = dc.manual ? dc.items.filter(it => MOTIFS[it.type]) : placeDeco(dc, decoRegion, baseMm, warnings);
     const clipTo = dc.keepOnLetter ? faceShape.offset(-(0.6 + faceInset)).subtract(namesAll.offset(0.6)) : null;
+    // A dome: straight sides up to h - r, then smaller and smaller outlines, so the top is rounded like a
+    // sculpted relief. The steps are small enough to print without supports.
+    const dome = (cs, h, z0, r) => {
+      if (isEmpty(cs)) return null;
+      r = Math.min(r, h * 0.85); if (r < 0.6) return ext(cs, h, z0);
+      const n = 6, parts = [ext(cs, h - r, z0)];
+      for (let i = 1; i <= n; i++) { const th = i / n * Math.PI / 2, c = cs.offset(-r * (1 - Math.cos(th)), 'Round'); if (!isEmpty(c)) parts.push(ext(c, h - r + r * Math.sin(th), z0)); }
+      return MF.union(parts.filter(Boolean));
+    };
+    // a faceted star: each point rises to a ridge in the middle
+    const facetStar = (it, h, z0) => {
+      const pts = [], ro = it.size * 0.5, ri = ro * 0.48, a0 = (90 + it.rot) * Math.PI / 180;
+      for (let i = 0; i < 10; i++) { const a = a0 + i * Math.PI / 5, r = i % 2 ? ri : ro; pts.push([it.x + r * Math.cos(a), it.y + r * Math.sin(a)]); }
+      const top = [it.x, it.y, z0 + h], foot = Math.min(h * 0.3, 1.2);
+      const hulls = [];
+      for (let i = 0; i < 10; i += 2) {
+        const a = pts[i], b = pts[(i + 9) % 10], c = pts[(i + 1) % 10];
+        hulls.push(MF.hull([[a[0], a[1], z0], [b[0], b[1], z0], [c[0], c[1], z0], [it.x, it.y, z0], [a[0], a[1], z0 + foot], [b[0], b[1], z0 + foot], [c[0], c[1], z0 + foot], top]));
+      }
+      return MF.union(hulls);
+    };
+    const relief = dc.relief || 'flat';
     placements.forEach((it, idx) => {
       const c = dc.colors[it.type] || MOTIFS[it.type].colors;
-      for (const l of motifLayers(it.type, it.size, it.rot, it.x, it.y)) {
+      const z0 = dc.manual && !dc.keepOnLetter ? 0 : decoBottom, h = faceTop + dc.standOut - z0;
+      if (it.type === 'star3d') { // always faceted, whatever the relief
+        const ok = !clipTo || motifOutline('star3d', it.size, it.rot, it.x, it.y).subtract(clipTo).area() < 0.5;
+        addPart(face, `deco${idx}main`, 'Faceted star', ok ? facetStar(it, Math.max(h, faceTop - z0 + it.size * 0.18), z0) : ext(motifOutline('star3d', it.size, it.rot, it.x, it.y).intersect(clipTo), h, z0), c.main || '#ffffff', LAYER.deco, 20, { motif: idx });
+        return;
+      }
+      const layers = motifLayers(it.type, it.size, it.rot, it.x, it.y), puffy = relief === 'puffy';
+      const r = it.size * 0.16;
+      for (const l of layers) {
         const cs = clipTo ? l.cs.intersect(clipTo) : l.cs;
         const extra = l.role === 'main' ? 0 : 0.4;
-        const z0 = dc.manual && !dc.keepOnLetter ? 0 : decoBottom;
+        // puffy: the main shape is a dome, raised a little more than flat motifs; details stand on it
+        const hh = puffy ? h + (l.role === 'main' ? Math.min(r * 0.8, 3) : Math.min(r * 0.8, 3) * 0.6 + 0.4) : h + extra;
+        const solid = puffy ? dome(cs, hh, z0, l.role === 'main' ? r : r * 0.5) : ext(cs, hh, z0);
         addPart(face, `deco${idx}${l.role}`, `${MOTIFS[it.type].label}${l.role === 'main' ? '' : ' detail'}`,
-          ext(cs, faceTop + dc.standOut + extra - z0, z0), c[l.role] || '#ffffff', LAYER.deco, l.role === 'main' ? 20 : 21, { motif: idx });
+          solid, c[l.role] || '#ffffff', LAYER.deco, l.role === 'main' ? 20 : 21, { motif: idx });
       }
     });
 
@@ -527,7 +560,12 @@ export function createBuilder(M, getFont) {
         const solidish = bodies.filter(p => area(p) >= 0.6 * big);
         const host = solidish.reduce((a, b) => (top(b) > top(a) + 0.01 || (Math.abs(top(b) - top(a)) <= 0.01 && b.priority < a.priority) ? b : a));
         const hc = host.color.toLowerCase();
-        const same = pc.parts.filter(p => p !== host && p.color.toLowerCase() === hc);
+        // a raised part in the base's colour that sits on a face of another colour (a black web on a red
+        // face) can't be part of the base: the face's pocket would cut it away. It becomes its own piece.
+        const otherFoot = pc.parts.filter(p => p.color.toLowerCase() !== hc).map(p => p.solid.project());
+        const onOther = p => p.layer !== LAYER.body && otherFoot.length && CS.union(otherFoot).intersect(p.solid.project()).area() > 0.3 * p.solid.project().area();
+        const lifted = pc.parts.filter(p => p !== host && p.color.toLowerCase() === hc && onOther(p));
+        const same = pc.parts.filter(p => p !== host && p.color.toLowerCase() === hc && !lifted.includes(p));
         // A body layer in another colour that wins over the base and is flush with its top (the face of
         // Two-tone) is set into a pocket like a name. Other bodies in another colour (an outline backing,
         // a shadow-box frame…) are separate pieces; where they overlap the base, the base gives way so
@@ -535,7 +573,7 @@ export function createBuilder(M, getFont) {
         const flushFace = p => p.priority > host.priority && Math.abs(top(p) - top(host)) < 0.5;
         const otherBodies = bodies.filter(p => p !== host && p.color.toLowerCase() !== hc);
         const glued = otherBodies.filter(p => !flushFace(p));
-        const inlays = pc.parts.filter(p => (p.layer !== LAYER.body || flushFace(p)) && p.color.toLowerCase() !== hc).sort((a, b) => b.priority - a.priority);
+        const inlays = pc.parts.filter(p => lifted.includes(p) || ((p.layer !== LAYER.body || flushFace(p)) && p.color.toLowerCase() !== hc)).sort((a, b) => b.priority - a.priority);
         const zTop = pc === face ? faceTop : top(host);
         const depth = Math.min(AS.depth ?? 4, zTop - 1.2);
         let hostSolid = same.length ? MF.union([host.solid, ...same.map(p => p.solid)]) : host.solid;
@@ -562,11 +600,16 @@ export function createBuilder(M, getFont) {
             const zb = zs - (isEmpty(key) ? 0 : d);
             // the piece: its full shape from the surface up, plus a "key" that fits the pocket, with a
             // stepped 0.9 mm bevel at the bottom so it slides in (and has no elephant foot)
-            const layers = [ext(F, zt - zs, zs)];
+            // above the surface the piece keeps its real shape (a dome, a faceted star…), cut to its footprint
+            const above = p.solid.intersect(ext(F, zt - zs + 1, zs));
+            const layers = [above.isEmpty() ? ext(F, zt - zs, zs) : MF.union([above, ext(F, Math.min(0.4, zt - zs), zs)])];
             if (!isEmpty(key)) {
               const kh = zs - zb;
               layers.push(ext(key, kh - 0.9, zb + 0.9));
-              for (const [z, inset] of [[0, 0.45], [0.3, 0.3], [0.6, 0.15]]) layers.push(ext(key.offset(-inset, 'Round'), 0.3, zb + z));
+              // thin strokes (a script name's hairlines, a rope) would lose their bottom layers to the bevel and
+              // start in mid-air: there the bevel is skipped and they go straight down to the bottom
+              const keyO = key.offset(-0.7, 'Round').offset(0.7, 'Round'), thin = key.subtract(keyO.offset(-0.02));
+              for (const [z, inset] of [[0, 0.45], [0.3, 0.3], [0.6, 0.15]]) layers.push(ext(keyO.offset(-inset, 'Round').add(thin).intersect(key), 0.3, zb + z));
               pockets.push(ext(key.offset(tol, 'Round').intersect(inside.offset(tol)), 1000, zb));
               // where it hangs past the letter's edge it reaches down to the same bottom (nothing in mid-air)
               const out = F.subtract(hostFoot.offset(tol, 'Round'));

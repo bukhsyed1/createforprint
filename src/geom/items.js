@@ -112,15 +112,28 @@ export function createItemBuilder(M, textCS) {
   const motifMm = (type, size, bar) => CS.union(motifAt(CS, type, size, bar).map(l => l.cs));
   // A one-colour decoration beside the text. Returns it as its own outline so it can take its own colour.
   // standing: sit it on y = 0 like a letter; otherwise centre it on the text.
-  function decoBeside(name, d, h, standing, sturdy) {
+  function decoBeside(name, d, h, standing, sturdy, role) {
     if (!d || d.type === 'none' || !MOTIFS[d.type]) return EMPTY();
     // lace is drawn a little bigger so its openings stay open; free-standing lace gets sturdier bars
-    const m = motifMm(d.type, h * 0.85 * (d.size || 1) * (LACE[d.type] ? 1.3 : 1), standing || sturdy ? 1.6 : 0.9);
+    const sz = h * 0.85 * (d.size || 1) * (LACE[d.type] ? 1.3 : 1), bar = standing || sturdy ? 1.6 : 0.9;
+    const m = motifMm(d.type, sz, bar);
     if (isEmpty(m)) return EMPTY();
+    if (role) { // only one colour of the motif, placed exactly where the whole motif would go
+      const part = CS.union(motifAt(CS, d.type, sz, bar).filter(l => l.role === role).map(l => l.cs));
+      const whole = decoBeside(name, d, h, standing, sturdy);
+      const wb = whole.bounds(), mb = (d.where === 'hat' ? m.rotate(14) : m).bounds();
+      const p2 = d.where === 'hat' ? part.rotate(14) : part;
+      if (isEmpty(part)) return EMPTY();
+      return p2.translate([wb.min[0] - mb.min[0], wb.min[1] - mb.min[1]]);
+    }
     const b = m.bounds(), w = b.max[0] - b.min[0], gap = Math.max(2, h * 0.12);
     const nb = isEmpty(name) ? { min: [0, 0], max: [0, h] } : name.bounds();
     const y = standing ? -b.min[1] : (nb.min[1] + nb.max[1]) / 2 - (b.min[1] + b.max[1]) / 2;
     const out = [];
+    if (d.where === 'hat') { // perched on the first letter, tipped to one side
+      const hm = m.rotate(14), hb = hm.bounds();
+      return hm.translate([nb.min[0] + h * 0.35 - (hb.min[0] + hb.max[0]) / 2, nb.max[1] - h * 0.18 - hb.min[1]]);
+    }
     if (d.where !== 'start') out.push(m.translate([nb.max[0] + gap - b.min[0], y]));
     if (d.where === 'start' || d.where === 'both') out.push(m.translate([nb.min[0] - gap - b.max[0], y]));
     if (!out.length) return EMPTY();
@@ -823,6 +836,80 @@ export function createItemBuilder(M, textCS) {
   }
 
   // ---------------------------------------------------------------- keychains
+  // ---- articulated (flexi) name: one tile per letter, joined by print-in-place hinges that bend sideways.
+  // Each hinge is a pin on the left tile with a bead in its middle, inside a ring on the right tile whose
+  // lips are narrower than the bead, so the two can turn but not come apart. Every slope is 45 degrees and
+  // the arm over the ring is a short bridge, so it all prints in one go with no supports.
+  function flexiKey(K, n, i, y0) {
+    const chars = [...n.replace(/\s+/g, '')].slice(0, 14);
+    if (!chars.length) return null;
+    const c = 0.35, rp = 1.5, rb = 2.2, ro = rb + c + 1.3, armT = 1.0;
+    const lip = 0.8, slope = rb - rp, flat = 0.8;
+    const Hr = lip + slope + flat + slope + lip, H = Math.max(Hr + c + armT, onLayer(K.thick + 1)), tileH = H;
+    const pinProf = CS.nonZero([[[0, 0], [rp, 0], [rp, lip], [rb, lip + slope], [rb, lip + slope + flat], [rp, lip + 2 * slope + flat], [rp, H], [0, H]]]);
+    const pin = MF.revolve(pinProf, 48);
+    const ringProf = CS.square([ro, Hr]).subtract(pinProf.offset(c, 'Round'));
+    const ring = MF.revolve(ringProf, 48);
+    const letters = chars.map(ch => { const t = txtCap(K.font, ch, K.textH, 0, K.bold); const b = t.bounds(); return t.translate([-(b.min[0] + b.max[0]) / 2, 0]); });
+    const th = Math.max(...letters.map(t => t.bounds().max[1])), tb0 = Math.min(...letters.map(t => t.bounds().min[1]));
+    const tileHt = th - tb0 + 2 * K.border + 2, cyT = (th + tb0) / 2;
+    const parts = [], tops = [];
+    let x = 0, prevRight = null;
+    const bodyCol = K.color, textCol = K.textColor || K.color;
+    letters.forEach((t, k) => {
+      const lb = t.bounds(), w = Math.max(lb.max[0] - lb.min[0] + 2 * K.border + 1, tileHt * 0.62);
+      // the tile starts right where the previous joint's ring sits
+      const left = k === 0 ? 0 : prevRight + 2 * ro + 1.0;
+      let tile = roundRect(w, tileHt, Math.min(3, tileHt * 0.2)).translate([left + w / 2, cyT]);
+      const solids = [];
+      if (k > 0) {
+        const px = prevRight + ro + 0.5; // the joint between the previous tile and this one
+        // this tile carries the ring, the previous one the pin and its arm
+        tile = tile.add(CS.hull([CS.circle(ro, 48).translate([px, cyT]), CS.square([0.1, ro * 2], true).translate([left + 0.5, cyT])]));
+        tile = tile.subtract(CS.circle(rb + c, 48).translate([px, cyT]));
+        solids.push({ k: k - 1, solid: pin.translate([px, cyT, 0]) });
+        solids.push({ k: k - 1, solid: CS.hull([CS.circle(rp, 32).translate([px, cyT]), CS.square([0.1, rp * 2], true).translate([prevRight - 0.6, cyT])]).extrude(armT).translate([0, 0, H - armT]) });
+        solids.push({ k, solid: ring.translate([px, cyT, 0]) });
+      }
+      parts[k] = { tile, extra: [] };
+      solids.forEach(s2 => { if (!parts[s2.k]) parts[s2.k] = { tile: null, extra: [] }; parts[s2.k].extra.push(s2.solid); });
+      tops.push(t.translate([left + w / 2, 0]));
+      prevRight = left + w;
+    });
+    // the key ring on the first tile
+    const rt = K.ringD / 2 + 2.6, rcx = -rt + 2, tab = CS.hull([CS.circle(rt, 40).translate([rcx, cyT]), CS.circle(rt, 40).translate([rcx + rt + 4, cyT])]);
+    parts[0].tile = parts[0].tile.add(tab).subtract(CS.circle(K.ringD / 2, 32).translate([rcx, cyT]));
+    // tiles: their own height except where the ring of the next joint and the arm need room
+    const bodies = parts.map((p, k) => {
+      let sol = p.tile.extrude(tileH);
+      // clear the space round the next joint's ring (owned by the next tile) and the pin's arm
+      const nxt = parts[k + 1];
+      if (nxt) {
+        const px = (p.tile.bounds().max[0]) + ro + 0.5;
+        sol = sol.subtract(CS.circle(ro + c, 48).translate([px, cyT]).extrude(H + 1).translate([0, 0, -0.5]));
+      }
+      if (k > 0) { // the previous tile's arm crosses over this tile's ring: keep clear above the ring
+        const px = parts[k - 1].tile.bounds().max[0] + ro + 0.5;
+        // a fan the arm can swing through, so the name bends up to about 40 degrees each way
+        const L = ro + 1.5, fan = CS.hull([CS.circle(rp + c, 32).translate([px, cyT]), ...[-42, -21, 0, 21, 42].map(a => CS.circle(rp + c, 24).translate([px - L * Math.cos(a * Math.PI / 180), cyT + L * Math.sin(a * Math.PI / 180)]))]);
+        sol = sol.subtract(fan.extrude(armT + c + 0.1).translate([0, 0, H - armT - c]));
+        sol = sol.subtract(CS.circle(rb + c, 48).translate([px, cyT]).extrude(H + 1).translate([0, 0, -0.5])); // the pin's hole
+      }
+      return MF.union([sol, ...p.extra]);
+    });
+    const tz = tileH, two = textCol.toLowerCase() !== bodyCol.toLowerCase();
+    const allTop = CS.union(tops);
+    const pcs = [];
+    bodies.forEach((b, k) => pcs.push({ label: k ? 'Letter ' + chars[k] : 'Letter ' + chars[0] + ' with ring', color: bodyCol, solid: b }));
+    const nameSolid = allTop.extrude(K.raise + 0.2).translate([0, 0, tz - 0.2]);
+    let parts2 = colourParts([...pcs, { label: 'Name', color: textCol, solid: nameSolid }]);
+    const bb = MF.union(parts2.map(p => p.solid)).boundingBox();
+    parts2 = parts2.map(p => ({ ...p, solid: p.solid.translate([0, y0 - bb.max[1], 0]) }));
+    const pc = { id: 'key' + i, label: `Flexi keychain ${n}`, parts: parts2, R: I4, explode: [0, 0, 0], bottom: y0 - (bb.max[1] - bb.min[1]) };
+    if (noAMS(K) && two) pc.layers = [{ z: 0, color: bodyCol.toLowerCase() }, { z: tz, color: textCol.toLowerCase() }];
+    return pc;
+  }
+
   function keychain(K, W) {
     const list = K.names.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).slice(0, 40);
     if (!list.length) list.push('Name');
@@ -836,9 +923,21 @@ export function createItemBuilder(M, textCS) {
     let y = 0, broken = false;
     const midCol = K.midColor || K.color;
     names.forEach((n, i) => {
-      let t = txtCap(K.font, n, K.textH, K.spacing, K.bold), d = decoBeside(t, K.deco, K.textH, false);
-      [t, d] = centre(t, d);
-      let top = CS.union([t, d].filter(c => !isEmpty(c)));
+      if (K.style === 'flexi') { const pc = flexiKey(K, n, i, y); if (pc) { pieces.push(pc); y = pc.bottom - 8; delete pc.bottom; } return; }
+      // "Olivia / James": two names stacked on one tag
+      const lines = n.split('/').map(s => s.trim()).filter(Boolean).slice(0, 2);
+      let t = lines.length > 1 ? (() => {
+        const a = txtCap(K.font, lines[0], K.textH, K.spacing, K.bold), b2 = txtCap(K.font, lines[1], K.textH, K.spacing, K.bold);
+        const ab = a.bounds(), bb = b2.bounds(), gap = K.textH * 0.12;
+        return CS.union([a.translate([-(ab.min[0] + ab.max[0]) / 2, -ab.min[1] + gap / 2]), b2.translate([-(bb.min[0] + bb.max[0]) / 2 + K.textH * 0.4, -bb.max[1] - gap / 2])]);
+      })() : txtCap(K.font, n, K.textH, K.spacing, K.bold);
+      const d = decoBeside(t, K.deco, K.textH, false);
+      // a two-colour motif on the first letter (a Santa hat): its main colour joins the backing, the trim stands up
+      const twoTone = K.deco.where === 'hat' && (MOTIFS[K.deco.type]?.roles || []).includes('accent');
+      const dAcc0 = twoTone ? decoBeside(t, K.deco, K.textH, false, false, 'accent') || EMPTY() : EMPTY();
+      let d2, dAcc; [t, d2, dAcc] = centre(t, d, dAcc0);
+      const hatMain = twoTone && !isEmpty(d2) ? d2.subtract(dAcc || EMPTY()) : null;
+      const dd = twoTone ? (noAMS(K) ? dAcc : d2) : d2; let top = CS.union([t, d2].filter(c => !isEmpty(c)));
       if (isEmpty(top)) return;
       let tb = top.bounds();
       const cx0 = (tb.min[0] + tb.max[0]) / 2, cy0 = (tb.min[1] + tb.max[1]) / 2, tw = tb.max[0] - tb.min[0], th = tb.max[1] - tb.min[1];
@@ -869,7 +968,7 @@ export function createItemBuilder(M, textCS) {
         base = hm.translate([cx0 - (h2.min[0] + h2.max[0]) / 2, cy0 - (h2.min[1] + (h2.max[1] - h2.min[1]) * 0.58)]);
       } else if (K.style === 'initial') {
         // a big first letter behind the name
-        let L = txtCap(K.font, [...n][0].toUpperCase(), K.textH * 3.2, 0, K.bold + 0.4); const lb = L.bounds();
+        let L = txtCap(K.font, [...n][0].toUpperCase(), K.textH * (K.initScale || 3.2), 0, K.bold + 0.4); const lb = L.bounds();
         L = L.translate([cx0 - (lb.min[0] + lb.max[0]) / 2, cy0 - (lb.min[1] + lb.max[1]) / 2]);
         base = CS.union([fillHoles(L), fillHoles(top.offset(K.border, 'Round'))]);
       } else if (textOnly) base = top.offset(0.4, 'Round');
@@ -878,7 +977,10 @@ export function createItemBuilder(M, textCS) {
       // the ring tab
       const b = base.bounds(), rt = K.ringD / 2 + 2.6;
       let cx, cy, tab;
-      if (K.ring === 'top') {
+      if (K.ring === 'topc') { // a ring in the middle of the top edge
+        cx = (b.min[0] + b.max[0]) / 2; cy = b.max[1] + rt - 3;
+        tab = CS.hull([CS.circle(rt, 40).translate([cx, cy]), CS.circle(rt, 40).translate([cx, cy - rt - 4])]);
+      } else if (K.ring === 'top') {
         cx = b.min[0] + rt + 3; cy = b.max[1] + rt - 3;
         tab = CS.hull([CS.circle(rt, 40).translate([cx, cy]), CS.circle(rt, 40).translate([cx, cy - rt - 4])]);
       } else {
@@ -906,13 +1008,21 @@ export function createItemBuilder(M, textCS) {
       const midH = mid ? (noAMS(K) ? onLayer(Math.max(0.8, K.raise * 0.8)) : Math.max(0.8, K.raise * 0.8)) : 0;
       const tz = textOnly ? 0 : thick + midH;
       let body = plate.extrude(textOnly ? thick + K.raise : thick);
-      const raise = cs => (isEmpty(cs) || textOnly ? null : cs.extrude(K.raise + 0.2).translate([0, 0, tz - 0.2]));
+      const raise = cs => {
+        if (isEmpty(cs) || textOnly) return null;
+        if (!K.puffy) return cs.extrude(K.raise + 0.2).translate([0, 0, tz - 0.2]);
+        // puffy letters: rounded like a balloon, in thin steps (each one smaller than the one below, so no supports)
+        const h = Math.max(K.raise, 1.6), r = Math.min(h * 0.8, K.textH * 0.09, 1.6), n = 6, parts = [cs.extrude(h - r + 0.2).translate([0, 0, tz - 0.2])];
+        for (let q = 1; q <= n; q++) { const th = q / n * Math.PI / 2, c = cs.offset(-r * (1 - Math.cos(th)), 'Round'); if (!isEmpty(c)) parts.push(c.extrude(h - r + r * Math.sin(th) + 0.2).translate([0, 0, tz - 0.2])); }
+        return MF.union(parts);
+      };
       const parts = colourParts([
         { label: 'Keychain', color: K.color, solid: body },
         { label: 'Layer', color: midCol, solid: mid ? mid.extrude(midH + 0.2).translate([0, 0, thick - 0.2]) : null },
         { label: 'Frame', color: textCol, solid: frame ? frame.extrude(K.raise + 0.2).translate([0, 0, thick - 0.2]) : null },
         { label: 'Name', color: textCol, solid: raise(t) },
-        { label: 'Decoration', color: decoCol, solid: raise(d) },
+        { label: twoTone ? 'Trim' : 'Decoration', color: twoTone ? textCol : decoCol, solid: raise(twoTone ? dAcc : dd) },
+        { label: 'Hat', color: K.deco.color && !noAMS(K) ? K.deco.color : K.color, solid: twoTone && !noAMS(K) && hatMain ? raise(hatMain) : null },
       ]).map(p => ({ ...p, solid: p.solid.translate([0, y - b.max[1], 0]) }));
       const dy = y - b.max[1];
       if (charmPc) charmPc.parts = charmPc.parts.map(p => ({ ...p, solid: p.solid.translate([0, dy, 0]) }));
@@ -1507,6 +1617,22 @@ export function createItemBuilder(M, textCS) {
     ornament: () => silhouette('ornament'), tree: () => silhouette('tree'), butterfly: () => silhouette('butterfly'), cat: () => silhouette('cat'),
     bear: () => silhouette('bear'), fish: () => silhouette('fish'), paw: () => silhouette('paw'), car: () => silhouette('car'), crown: () => silhouette('crown'),
     gift: () => silhouette('gift'), balloon: () => silhouette('balloon'), rocket: () => silhouette('rocket'), trophy: () => silhouette('trophy'), moon: () => silhouette('moon'),
+    // ---- festive shapes
+    bulb: () => { // a fairy-light bulb: a rounded glass, a ribbed cap and a little loop on top
+      const glass = polyCS(Array.from({ length: 72 }, (_, i) => { const t = i / 72 * 2 * Math.PI, y = Math.cos(t); return [0.34 * Math.sin(t) * (y > 0 ? 1 - 0.42 * y * y : 1 - 0.05 * y * y), -0.12 + 0.42 * y]; }));
+      return CS.union([glass, roundRect(0.3, 0.16, 0.03).translate([0, 0.33]), CS.circle(0.1, 32).translate([0, 0.44])]);
+    },
+    gingerman: () => CS.union([CS.circle(0.17, 48).translate([0, 0.33]), roundRect(0.36, 0.4, 0.14).translate([0, 0]),
+      roundRect(0.26, 0.17, 0.085).rotate(-25).translate([-0.22, 0.08]), roundRect(0.26, 0.17, 0.085).rotate(25).translate([0.22, 0.08]),
+      roundRect(0.18, 0.32, 0.09).rotate(-12).translate([-0.11, -0.28]), roundRect(0.18, 0.32, 0.09).rotate(12).translate([0.11, -0.28])]),
+    stocking: () => CS.union([roundRect(0.34, 0.6, 0.06).translate([0.04, 0.1]), roundRect(0.56, 0.3, 0.15).translate([-0.07, -0.25]), roundRect(0.44, 0.15, 0.05).translate([0.04, 0.42])]),
+    sack: () => CS.union([polyCS(Array.from({ length: 64 }, (_, i) => { const t = i / 64 * 2 * Math.PI, y = Math.sin(t); return [0.42 * Math.cos(t) * (y > 0 ? 1 - 0.55 * y : 1), -0.12 + 0.36 * y]; })),
+      roundRect(0.16, 0.12, 0.03).translate([0, 0.27]), CS.circle(0.1, 32).scale([1.1, 0.75]).rotate(30).translate([-0.1, 0.36]), CS.circle(0.1, 32).scale([1.1, 0.75]).rotate(-30).translate([0.1, 0.36])]),
+    pudding: () => CS.union([CS.circle(0.42, 96).translate([0, -0.06]), CS.circle(0.07, 24).translate([0, 0.42]), CS.circle(0.07, 24).translate([0.09, 0.38]),
+      polyCS(Array.from({ length: 24 }, (_, i) => { const t = i / 24 * 2 * Math.PI; return [-0.12 + 0.12 * Math.cos(t), 0.4 + 0.05 * Math.sin(t)]; })).rotate(25, [0, 0])]),
+    baublebow: () => CS.union([CS.circle(0.42, 96).translate([0, -0.08]), roundRect(0.18, 0.1, 0.02).translate([0, 0.36]),
+      CS.circle(0.1, 32).scale([1.2, 0.7]).translate([-0.13, 0.45]), CS.circle(0.1, 32).scale([1.2, 0.7]).translate([0.13, 0.45])]),
+    mitten: () => CS.union([roundRect(0.46, 0.62, 0.22).translate([0.04, 0.02]), roundRect(0.16, 0.32, 0.08).rotate(35).translate([-0.22, 0.04]), roundRect(0.5, 0.16, 0.04).translate([0.04, -0.33])]),
   };
   const unitShape = id => {
     if (!unitCache.has(id)) { let u = UNIT_SHAPES[id](); const b = bnd(u); u = u.translate([-b.cx, -b.cy]).scale(1 / b.w); unitCache.set(id, M.keep ? M.keep(u) : u); }
@@ -1692,10 +1818,25 @@ export function createItemBuilder(M, textCS) {
       keyAt = isEmpty(inner) ? [] : spotsIn(inner, want, hr2 * 3);
       if (!keyAt.length) warnFix(W, `There is no room for a keyhole slot behind a ${word.toLowerCase()} this small.`, { label: 'Use screw holes', set: { [`${P}.mount`]: 'screws' } });
     }
+    // open ornament: only the rim, the words and the icon are left, joined by bars, like a cut-paper bauble
+    if (pstyle === 'open') {
+      const rimW = Math.max(1.6, G.styleW || 3), inner = shapeBase.offset(-rimW, 'Round');
+      const rimRing = base.subtract(inner);
+      let lace = top.offset(Math.max(1.2, G.border * 0.5), 'Round').intersect(inner.offset(0.6));
+      const bh = Math.max(1.6, H * 0.16), bars = [];
+      for (const c of lace.decompose()) {
+        if (!isEmpty(c.intersect(rimRing))) continue;
+        const cb = bnd(c), wide = bnd(inner);
+        // a bar across at the middle of each loose piece, out to the rim both ways
+        bars.push(CS.square([wide.w + 4, bh], true).translate([wide.cx, cb.cy]).intersect(inner.offset(0.6)));
+      }
+      base = CS.union([rimRing, lace, ...bars]);
+      edge = edge.intersect(rimRing.offset(-0.4, 'Round')); tex = EMPTY();
+    }
     // magnets: as far from the edge as they can be
     const mr = G.magD / 2 + G.tol;
     let spots = [];
-    if (magMode !== 'tape') {
+    if (magMode !== 'tape' && pstyle !== 'open') {
       const inner = shapeBase.offset(-(mr + 1.6), 'Round');
       if (isEmpty(inner)) warnFix(W, `The ${word.toLowerCase()} is too small to hold a ${G.magD} mm magnet.`, { label: 'Make it bigger', set: { [`${P}.textH`]: Math.round(H * 1.4) } });
       else {
